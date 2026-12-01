@@ -112,7 +112,7 @@ class Ui_DevicePopup(object):
         self.ascomDevice.setFrame(False)
         self.ascomDevice.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         self.ascomDevice.setDragEnabled(True)
-        self.ascomDevice.setReadOnly(False)
+        self.ascomDevice.setReadOnly(True)
         self.tab.addTab(self.ascom, "")
         self.sgpro = QWidget()
         self.sgpro.setObjectName(u"sgpro")

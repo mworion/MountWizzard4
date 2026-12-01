@@ -358,7 +358,7 @@
       <bool>true</bool>
      </property>
      <property name="readOnly">
-      <bool>false</bool>
+      <bool>true</bool>
      </property>
     </widget>
    </widget>

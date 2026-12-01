@@ -139,16 +139,12 @@ class AlpacaAscomCommon(DriverData):
             else:
                 self.log.warning("[%s] unknown cmdType: [%s]", self.config.deviceName, cmd.cmdType)
 
-    def connectDevice(self) -> bool:
-        self.setDeviceProp("Connected", True)
-        suc = self.getDeviceProp("Connected")
-        if suc:
-            self.log.debug("[%s] connected", self.config.deviceName)
-        return suc
-
     def handleDeviceConnect(self) -> None:
-        if not self.connectDevice():
+        self.setDeviceProp("Connected", True)
+        if not self.getDeviceProp("Connected"):
+            self.log.debug("[%s] failed to connect", self.config.deviceName)
             return
+        self.log.debug("[%s] connected", self.config.deviceName)
         self.deviceConnected = True
         self.signals.deviceConnected.emit(self.config.deviceName)
         self.getInitialConfig()

@@ -327,7 +327,7 @@ class Connection:
         if self.host[0] is None or self.host[1] is None:
             self.log.info("Host     [%s]: host entry malformed [%s]", self.id, self.host)
             return False
-        return bool(self.parent.mountIsUp)
+        return self.parent.mountIsUp
 
     def communicate(
         self,

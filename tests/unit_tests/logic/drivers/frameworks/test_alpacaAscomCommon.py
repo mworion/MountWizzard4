@@ -174,25 +174,6 @@ def test_getAndStoreDeviceProp_noneValue():
     assert "DRIVER_INFO.DRIVER_NAME" not in base.data
 
 
-def test_connectDevice_successFirst(function):
-    # arrange
-    function.device.Connected = True
-    # act
-    suc = function.connectDevice()
-    # assert
-    assert suc is True
-
-
-def test_connectDevice_allFail(function):
-    # arrange
-    function.getDeviceProp = mock.MagicMock(return_value=False)
-    function.setDeviceProp = mock.MagicMock()
-    suc = function.connectDevice()
-    # assert
-    assert suc is False
-    function.setDeviceProp.assert_called_once_with("Connected", True)
-
-
 def test_getInitialConfig(function):
     # restore class methods if replaced by a previous test
     if "getDeviceProp" in function.__dict__:
@@ -266,9 +247,9 @@ def test_handleDeviceConnect_fail(function):
     # arrange
     function.getDeviceProp = mock.MagicMock(return_value=False)
     function.setDeviceProp = mock.MagicMock()
-    with mock.patch.object(function.connectEvent, "wait"):
-        function.handleDeviceConnect()
+    function.handleDeviceConnect()
     # assert — signals must NOT have been emitted
+    function.setDeviceProp.assert_called_once_with("Connected", True)
     function.signals.deviceConnected.emit.assert_not_called()
     assert function.deviceConnected is False
 
@@ -488,6 +469,32 @@ def test_callDeviceMethod_withLoggingTrace():
     # assert
     base.device.Halt.assert_called_once_with()
     assert result == "ok"
+
+
+def test_callDeviceMethod_noLoggingTrace():
+    # arrange
+    base = AlpacaAscomCommon(parent=Parent())
+    base.config = mock.MagicMock()
+    base.device = mock.MagicMock()
+    base.device.Halt.return_value = "ok"
+    base.loggingTrace = False
+    # act
+    result = base.callDeviceMethod("Halt")
+    # assert
+    assert result == "ok"
+    base.device.Halt.assert_called_once_with()
+
+
+def test_setDeviceProp_noLoggingTrace():
+    # arrange
+    base = AlpacaAscomCommon(parent=Parent())
+    base.config = mock.MagicMock()
+    base.device = mock.MagicMock()
+    base.loggingTrace = False
+    # act
+    base.setDeviceProp("Gain", 7)
+    # assert
+    assert base.device.Gain == 7
 
 
 class ComError(Exception):

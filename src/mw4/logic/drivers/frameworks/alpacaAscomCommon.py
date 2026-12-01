@@ -140,16 +140,10 @@ class AlpacaAscomCommon(DriverData):
                 self.log.warning("[%s] unknown cmdType: [%s]", self.config.deviceName, cmd.cmdType)
 
     def connectDevice(self) -> bool:
-        for retry in range(5):
-            self.setDeviceProp("Connected", True)
-            suc = self.getDeviceProp("Connected")
-            if suc:
-                self.log.debug("[%s] connected, [%s] retries", self.config.deviceName, retry)
-                break
-            self.connectEvent.wait(timeout=0.5)
-        else:
-            self.log.debug("[%s] not connected, [%s] retries", self.config.deviceName, retry)
-            suc = False
+        self.setDeviceProp("Connected", True)
+        suc = self.getDeviceProp("Connected")
+        if suc:
+            self.log.debug("[%s] connected", self.config.deviceName)
         return suc
 
     def handleDeviceConnect(self) -> None:

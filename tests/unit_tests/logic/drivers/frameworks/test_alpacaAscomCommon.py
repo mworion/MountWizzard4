@@ -183,32 +183,14 @@ def test_connectDevice_successFirst(function):
     assert suc is True
 
 
-def test_connectDevice_successAfterRetry(function):
-    # arrange — fail twice then succeed
-    call_count = 0
-
-    def fake_get(prop: str) -> Any:
-        nonlocal call_count
-        if prop == "Connected":
-            call_count += 1
-            return call_count >= 3
-        return None
-
-    function.getDeviceProp = fake_get
-    function.setDeviceProp = mock.MagicMock()
-    with mock.patch.object(function.connectEvent, "wait"):
-        suc = function.connectDevice()
-    assert suc is True
-
-
 def test_connectDevice_allFail(function):
     # arrange
     function.getDeviceProp = mock.MagicMock(return_value=False)
     function.setDeviceProp = mock.MagicMock()
-    with mock.patch.object(function.connectEvent, "wait"):
-        suc = function.connectDevice()
+    suc = function.connectDevice()
     # assert
     assert suc is False
+    function.setDeviceProp.assert_called_once_with("Connected", True)
 
 
 def test_getInitialConfig(function):

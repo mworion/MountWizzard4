@@ -31,7 +31,6 @@ MAX_TWILIGHT_ROWS: int = 8
 
 class Almanac(TabAddon):
     Y_TICKS: ClassVar = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24]
-
     Y_LABELS: ClassVar = [
         "",
         "14",
@@ -147,7 +146,7 @@ class Almanac(TabAddon):
             height = ti1 - ti
             rect = pg.QtWidgets.QGraphicsRectItem(x, y, width, height)
             rect.setPen(pen)
-            rect.setBrush(brushes[e[i]])
+            rect.setBrush(brushes[e[min(i, len(e) - 1)]])
             plotItem.addItem(rect)
         plotItem.addLine(x=xNow, pen=penLine)
         changeStyleDynamic(self.ui.almanacGroup, "run", "false")

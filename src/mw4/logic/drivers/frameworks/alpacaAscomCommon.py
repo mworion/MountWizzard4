@@ -22,6 +22,7 @@ class CommandItem:
 class AlpacaAscomCommon(DriverData):
     PROTOCOL_NAME: str = ""
     UPDATE_RATE: float = 0.25
+    MAX_RETRIES: int = 5
     # errors which mean the driver does not provide the property or method. only
     # these put an entry into propertyExceptions. communication errors (e.g.
     # OSError from a timeout) or invalid values / operations are retried.
@@ -44,6 +45,7 @@ class AlpacaAscomCommon(DriverData):
         self.threadPool: QThreadPool = parent.app.threadPool
         self.propertyExceptions: set[str] = set()
         self.device: Any = None
+        self.retries: int = 0
         self.deviceConnected: bool = False
         self.commandQueue: queue.Queue = queue.Queue()
         self.stopEvent: threading.Event = threading.Event()
@@ -140,9 +142,12 @@ class AlpacaAscomCommon(DriverData):
                 self.log.warning("[%s] unknown cmdType: [%s]", self.config.deviceName, cmd.cmdType)
 
     def handleDeviceConnect(self) -> None:
+        if self.retries >= self.MAX_RETRIES:
+            return
         self.setDeviceProp("Connected", True)
         if not self.getDeviceProp("Connected"):
-            self.log.debug("[%s] failed to connect", self.config.deviceName)
+            self.log.debug("[%s] failed to connect, retry [%d]", self.config.deviceName, self.retries)
+            self.retries += 1
             return
         self.log.debug("[%s] connected", self.config.deviceName)
         self.deviceConnected = True
@@ -164,6 +169,7 @@ class AlpacaAscomCommon(DriverData):
         # commands left over from a previous session (e.g. the disconnect queued
         # by stopCommunication while no loop was running) must not be replayed
         self.clearCommandQueue()
+        self.retries = 0
         while not self.stopEvent.is_set():
             if not self.deviceConnected:
                 self.handleDeviceConnect()

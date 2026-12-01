@@ -39,10 +39,8 @@ class AscomClass(AlpacaAscomCommon):
         else:
             self.runnerCommunicationLoop()
         finally:
-            if self.device:
-                self.setDeviceProp("Connected", False)
-                self.device = None
             CoUninitialize()
+            self.device = None
 
     def startCommunication(self) -> None:
         self.deviceConnected = False

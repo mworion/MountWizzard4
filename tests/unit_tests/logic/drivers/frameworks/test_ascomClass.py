@@ -289,6 +289,7 @@ def test_runnerCoreLoop_success(function):
     ci.assert_called_once()
     m.assert_called_once()
     cu.assert_called_once()
+    assert function.device is None
 
 
 def test_runnerCoreLoop_cleanup(function):
@@ -300,7 +301,7 @@ def test_runnerCoreLoop_cleanup(function):
         mock.patch.object(function, "setDeviceProp") as ms,
     ):
         function.runnerCoreLoop()
-    ms.assert_called_with("Connected", False)
+    ms.assert_not_called()
     assert function.device is None
     cu.assert_called_once()
 
@@ -314,10 +315,8 @@ def test_runnerCoreLoop_noDeviceCleanup(function):
             return_value=None,
         ),
         mock.patch.object(function, "runnerCommunicationLoop"),
-        mock.patch.object(function, "setDeviceProp") as setDeviceProp,
     ):
         function.runnerCoreLoop()
-    setDeviceProp.assert_not_called()
     assert function.device is None
     cu.assert_called_once()
 

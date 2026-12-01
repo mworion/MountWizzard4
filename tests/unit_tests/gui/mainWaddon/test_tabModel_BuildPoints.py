@@ -352,6 +352,88 @@ def test_genBuildDSO_stops_after_maximum_passes(function, qapp):
     )
 
 
+def test_genBuildDSO_locked(function):
+    function.workerGenerateDSO.locked = True
+    with mock.patch.object(function.ui.numberDSOPoints, "setEnabled") as setEnabled:
+        function.genBuildDSO()
+    function.workerGenerateDSO.locked = False
+    setEnabled.assert_not_called()
+
+
+def test_genBuildDSO_zeroTarget(function):
+    function.app.mount.obsSite.raJNow = 0
+    function.app.mount.obsSite.decJNow = 0
+    function.app.mount.obsSite.timeSidereal = Angle(hours=0)
+    with (
+        mock.patch.object(function.ui.numberDSOPoints, "value", return_value=0),
+        mock.patch.object(function, "processPoints") as process,
+        mock.patch.object(function, "startNextDSOGeneration") as startNext,
+    ):
+        function.genBuildDSO()
+    process.assert_called_once()
+    startNext.assert_not_called()
+    assert function.dsoGenerationParams is None
+    assert function.ui.genBuildDSO.isEnabled()
+
+
+def test_startNextDSOGeneration_noParams(function):
+    function.dsoGenerationParams = None
+    with (
+        mock.patch.object(function, "processPoints") as process,
+        mock.patch.object(function, "msg") as message,
+    ):
+        function.startNextDSOGeneration()
+    process.assert_not_called()
+    assert "could not start" in message.emit.call_args.args[3]
+
+
+def test_startNextDSOGeneration_maxPasses(function):
+    function.dsoGenerationParams = (0, 0, 0, 0)
+    function.dsoGenerationPasses = MAX_ITERATIONS - 1
+    with (
+        mock.patch.object(function, "processPoints"),
+        mock.patch.object(function, "msg") as message,
+        mock.patch("mw4.gui.mainWaddon.tabModel_BuildPoints.startWorker") as worker,
+    ):
+        function.startNextDSOGeneration()
+    worker.assert_not_called()
+    assert "Could not generate the requested number" in message.emit.call_args_list[0].args[3]
+    assert function.dsoGenerationParams is None
+
+
+def test_finishDSOGeneration_incompleteWithoutError(function):
+    function.app.buildPoint.buildP = [[10, 20, 0]]
+    function.dsoGenerationTarget = 3
+    with (
+        mock.patch.object(function, "msg") as message,
+        mock.patch.object(function, "processPoints") as process,
+    ):
+        function.finishDSOGeneration(False)
+    message.emit.assert_called_once_with(
+        2, "Model", "Buildpoints", "Generated 1 of 3 requested DSO points"
+    )
+    process.assert_called_once()
+    assert function.dsoGenerationParams is None
+
+
+def test_finishDSOGenerationPass_keepPointsAndDither(function):
+    function.dsoGenerationParams = (0, 0, 0, 0)
+    function.dsoGenerationError = None
+    function.dsoGenerationCandidates = [[10, 20, 0]]
+    function.dsoGenerationKeep = True
+    function.dsoGenerationTarget = 2
+    function.app.buildPoint.buildP = [[20, 30, 0]]
+    function.ui.ditherBuildPoints.setChecked(True)
+    with (
+        mock.patch.object(function, "autoDeletePoints"),
+        mock.patch.object(function, "processPoints"),
+        mock.patch.object(function.app.buildPoint, "ditherPoints") as dither,
+    ):
+        function.finishDSOGenerationPass()
+    dither.assert_called_once()
+    assert len(function.app.buildPoint.buildP) == 2
+
+
 def test_genBuildGoldenSpiral_1(function):
     function.ui.numberSpiral.setValue(15)
     with mock.patch.object(function.app.data, "generateGoldenSpiral"):

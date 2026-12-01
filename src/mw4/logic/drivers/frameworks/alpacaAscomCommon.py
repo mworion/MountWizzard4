@@ -146,7 +146,9 @@ class AlpacaAscomCommon(DriverData):
             return
         self.setDeviceProp("Connected", True)
         if not self.getDeviceProp("Connected"):
-            self.log.debug("[%s] failed to connect, retry [%d]", self.config.deviceName, self.retries)
+            self.log.debug(
+                "[%s] failed to connect, retry [%d]", self.config.deviceName, self.retries
+            )
             self.retries += 1
             return
         self.log.debug("[%s] connected", self.config.deviceName)

@@ -5,7 +5,6 @@ import time
 from fabric import Connection
 from invoke import task
 
-rn = ""
 #
 # defining all necessary virtual client login for building over all platforms
 #
@@ -25,6 +24,11 @@ client = {
         "user": "mw@astro-win11.uranus",
         "work": "c:\\Users\\mw\\test",
         "scp": "mw@astro-win11.uranus:/Users/mw/test",
+    },
+    "mac26": {
+        "user": "mw@astro-mac26.uranus",
+        "work": "/Users/mw/test",
+        "scp": "mw@astro-mac26.uranus:/Users/mw/test",
     },
 }
 
@@ -169,7 +173,11 @@ def test_windows(c, user, work, scp):
     runMW(c, f'ssh {user} "schtasks /run /tn "MW4""')
 
 
-def test_ubuntu(c, user, work, scp):
+def remoteLinuxTest(c, key):
+    entry = client[key]
+    user = entry["user"]
+    work = entry["work"]
+    scp = entry["scp"]
     printMW("...delete test dir")
     runMW(c, f'ssh {user} "rm -rf {work}"')
     time.sleep(1)
@@ -183,64 +191,41 @@ def test_ubuntu(c, user, work, scp):
 
     runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv venv -p 3.13"')
     runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv pip install mountwizzard4.tar.gz"')
-    runMW(
-        c,
-        f'ssh {user} "cd {work} && XAUTHORITY=/home/{user}/.Xauthority DISPLAY=:0 ~/.local/bin/uv run mw4 -t 1"',
-    )
+    if "ubuntu" in key:
+        userName = user.split("@")[0]
+        guiEnv = f"XAUTHORITY=/home/{userName}/.Xauthority DISPLAY=:0 "
+        runMW(
+            c,
+            f'ssh {user} "cd {work} && {guiEnv}~/.local/bin/uv run mw4 -t 1"',
+        )
+    else:
+        runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv run mw4 -t 1"')
 
 
-def test_mac(c, user, work, scp):
-    printMW("...delete test dir")
-    runMW(c, f'ssh {user} "rm -rf {work}"')
-    time.sleep(1)
-    printMW("...make test dir")
-    runMW(c, f'ssh {user} "mkdir {work}"')
-    time.sleep(1)
-
-    with c.cd("dist"):
-        printMW("...copy *.tar.gz to test dir")
-        runMW(c, f"scp -r mountwizzard4.tar.gz {scp}")
-
-    runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv venv -p 3.13"')
-    runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv pip install mountwizzard4.tar.gz"')
-    runMW(c, f'ssh {user} "cd {work} && ~/.local/bin/uv run mw4 -t 1"')
-
-
-@task(pre=[])
+@task
 def test_win11(c):
     printMW("test win11 install")
-    user = client["win11"]["user"]
-    work = client["win11"]["work"]
-    scp = client["win11"]["scp"]
-    test_windows(c, user, work, scp)
+    entry = client["win11"]
+    test_windows(c, entry["user"], entry["work"], entry["scp"])
     printMW("test win11 install finished\n")
 
 
-@task(pre=[])
+@task
 def test_ubuntu26(c):
     printMW("test ubuntu26 install")
-    user = client["ubuntu26"]["user"]
-    work = client["ubuntu26"]["work"]
-    scp = client["ubuntu26"]["scp"]
-    test_ubuntu(c, user, work, scp)
+    remoteLinuxTest(c, "ubuntu26")
     printMW("test ubuntu26 install finished\n")
 
 
-@task(pre=[])
+@task
 def test_astrocomp(c):
     printMW("test astrocomp install")
-    user = client["astrocomp"]["user"]
-    work = client["astrocomp"]["work"]
-    scp = client["astrocomp"]["scp"]
-    test_ubuntu(c, user, work, scp)
+    remoteLinuxTest(c, "astrocomp")
     printMW("test astrocomp install finished\n")
 
 
-@task(pre=[])
+@task
 def test_mac26(c):
     printMW("test mac26 install")
-    user = client["mac26"]["user"]
-    work = client["mac26"]["work"]
-    scp = client["mac26"]["scp"]
-    test_mac(c, user, work, scp)
+    remoteLinuxTest(c, "mac26")
     printMW("test mac26 install finished\n")

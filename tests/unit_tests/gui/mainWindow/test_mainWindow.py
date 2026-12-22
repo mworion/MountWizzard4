@@ -544,20 +544,13 @@ def test_remoteCommand_shutdown(mainWindow):
         mainWindow.remoteCommand("shutdown")
 
 
-def test_remoteCommand_shutdown_mount(mainWindow):
-    """Test remoteCommand with shutdown mount command."""
-    mock_mount_addon = mock.MagicMock()
-    mainWindow.mainWindowAddons.addons["SettMount"] = mock_mount_addon
-    with mock.patch.object(mock_mount_addon, "mountShutdown"):
-        mainWindow.remoteCommand("shutdown mount")
-
-
-def test_remoteCommand_boot_mount(mainWindow):
-    """Test remoteCommand with boot mount command."""
-    mock_mount_addon = mock.MagicMock()
-    mainWindow.mainWindowAddons.addons["SettMount"] = mock_mount_addon
-    with mock.patch.object(mock_mount_addon, "mountBoot"):
-        mainWindow.remoteCommand("boot mount")
+@pytest.mark.parametrize(
+    "command, function", [("shutdown mount", "shutdownMount"), ("boot mount", "bootMount")]
+)
+def test_remoteCommand_mountPower(mainWindow, command, function):
+    with mock.patch(f"mw4.gui.mainWindow.mainWindow.{function}") as mountFunction:
+        mainWindow.remoteCommand(command)
+    mountFunction.assert_called_once_with(mainWindow.app)
 
 
 def test_setEnvironDeviceStats_auto_refraction_with_source(mainWindow):
@@ -565,7 +558,7 @@ def test_setEnvironDeviceStats_auto_refraction_with_source(mainWindow):
     mainWindow.app.mount.setting.statusRefraction = 1
     with mock.patch.object(mainWindow.ui, "refracManual") as mock_refrac:
         mock_refrac.isChecked.return_value = False
-        mainWindow.mainWindowAddons.addons["EnvironWeather"].refractionSource = "onlineWeather"
+        mainWindow.mainWindowAddons.environWeather.refractionSource = "onlineWeather"
         mainWindow.app.dReg.setStat("onlineWeather", True)
         mainWindow.setEnvironDeviceStats()
         assert mainWindow.ui.refractionConnected.text() == "Refrac Auto"
@@ -576,7 +569,7 @@ def test_setEnvironDeviceStats_auto_refraction_without_source(mainWindow):
     mainWindow.app.mount.setting.statusRefraction = 1
     with mock.patch.object(mainWindow.ui, "refracManual") as mock_refrac:
         mock_refrac.isChecked.return_value = False
-        mainWindow.mainWindowAddons.addons["EnvironWeather"].refractionSource = None
+        mainWindow.mainWindowAddons.environWeather.refractionSource = None
         mainWindow.setEnvironDeviceStats()
         assert mainWindow.ui.refractionConnected.text() == "Refrac Auto"
 

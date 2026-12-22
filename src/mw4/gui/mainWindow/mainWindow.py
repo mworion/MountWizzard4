@@ -8,6 +8,7 @@ from mw4.base.appProtocol import AppProtocol
 from mw4.gui.mainWindow.externalWindows import ExternalWindows
 from mw4.gui.mainWindow.mainWindowAddons import MainWindowAddons
 from mw4.gui.styles.styles import Styles
+from mw4.gui.utilities.mountPower import bootMount, shutdownMount
 from mw4.gui.utilities.nativeQt.qtFileDialog import MWFileDialog
 from mw4.gui.utilities.qtHelpers import (
     changeStyleDynamic,
@@ -228,7 +229,7 @@ class MainWindow(MWidget):
             self.app.dReg.setStat("refraction", True)
         else:
             self.ui.refractionConnected.setText("Refrac Auto")
-            source = self.mainWindowAddons.addons["EnvironWeather"].refractionSource
+            source = self.mainWindowAddons.environWeather.refractionSource
             if source:
                 isSource = self.app.dReg[source].stat
                 self.app.dReg.setStat("refraction", isSource)
@@ -374,8 +375,8 @@ class MainWindow(MWidget):
             self.quitSave()
             self.msg.emit(2, "System", "Remote", "Shutdown MW4 remotely")
         elif command == "shutdown mount":
-            self.mainWindowAddons.addons["SettMount"].mountShutdown()
+            shutdownMount(self.app)
             self.msg.emit(2, "System", "Remote", "Shutdown MW4 remotely")
         elif command == "boot mount":
-            self.mainWindowAddons.addons["SettMount"].mountBoot()
+            bootMount(self.app)
             self.msg.emit(2, "System", "Remote", "Boot Mount remotely")

@@ -58,7 +58,7 @@ def test_showImages(qtbot, qapp):
     qtbot.waitExposed(app.mainW, timeout=1000)
 
     qtbot.mouseClick(app.mainW.ui.openImageW, Qt.LeftButton)
-    imageW = app.mainW.externalWindows.uiWindows["showImageW"]["classObj"]
+    imageW = app.mainW.externalWindows.uiWindows["showImageW"].instance
     imageW.move(900, 100)
     qtbot.waitExposed(imageW, timeout=1000)
 
@@ -77,7 +77,7 @@ def test_showImagesPhotometry(qtbot, qapp):
     qtbot.waitExposed(app.mainW, timeout=1000)
 
     qtbot.mouseClick(app.mainW.ui.openImageW, Qt.LeftButton)
-    imageW = app.mainW.externalWindows.uiWindows["showImageW"]["classObj"]
+    imageW = app.mainW.externalWindows.uiWindows["showImageW"].instance
     imageW.move(900, 100)
 
     qtbot.waitExposed(imageW, timeout=1000)
@@ -98,7 +98,7 @@ def test_showImagesPhotometryN(qtbot, qapp):
     qtbot.waitExposed(app.mainW, timeout=1000)
 
     qtbot.mouseClick(app.mainW.ui.openImageW, Qt.LeftButton)
-    imageW = app.mainW.externalWindows.uiWindows["showImageW"]["classObj"]
+    imageW = app.mainW.externalWindows.uiWindows["showImageW"].instance
     imageW.move(900, 100)
 
     qtbot.waitExposed(imageW, timeout=1000)

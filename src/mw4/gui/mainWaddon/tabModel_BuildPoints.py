@@ -10,17 +10,43 @@ from mw4.logic.controllers.model.buildpointsSupport import (
     generateUntilTarget,
     querySimbad,
 )
-from PySide6.QtCore import Slot
+from PySide6.QtCore import QSignalBlocker, Slot
 from skyfield.api import Angle
 from skyfield.timelib import Time
 from skyfield.toposlib import GeographicPosition
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from mw4.gui.mainWindow.mainWindow import MainWindow
 
 
 class BuildPoints(TabAddon):
+    # widget names, used as config keys as well, with their default values
+    CONFIG_NUMBERS: ClassVar[dict[str, int]] = {
+        "numberGridPointsRow": 5,
+        "numberGridPointsCol": 6,
+        "altitudeMin": 30,
+        "altitudeMax": 75,
+        "numberDSOPoints": 15,
+        "numberSpiral": 30,
+        "numberCelestialStepHA": 15,
+        "numberCelestialStepDEC": 15,
+        "meridianDistanceFlip": 5,
+        "safetyMarginValue": 0,
+    }
+    CONFIG_CHECKS: ClassVar[dict[str, bool]] = {
+        "autoDeleteMeridian": False,
+        "autoDeleteHorizon": True,
+        "useSafetyMargin": False,
+        "avoidFlip": False,
+        "noSort": True,
+        "sortAZ": False,
+        "sortDomeAZ": False,
+        "sortALT": False,
+        "keepGeneratedPoints": False,
+        "ditherBuildPoints": False,
+    }
+
     def __init__(self, mainW: "MainWindow") -> None:  # noqa: PLR0915
         super().__init__(mainW)
         self.mainW = mainW
@@ -83,70 +109,22 @@ class BuildPoints(TabAddon):
 
     def initConfig(self) -> None:
         config = self.app.config["WindowMain"]
-
-        self.ui.numberGridPointsCol.valueChanged.disconnect(self.genBuildGrid)
-        self.ui.numberGridPointsRow.valueChanged.disconnect(self.genBuildGrid)
-        self.ui.altitudeMin.valueChanged.disconnect(self.genBuildGrid)
-        self.ui.altitudeMax.valueChanged.disconnect(self.genBuildGrid)
-        self.ui.numberCelestialStepHA.valueChanged.disconnect(self.genBuildCelestial)
-        self.ui.numberCelestialStepDEC.valueChanged.disconnect(self.genBuildCelestial)
-        self.ui.meridianDistanceFlip.valueChanged.disconnect(self.genBuildCelestial)
-        self.ui.numberSpiral.valueChanged.disconnect(self.genBuildGoldenSpiral)
-        self.ui.numberDSOPoints.valueChanged.disconnect(self.genBuildDSO)
         self.ui.buildPFileName.setText(config.get("buildPFileName", ""))
-        self.ui.numberGridPointsRow.setValue(config.get("numberGridPointsRow", 5))
-        self.ui.numberGridPointsCol.setValue(config.get("numberGridPointsCol", 6))
-        self.ui.altitudeMin.setValue(config.get("altitudeMin", 30))
-        self.ui.altitudeMax.setValue(config.get("altitudeMax", 75))
-        self.ui.numberDSOPoints.setValue(config.get("numberDSOPoints", 15))
-        self.ui.numberSpiral.setValue(config.get("numberSpiral", 30))
-        self.ui.numberCelestialStepHA.setValue(config.get("numberCelestialStepHA", 15))
-        self.ui.numberCelestialStepDEC.setValue(config.get("numberCelestialStepDEC", 15))
-        self.ui.meridianDistanceFlip.setValue(config.get("meridianDistanceFlip", 5))
-        self.ui.autoDeleteMeridian.setChecked(config.get("autoDeleteMeridian", False))
-        self.ui.autoDeleteHorizon.setChecked(config.get("autoDeleteHorizon", True))
-        self.ui.useSafetyMargin.setChecked(config.get("useSafetyMargin", False))
-        self.ui.safetyMarginValue.setValue(config.get("safetyMarginValue", 0))
-        self.ui.avoidFlip.setChecked(config.get("avoidFlip", False))
-        self.ui.noSort.setChecked(config.get("noSort", True))
-        self.ui.sortAZ.setChecked(config.get("sortAZ", False))
-        self.ui.sortDomeAZ.setChecked(config.get("sortDomeAZ", False))
-        self.ui.sortALT.setChecked(config.get("sortALT", False))
-        self.ui.keepGeneratedPoints.setChecked(config.get("keepGeneratedPoints", False))
-        self.ui.ditherBuildPoints.setChecked(config.get("ditherBuildPoints", False))
-        self.ui.numberGridPointsCol.valueChanged.connect(self.genBuildGrid)
-        self.ui.numberGridPointsRow.valueChanged.connect(self.genBuildGrid)
-        self.ui.altitudeMin.valueChanged.connect(self.genBuildGrid)
-        self.ui.altitudeMax.valueChanged.connect(self.genBuildGrid)
-        self.ui.numberDSOPoints.valueChanged.connect(self.genBuildDSO)
-        self.ui.numberSpiral.valueChanged.connect(self.genBuildGoldenSpiral)
-        self.ui.numberCelestialStepHA.valueChanged.connect(self.genBuildCelestial)
-        self.ui.numberCelestialStepDEC.valueChanged.connect(self.genBuildCelestial)
-        self.ui.meridianDistanceFlip.valueChanged.connect(self.genBuildCelestial)
+        for name, value in self.CONFIG_NUMBERS.items():
+            widget = getattr(self.ui, name)
+            # loading a value must not start the generation of build points
+            with QSignalBlocker(widget):
+                widget.setValue(config.get(name, value))
+        for name, checked in self.CONFIG_CHECKS.items():
+            getattr(self.ui, name).setChecked(config.get(name, checked))
 
     def storeConfig(self) -> None:
         config = self.app.config["WindowMain"]
         config["buildPFileName"] = self.ui.buildPFileName.text()
-        config["numberGridPointsRow"] = self.ui.numberGridPointsRow.value()
-        config["numberGridPointsCol"] = self.ui.numberGridPointsCol.value()
-        config["altitudeMin"] = self.ui.altitudeMin.value()
-        config["altitudeMax"] = self.ui.altitudeMax.value()
-        config["numberDSOPoints"] = self.ui.numberDSOPoints.value()
-        config["numberSpiral"] = self.ui.numberSpiral.value()
-        config["numberCelestialStepHA"] = self.ui.numberCelestialStepHA.value()
-        config["numberCelestialStepDEC"] = self.ui.numberCelestialStepDEC.value()
-        config["meridianDistanceFlip"] = self.ui.meridianDistanceFlip.value()
-        config["autoDeleteMeridian"] = self.ui.autoDeleteMeridian.isChecked()
-        config["autoDeleteHorizon"] = self.ui.autoDeleteHorizon.isChecked()
-        config["useSafetyMargin"] = self.ui.useSafetyMargin.isChecked()
-        config["safetyMarginValue"] = self.ui.safetyMarginValue.value()
-        config["avoidFlip"] = self.ui.avoidFlip.isChecked()
-        config["noSort"] = self.ui.noSort.isChecked()
-        config["sortAZ"] = self.ui.sortAZ.isChecked()
-        config["sortDomeAZ"] = self.ui.sortDomeAZ.isChecked()
-        config["sortALT"] = self.ui.sortALT.isChecked()
-        config["keepGeneratedPoints"] = self.ui.keepGeneratedPoints.isChecked()
-        config["ditherBuildPoints"] = self.ui.ditherBuildPoints.isChecked()
+        for name in self.CONFIG_NUMBERS:
+            config[name] = getattr(self.ui, name).value()
+        for name in self.CONFIG_CHECKS:
+            config[name] = getattr(self.ui, name).isChecked()
 
     def setupIcons(self) -> None:
         self.mainW.wIcon(self.ui.loadBuildPoints, "load")

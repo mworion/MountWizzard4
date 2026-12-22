@@ -3,7 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 import pytest
 from mw4.base import packageConfig
-from mw4.gui.mainWindow.externalWindows import ExternalWindows
+from mw4.gui.mainWindow.externalWindows import ExternalWindow, ExternalWindows
 from mw4.gui.widgets.main_ui import Ui_MainWindow
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal
 from PySide6.QtWidgets import QPushButton, QWidget
@@ -26,10 +26,10 @@ def function(qapp, makeApp):
 
 @pytest.fixture(autouse=True)
 def resetState(function):
-    # Clear every window's classObj so tests don't inherit a leftover object.
+    # Clear every window's instance so tests don't inherit a leftover object.
     for window in function.uiWindows:
-        function.uiWindows[window]["classObj"] = None
-        function.uiWindows[window]["token"] = None
+        function.uiWindows[window].instance = None
+        function.uiWindows[window].token = None
     yield
 
 
@@ -38,37 +38,37 @@ def test_storeConfig_1(function):
         def storeConfig(self):
             return
 
-    function.uiWindows["showMessageW"]["classObj"] = Test()
+    function.uiWindows["showMessageW"].instance = Test()
     function.storeConfigExtendedWindows()
 
 
 def test_updateWindowsStats_1(function):
-    function.uiWindows["showMessageW"]["classObj"] = None
+    function.uiWindows["showMessageW"].instance = None
     function.updateWindowsStats()
 
 
 def test_updateWindowsStats_2(function):
-    function.uiWindows["showMessageW"]["classObj"] = 1
+    function.uiWindows["showMessageW"].instance = 1
     function.updateWindowsStats()
 
 
 def test_deleteWindowResource_1(function):
     token = object()
-    function.uiWindows["showImageW"]["classObj"] = object()
-    function.uiWindows["showImageW"]["token"] = token
+    function.uiWindows["showImageW"].instance = object()
+    function.uiWindows["showImageW"].token = token
     function.deleteWindowResource("showImageW", token)
-    assert function.uiWindows["showImageW"]["classObj"] is None
-    assert function.uiWindows["showImageW"]["token"] is None
+    assert function.uiWindows["showImageW"].instance is None
+    assert function.uiWindows["showImageW"].token is None
 
 
 def test_deleteWindowResource_stale(function):
     token = object()
     window = object()
-    function.uiWindows["showImageW"]["classObj"] = window
-    function.uiWindows["showImageW"]["token"] = token
+    function.uiWindows["showImageW"].instance = window
+    function.uiWindows["showImageW"].token = token
     function.deleteWindowResource("showImageW", object())
-    assert function.uiWindows["showImageW"]["classObj"] is window
-    assert function.uiWindows["showImageW"]["token"] is token
+    assert function.uiWindows["showImageW"].instance is window
+    assert function.uiWindows["showImageW"].token is token
 
 
 def test_buildWindow_1(function):
@@ -91,7 +91,7 @@ def test_buildWindow_1(function):
         def showWindow():
             return
 
-    function.uiWindows["showSatelliteMapW"]["class"] = Test
+    function.uiWindows["showSatelliteMapW"].windowClass = Test
     function.buildWindow("showSatelliteMapW")
 
 
@@ -108,27 +108,27 @@ def test_replacementSurvivesDeferredDestruction(function, qapp, monkeypatch):
             self.show()
 
     entry = function.uiWindows["showImageW"]
-    monkeypatch.setitem(entry, "class", TestWindow)
+    monkeypatch.setattr(entry, "windowClass", TestWindow)
     function.buildWindow("showImageW")
-    oldWindow = entry["classObj"]
+    oldWindow = entry.instance
     function.closeExtendedWindows()
     function.buildWindow("showImageW")
-    newWindow = entry["classObj"]
+    newWindow = entry.instance
     assert newWindow is not oldWindow
 
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    assert entry["classObj"] is newWindow
+    assert entry.instance is newWindow
     assert newWindow.isVisible()
 
     function.closeExtendedWindows()
     assert not newWindow.isVisible()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    assert entry["classObj"] is None
-    assert entry["token"] is None
+    assert entry.instance is None
+    assert entry.token is None
 
 
 def test_toggleWindow_1(function):
-    function.uiWindows["showImageW"]["classObj"] = None
+    function.uiWindows["showImageW"].instance = None
 
     with mock.patch.object(function, "buildWindow"):
         function.toggleWindow("showImageW")
@@ -142,7 +142,7 @@ def test_toggleWindow_2(function):
         def close():
             return
 
-    function.uiWindows["showImageW"]["classObj"] = Test()
+    function.uiWindows["showImageW"].instance = Test()
     with mock.patch.object(function, "buildWindow"):
         function.toggleWindow("showImageW")
 
@@ -183,14 +183,14 @@ def test_closeExtendedWindows_1(function):
             return
 
     test = function.uiWindows
-    function.uiWindows = {"showMessageW": {"classObj": Test(), "button": QPushButton()}}
+    function.uiWindows = {"showMessageW": ExternalWindow(QPushButton(), "", Test, Test())}
     function.closeExtendedWindows()
     function.uiWindows = test
 
 
 def test_closeExtendedWindows_2(function):
     test = function.uiWindows
-    function.uiWindows = {"showMessageW": {"classObj": None, "button": QPushButton()}}
+    function.uiWindows = {"showMessageW": ExternalWindow(QPushButton(), "", QWidget)}
     function.closeExtendedWindows()
     function.uiWindows = test
 
@@ -198,4 +198,4 @@ def test_closeExtendedWindows_2(function):
 def test_createWindowTable(function):
     table = function.createWindowTable()
     assert table.keys() == function.uiWindows.keys()
-    assert all(entry["classObj"] is None for entry in table.values())
+    assert all(entry.instance is None for entry in table.values())

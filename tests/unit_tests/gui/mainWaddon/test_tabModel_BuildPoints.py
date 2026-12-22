@@ -56,13 +56,46 @@ def waitForDSOWorker(function, qapp):
     assert function.dsoGenerationParams is None
 
 
-def test_initConfig_1(function):
-    with mock.patch.object(function, "setupDsoGui"):
+def test_config_roundTrip(function):
+    stored = {
+        "buildPFileName": "test",
+        "numberGridPointsRow": 8,
+        "numberGridPointsCol": 8,
+        "altitudeMin": 20,
+        "altitudeMax": 80,
+        "numberDSOPoints": 20,
+        "numberSpiral": 40,
+        "numberCelestialStepHA": 10,
+        "numberCelestialStepDEC": 20,
+        "meridianDistanceFlip": 7,
+        "safetyMarginValue": 3,
+        "autoDeleteMeridian": True,
+        "autoDeleteHorizon": False,
+        "useSafetyMargin": True,
+        "avoidFlip": True,
+        "noSort": False,
+        "sortAZ": True,
+        "sortDomeAZ": False,
+        "sortALT": False,
+        "keepGeneratedPoints": True,
+        "ditherBuildPoints": True,
+    }
+    with mock.patch.dict(function.app.config, {"WindowMain": dict(stored)}):
         function.initConfig()
+        function.app.config["WindowMain"] = {}
+        function.storeConfig()
+        assert function.app.config["WindowMain"] == stored
 
 
-def test_storeConfig_1(function):
-    function.storeConfig()
+def test_initConfig_doesNotGenerateButStaysConnected(function):
+    function.lastGenerator = "none"
+    with mock.patch.dict(function.app.config, {"WindowMain": {"numberGridPointsRow": 9}}):
+        function.initConfig()
+    assert function.lastGenerator == "none"
+    assert function.ui.numberGridPointsRow.value() == 9
+    with mock.patch.object(function.app.buildPoint, "genGrid", return_value=False):
+        function.ui.numberGridPointsRow.setValue(4)
+    assert function.lastGenerator == "grid"
 
 
 def test_setupIcons_1(function):

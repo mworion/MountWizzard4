@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from tests.unit_tests.unitTestAddOns.platformStub import patchPlatform
+from types import SimpleNamespace
 from typing import ClassVar
 from unittest import mock
 
@@ -41,14 +42,18 @@ def test_saveWindowAsPNG(function, makeApp):
 
 def test_saveAllWindowsAsPNG_1(function, makeApp):
     class ExternalWindows:
-        uiWindows: ClassVar = {"test1": {"classObj": None}, "test2": {"classObj": 1}}
+        uiWindows: ClassVar = {
+            "test1": SimpleNamespace(instance=None),
+            "test2": SimpleNamespace(instance=function),
+        }
 
     window = QWidget()
     window.app = makeApp()
     window.app.mainW.externalWindows = ExternalWindows()
 
-    with mock.patch.object(function, "saveWindowAsPNG"):
+    with mock.patch.object(function, "saveWindowAsPNG") as save:
         function.saveAllWindowsAsPNG(window)
+    assert save.call_args_list == [mock.call(window), mock.call(function)]
 
 
 def test_keyPressEvent_1(function):

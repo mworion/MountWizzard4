@@ -5,10 +5,14 @@ lint job)::
 
     gui  ->  logic  ->  mountcontrol  ->  base
 
-A layer may import only from the layers to its right. ``mw4.mainApp`` and ``mw4.loader`` are
-top-level modules that wire the layers together. ``mw4.base.deviceRegistry`` is the composition
-root that instantiates device drivers and the mount, so it is an explicit exception to the
-``base`` layer's dependency direction.
+A layer may import only from the layers to its right, without exceptions. ``mw4.mainApp``,
+``mw4.loader`` and ``mw4.deviceRegistry`` are top-level modules that wire the layers together.
+``mw4.deviceRegistry`` is the composition root that instantiates the device drivers and the
+mount. The layers import it for type checking only.
+
+Inside ``mountcontrol``, ``mountCommands`` contains the command table and the analysis of command
+strings. ``connection`` and ``mountLink`` both use it, and ``mountLink`` does not import
+``connection``.
 
 Inside ``logic``:
 

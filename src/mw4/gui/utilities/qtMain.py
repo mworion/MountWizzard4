@@ -145,9 +145,9 @@ class MWidget(QMainWindow, Styles):
     def saveAllWindowsAsPNG(self, window: "MWidget") -> None:
         windows = window.app.mainW.externalWindows.uiWindows
         self.saveWindowAsPNG(window)
-        for windowKey in windows:
-            if windows[windowKey]["classObj"]:
-                self.saveWindowAsPNG(windows[windowKey]["classObj"])
+        for extWindow in windows.values():
+            if isinstance(extWindow.instance, MWidget):
+                self.saveWindowAsPNG(extWindow.instance)
 
     def keyPressEvent(self, keyEvent: QKeyEvent) -> None:
         if keyEvent.key() == Qt.Key.Key_F5:

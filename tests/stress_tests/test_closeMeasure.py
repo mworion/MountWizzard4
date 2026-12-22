@@ -80,7 +80,7 @@ def test_1(qtbot, qapp):
 
     for _index in range(5):
         qtbot.mouseClick(app.mainW.ui.openMeasureW, Qt.LeftButton)
-        c = app.mainW.externalWindows.uiWindows["showMeasureW"]["classObj"]
+        c = app.mainW.externalWindows.uiWindows["showMeasureW"].instance
         qtbot.waitExposed(c, timeout=3000)
         c.ui.set0.setCurrentIndex(3)
         QTest.qWait(50)

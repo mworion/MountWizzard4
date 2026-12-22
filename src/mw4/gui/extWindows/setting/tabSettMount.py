@@ -3,6 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 import logging
 from mw4.base.ethernet import checkFormatMAC, sendWakeOnLan
+from mw4.gui.utilities.mountPower import bootMount, shutdownMount
 from mw4.gui.utilities.qtHelpers import changeStyleDynamic, guiSetText
 from mw4.mountcontrol.firmware import Firmware
 from mw4.mountcontrol.setting import Setting
@@ -95,25 +96,10 @@ class SettMount(QObject):
         self.ui.GroupWOL.setEnabled(self.app.dReg.mount.firmware.isHW2012())
 
     def mountBoot(self) -> None:
-        config = self.app.dReg.mount.instance.config
-        self.log.debug("MAC: [%s], [%s]:[%s]", config.MAC, config.wolBroadcast, config.wolPort)
-        try:
-            sendWakeOnLan(config.MAC, config.wolBroadcast, config.wolPort, config.hostAddress)
-        except (OSError, ValueError) as e:
-            self.log.warning("Boot mount failed: %s", e)
-            self.msg.emit(2, "Mount", "Command", "Mount cannot be booted")
-            return
-        self.msg.emit(0, "Mount", "Command", "Sent boot command to mount")
+        bootMount(self.app)
 
     def mountShutdown(self) -> None:
-        self.app.dReg.setStat("mount", False)
-        if self.app.dReg.mount.instance.obsSite.shutdown():
-            # the signal drives MountDevice.startupMountData, which resets
-            # mountIsUp and emits deviceDisconnected
-            self.app.dReg.mount.instance.signals.mountIsUp.emit(False)
-            self.msg.emit(0, "Mount", "Command", "Shutting mount down")
-        else:
-            self.msg.emit(2, "Mount", "Command", "Mount cannot be shutdown")
+        shutdownMount(self.app)
 
     def bootRackComp(self) -> None:
         MAC = checkFormatMAC(self.ui.rackCompWolMAC.text())

@@ -328,62 +328,18 @@ def test_bootRackCompWakeFails(settMount: SettMount) -> None:
     settMount.msg.emit.assert_called_with(2, "Rack", "Command", "Rack computer cannot be booted")
 
 
-def test_mountBootSuccess(settMount: SettMount) -> None:
-    """Test mountBoot with successful boot command."""
-    settMount.msg = mock.MagicMock()
-    config = settMount.app.dReg.mount.instance.config
-    config.MAC = "00:00:00:00:00:00"
-    config.wolBroadcast = "255.255.255.255"
-    config.wolPort = 9
+def test_mountButtons_useMountPower(settMount: SettMount) -> None:
+    module = mw4.gui.extWindows.setting.tabSettMount
     with (
-        mock.patch.object(mw4.gui.extWindows.setting.tabSettMount, "sendWakeOnLan") as mockSend,
-        mock.patch.object(settMount.log, "debug") as mockDebug,
+        mock.patch.object(module, "bootMount") as boot,
+        mock.patch.object(module, "shutdownMount") as shutdown,
     ):
-        settMount.mountBoot()
-    mockSend.assert_called_once_with("00:00:00:00:00:00", "255.255.255.255", 9, config.hostAddress)
-    assert "MAC:" in mockDebug.call_args[0][0]
-    settMount.msg.emit.assert_called_with(0, "Mount", "Command", "Sent boot command to mount")
-
-
-@pytest.mark.parametrize("error", [OSError("fail"), ValueError("bad mac")])
-def test_mountBootFailure(settMount: SettMount, error: Exception) -> None:
-    """Test mountBoot with failed boot command."""
-    settMount.msg = mock.MagicMock()
-    with (
-        mock.patch.object(
-            mw4.gui.extWindows.setting.tabSettMount, "sendWakeOnLan", side_effect=error
-        ),
-        mock.patch.object(settMount.log, "warning") as mockWarning,
-    ):
-        settMount.mountBoot()
-    mockWarning.assert_called_once()
-    settMount.msg.emit.assert_called_with(2, "Mount", "Command", "Mount cannot be booted")
-
-
-def test_mountShutdownSuccess(settMount: SettMount) -> None:
-    """Test mountShutdown with successful shutdown command."""
-    settMount.msg = mock.MagicMock()
-    instance = settMount.app.dReg.mount.instance
-    with (
-        mock.patch.object(instance.obsSite, "shutdown", return_value=True, create=True),
-        mock.patch.object(instance.signals, "mountIsUp") as mockSignal,
-    ):
-        settMount.mountShutdown()
-    mockSignal.emit.assert_called_once_with(False)
-    settMount.msg.emit.assert_called_with(0, "Mount", "Command", "Shutting mount down")
-
-
-def test_mountShutdownFailure(settMount: SettMount) -> None:
-    """Test mountShutdown with failed shutdown command."""
-    settMount.msg = mock.MagicMock()
-    instance = settMount.app.dReg.mount.instance
-    with (
-        mock.patch.object(instance.obsSite, "shutdown", return_value=False, create=True),
-        mock.patch.object(instance.signals, "mountIsUp") as mockSignal,
-    ):
-        settMount.mountShutdown()
-    mockSignal.emit.assert_not_called()
-    settMount.msg.emit.assert_called_with(2, "Mount", "Command", "Mount cannot be shutdown")
+        settMount.ui.mountOn.setEnabled(True)
+        settMount.ui.mountOff.setEnabled(True)
+        settMount.ui.mountOn.click()
+        settMount.ui.mountOff.click()
+    boot.assert_called_once_with(settMount.app)
+    shutdown.assert_called_once_with(settMount.app)
 
 
 def test_bootRackCompPassesHostAddress(settMount: SettMount) -> None:

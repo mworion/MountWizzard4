@@ -10,6 +10,7 @@ from typing import Any
 class CustomViewBox(pg.ViewBox):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._previousGeometry: Any = None
+        enableLimitX = kwargs.pop("enableLimitX", False)
         super().__init__(*args, **kwargs)
         self.plotDataItem: Any = None
         self.dragOffset: Any = None
@@ -17,7 +18,7 @@ class CustomViewBox(pg.ViewBox):
         self.enableLimitX: Any = None
         self.epsilonCurve = 2
         self.epsilonFree = 360
-        self.setOpts(*args, **kwargs)
+        self.setOpts(*args, enableLimitX=enableLimitX)
 
     def setPlotDataItem(self, plotDataItem: pg.PlotDataItem) -> None:
         self.plotDataItem = plotDataItem

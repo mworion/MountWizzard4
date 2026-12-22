@@ -168,9 +168,6 @@ class EnvironWeather(TabAddon):
             self.app.dReg.mount.instance.setting.setDirectWeatherUpdateType(0)
             return
 
-        if self.app.dReg.mount.instance.setting.weatherStatus == 0:
-            self.ui.refracCont.setChecked(True)
-
         # otherwise, we have to switch it on or off
         if self.ui.refracManual.isChecked():
             self.app.dReg.mount.instance.setting.setDirectWeatherUpdateType(0)

@@ -1,10 +1,9 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
-import mw4.gui.utilities.qtMain
+
 import pytest
 import shutil
-from mw4.base.deviceEntry import DeviceEntry
 from mw4.gui.mainWaddon.tabAlmanac import Almanac
 from mw4.gui.mainWindow.mainWindow import MainWindow
 from mw4.gui.utilities.nativeQt.qtFileDialog import MWFileDialog
@@ -16,9 +15,6 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def mainWindow(qapp, makeApp):
-    """Setup MainWindow fixture for testing."""
-    # Avoid the heavy full-year twilight worker started by the Almanac addon
-    # during construction; it is covered in the Almanac tests.
     with mock.patch.object(Almanac, "showTwilightDataPlot"):
         window = MainWindow(app=makeApp())
     yield window
@@ -27,646 +23,506 @@ def mainWindow(qapp, makeApp):
     qapp.processEvents()
 
 
-def test_initConfig_without_windowmain_config(mainWindow):
-    """Test initConfig when WindowMain config is missing."""
+def test_initConfig_missingWindowMain_initializesDefaults(mainWindow):
     mainWindow.app.config.pop("WindowMain", None)
     with (
-        mock.patch.object(mainWindow.mainWindowAddons, "initConfig"),
-        mock.patch.object(mainWindow, "smartTabGui"),
-        mock.patch.object(mainWindow, "setupIcons"),
-        mock.patch.object(mainWindow.externalWindows, "showExtendedWindows"),
+        mock.patch.object(mainWindow.mainWindowAddons, "initConfig") as initAddons,
+        mock.patch.object(mainWindow, "smartTabGui") as smartTabs,
+        mock.patch.object(mainWindow, "setupIcons") as setupIcons,
+        mock.patch.object(mainWindow.externalWindows, "showExtendedWindows") as showWindows,
     ):
         mainWindow.initConfig()
+    initAddons.assert_called_once_with()
+    smartTabs.assert_called_once_with()
+    setupIcons.assert_called_once_with()
+    showWindows.assert_called_once_with()
+    assert "WindowMain" in mainWindow.app.config
 
 
-def test_storeConfig_with_existing_config(mainWindow):
-    """Test storeConfig with existing WindowMain config."""
-    with (
-        mock.patch.object(mainWindow.mainWindowAddons, "storeConfig"),
-        mock.patch.object(mainWindow.externalWindows, "storeConfigExtendedWindows"),
-    ):
-        mainWindow.storeConfig()
-
-
-def test_storeConfig_without_windowmain_config(mainWindow):
-    """Test storeConfig when WindowMain config is missing."""
-    mainWindow.app.config.pop("WindowMain", None)
-    with (
-        mock.patch.object(mainWindow.mainWindowAddons, "storeConfig"),
-        mock.patch.object(mainWindow.externalWindows, "storeConfigExtendedWindows"),
-    ):
-        mainWindow.storeConfig()
-
-
-def test_storeConfig_keepsWindowMainKeys(mainWindow):
-    """WindowMain is shared with the tabs and is updated in place, not cleared."""
+def test_storeConfig_existingWindowMain_preservesSharedKeys(mainWindow):
     section = {"tabKey": 5}
     mainWindow.app.config["WindowMain"] = section
     with (
-        mock.patch.object(mainWindow.mainWindowAddons, "storeConfig"),
-        mock.patch.object(mainWindow.externalWindows, "storeConfigExtendedWindows"),
+        mock.patch.object(mainWindow.mainWindowAddons, "storeConfig") as storeAddons,
+        mock.patch.object(mainWindow.externalWindows, "storeConfigExtendedWindows") as storeWindows,
+        mock.patch.object(mainWindow.app, "storeConfig") as storeApp,
     ):
         mainWindow.storeConfig()
     assert mainWindow.app.config["WindowMain"] is section
     assert section["tabKey"] == 5
     assert "orderMain" in section
+    storeAddons.assert_called_once_with()
+    storeWindows.assert_called_once_with()
+    storeApp.assert_called_once_with()
 
 
-def test_storeConfig_keepsWindowMainKeysOnError(mainWindow):
-    """An exception in a tab leaves the earlier WindowMain keys in place."""
+def test_storeConfig_mainWindowAddonFailure_preservesEarlierKeys(mainWindow):
     mainWindow.app.config["WindowMain"] = {"tabKey": 5}
     with (
-        mock.patch.object(mainWindow.mainWindowAddons, "storeConfig", side_effect=RuntimeError),
-        mock.patch.object(mainWindow.externalWindows, "storeConfigExtendedWindows"),
-        pytest.raises(RuntimeError),
+        mock.patch.object(
+            mainWindow.mainWindowAddons, "storeConfig", side_effect=RuntimeError("failure")
+        ),
+        pytest.raises(RuntimeError, match="failure"),
     ):
         mainWindow.storeConfig()
     assert mainWindow.app.config["WindowMain"]["tabKey"] == 5
 
 
-def test_setupIcons_calls_addons(mainWindow):
-    """Test setupIcons calls mainWindowAddons setupIcons."""
-    with mock.patch.object(mainWindow.mainWindowAddons, "setupIcons"):
+def test_setupIcons_callsAllGuiHelpers(mainWindow):
+    with mock.patch.object(mainWindow.mainWindowAddons, "setupIcons") as setupAddons:
         mainWindow.setupIcons()
+    setupAddons.assert_called_once_with()
+    assert mainWindow.ui.saveConfigAs.toolTip() != ""
 
 
-def test_updateColorSet_updates_all_colors(mainWindow):
-    """Test updateColorSet updates style and colors."""
+def test_updateColorSet_refreshesStyleIconsAndAddons(mainWindow):
     with (
-        mock.patch.object(mainWindow, "setStyleSheet"),
-        mock.patch.object(mainWindow, "setupIcons"),
-        mock.patch.object(mainWindow.mainWindowAddons, "updateColorSet"),
+        mock.patch.object(mainWindow, "setStyleSheet") as setStyle,
+        mock.patch.object(mainWindow, "setupIcons") as setupIcons,
+        mock.patch.object(mainWindow.mainWindowAddons, "updateColorSet") as updateAddons,
     ):
         mainWindow.updateColorSet()
+    setStyle.assert_called_once()
+    setupIcons.assert_called_once_with()
+    updateAddons.assert_called_once_with()
 
 
-def test_showWindow_sets_properties(mainWindow):
-    """Test showWindow sets proper window size and properties."""
-    with (
-        mock.patch.object(mainWindow, "show"),
-        mock.patch.object(mainWindow, "setMinimumSize"),
-        mock.patch.object(mainWindow, "setMaximumSize"),
-    ):
+def test_showWindow_displaysWindow(mainWindow):
+    with mock.patch.object(mainWindow, "show") as show:
         mainWindow.showWindow()
-        mainWindow.show.assert_called_once()
+    show.assert_called_once_with()
 
 
-def test_closeEvent_closes_windows(mainWindow):
-    """Test closeEvent closes extended windows and stops timer."""
-    with (
-        mock.patch.object(mainWindow.app.timeMgr, "stop") as mock_stop,
-        mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows") as mock_close_ext,
-        mock.patch.object(mainWindow.threadPool, "waitForDone") as mock_wait,
-    ):
-        mainWindow.closeEvent(QCloseEvent())
-        mock_stop.assert_called_once()
-        mock_close_ext.assert_called_once()
-        mock_wait.assert_called_once_with(10000)
-
-
-def test_closeEvent_shutdownAddonsFirst(mainWindow):
+def test_closeEvent_runsCleanupInOrder(mainWindow):
     order = mock.MagicMock()
-    order.waitForDone.return_value = True
     with (
         mock.patch.object(mainWindow.mainWindowAddons, "shutdown", order.shutdown),
         mock.patch.object(mainWindow.app.timeMgr, "stop", order.timeStop),
         mock.patch.object(mainWindow.app.dReg, "stopDevices", order.stopDevices),
-        mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows"),
-        mock.patch.object(mainWindow.threadPool, "waitForDone", order.waitForDone),
+        mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows", order.closeWindows),
+        mock.patch.object(mainWindow.threadPool, "waitForDone", return_value=True),
     ):
         mainWindow.closeEvent(QCloseEvent())
-    names = [call[0] for call in order.mock_calls]
-    assert names == ["shutdown", "timeStop", "stopDevices", "waitForDone"]
+    assert [call[0] for call in order.mock_calls] == [
+        "shutdown",
+        "timeStop",
+        "stopDevices",
+        "closeWindows",
+    ]
 
 
-def test_closeEvent_no_double_cleanup(mainWindow):
-    """Test closeEvent closes windows properly."""
-    with (
-        mock.patch.object(mainWindow.app.timeMgr, "stop") as mock_stop,
-        mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows") as mock_close_ext,
-        mock.patch.object(mainWindow.threadPool, "waitForDone") as mock_wait,
-    ):
-        mainWindow.closeEvent(QCloseEvent())
-        mock_stop.assert_called_once()
-        mock_close_ext.assert_called_once()
-        mock_wait.assert_called_once_with(10000)
-
-
-def test_closeEvent_logs_on_thread_timeout(mainWindow):
-    """Test closeEvent warns when the thread pool does not finish in time."""
+def test_closeEvent_threadTimeoutLogsWarning(mainWindow):
     with (
         mock.patch.object(mainWindow.app.timeMgr, "stop"),
+        mock.patch.object(mainWindow.app.dReg, "stopDevices"),
         mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows"),
         mock.patch.object(mainWindow.threadPool, "waitForDone", return_value=False),
         mock.patch.object(mainWindow.threadPool, "activeThreadCount", return_value=3),
-        mock.patch.object(mainWindow.log, "warning") as mock_warning,
+        mock.patch.object(mainWindow.log, "warning") as warning,
     ):
         mainWindow.closeEvent(QCloseEvent())
-        mock_warning.assert_called_once()
+    warning.assert_called_once_with(
+        "Thread pool did not finish on close, active threads: [%s]",
+        3,
+    )
 
 
-def test_quitSave_saves_and_closes(mainWindow):
-    """Test quitSave saves profile and closes window."""
-    mainWindow.ui.profileName.setText("test")
+def test_quitSave_savesProfileAndCloses(mainWindow):
     with (
-        mock.patch.object(mainWindow, "saveProfile"),
-        mock.patch.object(mainWindow, "close"),
+        mock.patch.object(mainWindow, "saveProfile") as saveProfile,
+        mock.patch.object(mainWindow, "close") as close,
     ):
         mainWindow.quitSave()
+    saveProfile.assert_called_once_with()
+    close.assert_called_once_with()
 
 
-def test_smartFunctionGui_with_no_buildpoint(mainWindow):
-    """Test smartFunctionGui with no build points."""
-    mainWindow.app.dReg.d["mount"].stat = True
-    mainWindow.app.dReg.d["camera"].stat = True
-    mainWindow.app.dReg.d["plateSolve"].stat = True
-    mainWindow.app.buildPoint.buildP = []
+@pytest.mark.parametrize(
+    ("mountStat", "cameraStat", "plateSolveStat", "buildPoints", "modelEnabled"),
+    [
+        (True, True, True, [], False),
+        (True, True, True, [(0, 0, 1)], True),
+        (True, False, True, [(0, 0, 1)], False),
+        (False, True, True, [(0, 0, 1)], False),
+    ],
+)
+def test_smartFunctionGui_buildPointStates(
+    mainWindow, mountStat, cameraStat, plateSolveStat, buildPoints, modelEnabled
+):
+    mainWindow.app.dReg.d["mount"].stat = mountStat
+    mainWindow.app.dReg.d["camera"].stat = cameraStat
+    mainWindow.app.dReg.d["plateSolve"].stat = plateSolveStat
+    mainWindow.app.buildPoint.buildP = buildPoints
     mainWindow.smartFunctionGui()
+    assert mainWindow.ui.runModelGroup.isEnabled() is modelEnabled
+    assert mainWindow.ui.runFlexure.isEnabled() is (mountStat and cameraStat and plateSolveStat)
+    assert mainWindow.ui.refractionGroup.isEnabled() is mountStat
 
 
-def test_smartFunctionGui_enables_model_with_buildpoints(mainWindow):
-    """Test smartFunctionGui enables model when build points exist."""
-    mainWindow.app.dReg.d["mount"].stat = True
-    mainWindow.app.dReg.d["camera"].stat = True
-    mainWindow.app.dReg.d["plateSolve"].stat = True
-    mainWindow.app.buildPoint.buildP = [(0, 0, 1)]
-    mainWindow.smartFunctionGui()
-    assert mainWindow.ui.runModelGroup.isEnabled()
-
-
-def test_smartFunctionGui_disables_when_camera_offline(mainWindow):
-    """Test smartFunctionGui disables model when camera offline."""
-    mainWindow.app.dReg.d["mount"].stat = True
-    mainWindow.app.dReg.d["camera"].stat = False
-    mainWindow.app.dReg.d["plateSolve"].stat = True
-    mainWindow.app.buildPoint.buildP = [(0, 0, 1)]
-    mainWindow.smartFunctionGui()
-    assert not mainWindow.ui.runModelGroup.isEnabled()
-
-
-def test_smartFunctionGui_enables_refraction_when_mount_ready(mainWindow):
-    """Test smartFunctionGui enables refraction when mount ready."""
-    mainWindow.app.dReg.d["mount"].stat = True
-    mainWindow.smartFunctionGui()
-    assert mainWindow.ui.refractionGroup.isEnabled()
-
-
-def test_smartFunctionGui_disables_when_mount_offline(mainWindow):
-    """Test smartFunctionGui disables functions when mount offline."""
-    mainWindow.app.dReg.d["mount"].stat = False
-    mainWindow.smartFunctionGui()
-    assert not mainWindow.ui.refractionGroup.isEnabled()
-
-
-def test_smartTabGui_with_default_state(mainWindow):
-    """Test smartTabGui with default state."""
-    mainWindow.smartTabGui()
-
-
-def test_smartTabGui_without_change(mainWindow):
-    mainWindow.smartTabGui()
-    with mock.patch.object(mainWindow.ui.mainTabWidget, "setStyleSheet") as m:
-        mainWindow.smartTabGui()
-        m.assert_not_called()
-
-
-def test_smartTabGui_with_power_enabled(mainWindow):
-    """Test smartTabGui with power device enabled."""
-    mainWindow.app.dReg.d["power"].stat = True
+@pytest.mark.parametrize(("stat", "visible"), [(True, True), (False, False), (None, False)])
+def test_smartTabGui_powerVisibility(mainWindow, stat, visible):
+    mainWindow.app.dReg.d["power"].stat = stat
     try:
-        mainWindow.smartTabGui()
+        with mock.patch.object(mainWindow.ui.toolsTabWidget, "setTabVisible") as setVisible:
+            mainWindow.smartTabGui()
+        assert setVisible.call_args_list
+        assert setVisible.call_args_list[0].args[1] is visible
     finally:
         mainWindow.app.dReg.d["power"].stat = None
 
 
-def test_setEnvironDeviceStats_refraction_disabled(mainWindow):
-    """Test setEnvironDeviceStats when refraction disabled."""
-    mainWindow.app.mount.setting.statusRefraction = 0
-    mainWindow.setEnvironDeviceStats()
+def test_smartTabGui_changeRedrawsTabStyles(mainWindow):
+    mainWindow.app.dReg.d["power"].stat = True
+    with (
+        mock.patch.object(mainWindow.ui.mainTabWidget, "setStyleSheet") as mainStyle,
+        mock.patch.object(mainWindow.ui.toolsTabWidget, "setStyleSheet") as toolsStyle,
+        mock.patch.object(mainWindow.ui.toolsTabWidget, "isTabVisible", return_value=False),
+        mock.patch.object(mainWindow.ui.toolsTabWidget, "setTabVisible"),
+    ):
+        mainWindow.smartTabGui()
+    mainStyle.assert_called_once()
+    toolsStyle.assert_called_once()
+    mainWindow.app.dReg.d["power"].stat = None
 
 
-def test_setEnvironDeviceStats_manual_refraction(mainWindow):
-    """Test setEnvironDeviceStats with manual refraction enabled."""
-    mainWindow.app.mount.setting.statusRefraction = 1
-    mainWindow.setEnvironDeviceStats()
-
-
-def test_setEnvironDeviceStats_auto_refraction_offline(mainWindow):
-    """Test setEnvironDeviceStats with auto refraction source offline."""
-    mainWindow.app.mount.setting.statusRefraction = 1
-    mainWindow.setEnvironDeviceStats()
-
-
-def test_setEnvironDeviceStats_no_source(mainWindow):
-    """Test setEnvironDeviceStats when no refraction source available."""
-    mainWindow.app.dReg.d["mount"].instance.setting.statusRefraction = 1
-    mainWindow.setEnvironDeviceStats()
-
-
-def test_updateDeviceStats_enabled_device(mainWindow):
-    """Test updateDeviceStats with enabled device."""
-    mainWindow.deviceStatGui = {"onlineWeather": QWidget()}
-    mainWindow.app.dReg.d["onlineWeather"].stat = True
-    mainWindow.updateDeviceStats()
-    assert mainWindow.deviceStatGui["onlineWeather"].property("color") == "green"
-
-
-def test_updateDeviceStats_disabled_device(mainWindow):
-    """Test updateDeviceStats with disabled device."""
-    mainWindow.deviceStatGui = {"onlineWeather": QWidget()}
-    mainWindow.app.dReg.d["onlineWeather"].stat = False
-    mainWindow.updateDeviceStats()
-    assert mainWindow.deviceStatGui["onlineWeather"].property("color") == "red"
-
-
-def test_updateDeviceStats_null_device(mainWindow):
-    """Test updateDeviceStats with null device."""
-    mainWindow.deviceStatGui = {"onlineWeather": QWidget()}
-    mainWindow.app.dReg.d["onlineWeather"].stat = None
-    mainWindow.updateDeviceStats()
-    assert mainWindow.deviceStatGui["onlineWeather"].property("color") == "grey"
-
-
-def test_updateDeviceStats_no_driver_entry(mainWindow):
-    """Test updateDeviceStats when device has no registry entry."""
-    device = "testDevice"
-    ui = mock.MagicMock()
-    mainWindow.deviceStatGui[device] = ui
-    mainWindow.app.dReg.d[device] = None
+def test_smartTabGui_noChangeDoesNotRedrawStyles(mainWindow):
+    mainWindow.app.dReg.d["power"].stat = True
+    mainWindow.app.dReg.d["relay"].stat = True
     try:
-        mainWindow.updateDeviceStats()
-        ui.setEnabled.assert_called_with(False)
+        with (
+            mock.patch.object(mainWindow.ui.toolsTabWidget, "isTabVisible", return_value=True),
+            mock.patch.object(mainWindow.ui.toolsTabWidget, "setTabVisible"),
+            mock.patch.object(mainWindow.ui.mainTabWidget, "setStyleSheet") as mainStyle,
+            mock.patch.object(mainWindow.ui.toolsTabWidget, "setStyleSheet") as toolsStyle,
+        ):
+            mainWindow.smartTabGui()
     finally:
-        mainWindow.app.dReg.d.pop(device, None)
-        mainWindow.deviceStatGui.pop(device, None)
+        mainWindow.app.dReg.d["power"].stat = None
+        mainWindow.app.dReg.d["relay"].stat = None
+    mainStyle.assert_not_called()
+    toolsStyle.assert_not_called()
 
 
-def test_updateDeviceStats_enabled_driver(mainWindow):
-    """Test updateDeviceStats with enabled driver entry."""
-    device = "testDevice"
+@pytest.mark.parametrize(
+    ("statusRefraction", "manual", "source", "sourceStat", "expectedText", "expectedStat"),
+    [
+        (0, False, None, None, "Refraction", None),
+        (1, True, None, None, "Refrac Manu", True),
+        (1, False, None, None, "Refrac Auto", False),
+        (1, False, "onlineWeather", True, "Refrac Auto", True),
+        (1, False, "onlineWeather", False, "Refrac Auto", False),
+    ],
+)
+def test_setEnvironDeviceStats_refractionModes(
+    mainWindow,
+    statusRefraction,
+    manual,
+    source,
+    sourceStat,
+    expectedText,
+    expectedStat,
+):
+    mainWindow.app.mount.setting.statusRefraction = statusRefraction
+    if source is not None:
+        mainWindow.app.dReg.d[source].stat = sourceStat
+    mainWindow.mainWindowAddons.environWeather.refractionSource = source
+    with mock.patch.object(mainWindow.ui.refracManual, "isChecked", return_value=manual):
+        mainWindow.setEnvironDeviceStats()
+    assert mainWindow.ui.refractionConnected.text() == expectedText
+    assert mainWindow.app.dReg.d["refraction"].stat is expectedStat
+
+
+@pytest.mark.parametrize(
+    ("stat", "color", "enabled"),
+    [(None, "grey", False), (True, "green", True), (False, "red", True)],
+)
+def test_updateDeviceStats_deviceStates(mainWindow, stat, color, enabled):
+    ui = QWidget()
+    mainWindow.deviceStatGui = {"onlineWeather": ui}
+    mainWindow.app.dReg.d["onlineWeather"].stat = stat
+    mainWindow.updateDeviceStats()
+    assert ui.property("color") == color
+    assert ui.isEnabled() is enabled
+
+
+def test_updateDeviceStats_missingEntry_disablesWidget(mainWindow):
     ui = mock.MagicMock()
-    mainWindow.deviceStatGui[device] = ui
-    mainWindow.app.dReg.d[device] = DeviceEntry(
-        name=device, instance=object(), deviceType=None, isConfigurable=True, stat=True
-    )
-    try:
-        with mock.patch("mw4.gui.mainWindow.mainWindow.changeStyleDynamic"):
-            mainWindow.updateDeviceStats()
-        ui.setEnabled.assert_called_with(True)
-    finally:
-        mainWindow.app.dReg.d.pop(device, None)
-        mainWindow.deviceStatGui.pop(device, None)
+    mainWindow.deviceStatGui = {"missing": ui}
+    mainWindow.app.dReg.d["missing"] = None
+    mainWindow.updateDeviceStats()
+    ui.setEnabled.assert_called_once_with(False)
+    mainWindow.app.dReg.d.pop("missing")
 
 
-def test_updatePlateSolveStatus_with_text(mainWindow):
-    """Test updatePlateSolveStatus with text."""
-    mainWindow.updatePlateSolveStatus("test")
-    assert mainWindow.ui.plateSolveText.text() == "test"
+@pytest.mark.parametrize(
+    ("method", "attribute"),
+    [
+        ("updatePlateSolveStatus", "plateSolveText"),
+        ("updateDomeStatus", "domeText"),
+        ("updateCameraStatus", "cameraText"),
+    ],
+)
+def test_statusTextMethods_updateLabels(mainWindow, method, attribute):
+    getattr(mainWindow, method)("test status")
+    assert getattr(mainWindow.ui, attribute).text() == "test status"
 
 
-def test_updateDomeStatus_updates_text(mainWindow):
-    """Test updateDomeStatus updates dome status text."""
-    mainWindow.updateDomeStatus("test")
-    assert mainWindow.ui.domeText.text() == "test"
+def test_updateControllerStatus_enablesOrDisablesControllers(mainWindow):
+    mainWindow.updateControllerStatus(True)
+    controllers = [
+        mainWindow.ui.controller1,
+        mainWindow.ui.controller2,
+        mainWindow.ui.controller3,
+        mainWindow.ui.controller4,
+        mainWindow.ui.controller5,
+    ]
+    assert all(controller.isEnabled() for controller in controllers)
+    mainWindow.updateControllerStatus(False)
+    assert not any(controller.isEnabled() for controller in controllers)
 
 
-def test_updateCameraStatus_updates_text(mainWindow):
-    """Test updateCameraStatus updates camera status text."""
-    mainWindow.updateCameraStatus("test")
-    assert mainWindow.ui.cameraText.text() == "test"
-
-
-def test_updateThreadAndOnlineStatus_when_online(mainWindow):
-    """Test updateThreadAndOnlineStatus when system online."""
-    mainWindow.app.mwGlob["workDir"] = Path("tests/work")
-    mainWindow.app.isOnline = True
-    with mock.patch.object(shutil, "disk_usage", return_value=(100, 100, 100)):
-        mainWindow.updateThreadAndOnlineStatus()
-
-
-def test_updateThreadAndOnlineStatus_when_offline(mainWindow):
-    """Test updateThreadAndOnlineStatus when system offline."""
-    mainWindow.app.mwGlob["workDir"] = Path("tests/work")
-    mainWindow.app.isOnline = False
-    with mock.patch.object(shutil, "disk_usage", return_value=(100, 100, 100)):
-        mainWindow.updateThreadAndOnlineStatus()
-
-
-def test_updateThreadAndOnlineStatus_cached(mainWindow):
-    """Test updateThreadAndOnlineStatus uses cached values."""
-    mainWindow.app.mwGlob["workDir"] = Path("tests/work")
+@pytest.mark.parametrize(("isOnline", "onlineText"), [(True, "Online"), (False, "Offline")])
+def test_updateThreadAndOnlineStatus_statusText(mainWindow, isOnline, onlineText):
+    mainWindow.app.isOnline = isOnline
     mainWindow.twilightText = "Night"
     mainWindow.diskFreePct = 42
-    with mock.patch.object(shutil, "disk_usage") as mDisk:
-        mainWindow.updateThreadAndOnlineStatus()
-        mDisk.assert_not_called()
-    assert "Night" in mainWindow.ui.statusOnlineGroup.title()
-
-
-def test_updateTwilightAndDisk_calculates_values(mainWindow):
-    """Test updateTwilightAndDisk calculates values."""
+    mainWindow.app.MAX_THREAD_COUNT = 8
     mainWindow.app.mwGlob["workDir"] = Path("tests/work")
-    with mock.patch.object(shutil, "disk_usage", return_value=(100, 100, 50)):
+    mainWindow.updateThreadAndOnlineStatus()
+    title = mainWindow.ui.statusOnlineGroup.title()
+    assert onlineText in title
+    assert "Night" in title
+    assert "42%" in title
+    assert "Threads:" in title
+
+
+def test_updateThreadAndOnlineStatus_emptyTwilightRefreshesCachedStatus(mainWindow):
+    mainWindow.app.isOnline = True
+    mainWindow.twilightText = ""
+    mainWindow.diskFreePct = 42
+    with mock.patch.object(mainWindow, "updateTwilightAndDisk") as updateTwilight:
+        mainWindow.updateThreadAndOnlineStatus()
+    updateTwilight.assert_called_once_with()
+
+
+def test_updateTwilightAndDisk_calculatesDiskAndTwilight(mainWindow):
+    twilight = mock.MagicMock(return_value=1)
+    with (
+        mock.patch("mw4.gui.mainWindow.mainWindow.dark_twilight_day", return_value=twilight),
+        mock.patch.object(shutil, "disk_usage", return_value=(100, 100, 50)),
+    ):
         mainWindow.updateTwilightAndDisk()
     assert mainWindow.diskFreePct == 50
     assert mainWindow.twilightText != ""
 
 
-def test_updateTime_displays_time(mainWindow):
-    """Test updateTime displays current time and timezone."""
-    mock_now = mock.MagicMock()
-    mock_now.strftime.return_value = "12:34:56"
-    mock_now.tzname.return_value = "CEST"
-    mock_now.astimezone.return_value = mock_now
-    with mock.patch("mw4.gui.mainWindow.mainWindow.datetime") as mock_dt:
-        mock_dt.now.return_value = mock_now
+def test_updateTime_displaysFixedTimeAndTimezone(mainWindow):
+    localNow = mock.MagicMock()
+    localNow.strftime.return_value = "12:34:56"
+    localNow.tzname.return_value = "CEST"
+    fixedNow = mock.MagicMock()
+    fixedNow.astimezone.return_value = localNow
+    with mock.patch("mw4.gui.mainWindow.mainWindow.datetime") as datetime:
+        datetime.now.return_value = fixedNow
         mainWindow.updateTime()
-    mock_now.astimezone.assert_called_once()
     assert mainWindow.ui.timeComputer.text() == "12:34:56"
     assert mainWindow.ui.statusTimeGroup.title() == "TZ: CEST"
 
 
-def test_updateStatusGUI_with_status_zero(mainWindow):
-    """Test updateStatusGUI with status 0."""
+@pytest.mark.parametrize(
+    ("statusText", "satellite", "initialSatStatus", "shouldEmit", "expectedSatStatus"),
+    [
+        ("test", False, False, False, False),
+        ("test", True, False, True, True),
+        ("test", True, True, False, True),
+        ("test", False, True, False, False),
+    ],
+)
+def test_updateStatusGUI_satelliteStates(
+    mainWindow, statusText, satellite, initialSatStatus, shouldEmit, expectedSatStatus
+):
+    obs = mock.MagicMock()
+    obs.statusText.return_value = statusText
+    obsSite = mainWindow.app.dReg.mount.instance.obsSite
+    mainWindow.satStatus = initialSatStatus
+    with (
+        mock.patch.object(mainWindow.app.signals.ui, "playSound") as playSound,
+        mock.patch("mw4.gui.mainWindow.mainWindow.changeStyleDynamic"),
+        mock.patch.object(
+            obsSite.__class__,
+            "isFollowingSatellite",
+            new_callable=mock.PropertyMock,
+            return_value=satellite,
+        ),
+    ):
+        mainWindow.updateStatusGUI(obs)
+    assert mainWindow.ui.mountText.text() == statusText
+    assert mainWindow.satStatus is expectedSatStatus
+    if shouldEmit:
+        playSound.emit.assert_called_once_with("SatStartTracking")
+    else:
+        playSound.emit.assert_not_called()
 
-    class OB:
-        @staticmethod
-        def statusText():
-            return None
 
-    mainWindow.app.mount.obsSite.status = 0
-    mainWindow.updateStatusGUI(OB)
-
-
-def test_updateStatusGUI_displays_text(mainWindow):
-    """Test updateStatusGUI displays status text."""
-
-    class OB:
-        @staticmethod
-        def statusText():
-            return "test"
-
-    mainWindow.app.mount.obsSite.status = 0
-    mainWindow.updateStatusGUI(OB)
-    assert mainWindow.ui.mountText.text() == "test"
-
-
-def test_switchProfile_switches_config(mainWindow):
-    """Test switchProfile switches configuration."""
+def test_switchProfile_restartsDevicesAndAppliesConfig(mainWindow):
     app = mainWindow.app
     dReg = app.dReg
-    mount = dReg.mount.instance
-    oldConfig = app.config
-    oldHost = mount.config.hostAddress
-    oldPort = mount.config.port
     events = []
-    newConfig = {
-        "SettingDeviceMount": {
-            "framework": "10micron",
-            "10micron": {"hostAddress": "192.0.2.50", "port": 3493},
-        }
-    }
-
-    def stopMount() -> None:
-        events.append("stop-mount")
-
-    def applyConfig() -> None:
-        events.append("apply-config")
-        mount.config.hostAddress = newConfig["SettingDeviceMount"]["10micron"]["hostAddress"]
-        mount.config.port = newConfig["SettingDeviceMount"]["10micron"]["port"]
-
-    def startDevices() -> None:
-        events.append(("start-devices", mount.config.hostAddress, mount.config.port))
-
+    newConfig = {"test": 1}
     with (
-        mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows"),
-        mock.patch.object(mainWindow.threadPool, "waitForDone"),
-        mock.patch.object(dReg, "stopDevices", side_effect=lambda: events.append("stop-devices")),
-        mock.patch.object(dReg, "stopMountCommunication", side_effect=stopMount),
-        mock.patch.object(dReg, "startDevices", side_effect=startDevices),
-        mock.patch.object(app.timeMgr, "stop", side_effect=lambda: events.append("stop-timer")),
-        mock.patch.object(app.timeMgr, "start", side_effect=lambda: events.append("start-timer")),
-        mock.patch.object(app, "initConfig", side_effect=applyConfig),
-        mock.patch.object(mainWindow, "initConfig"),
+        mock.patch.object(
+            mainWindow.app.timeMgr, "stop", side_effect=lambda: events.append("stopTimer")
+        ),
+        mock.patch.object(dReg, "stopDevices", side_effect=lambda: events.append("stopDevices")),
+        mock.patch.object(
+            mainWindow.externalWindows,
+            "closeExtendedWindows",
+            side_effect=lambda: events.append("closeWindows"),
+        ),
+        mock.patch.object(
+            mainWindow.threadPool,
+            "waitForDone",
+            side_effect=lambda timeout: events.append("wait") or True,
+        ),
+        mock.patch.object(
+            dReg, "stopMountCommunication", side_effect=lambda: events.append("stopMount")
+        ),
+        mock.patch.object(app, "initConfig", side_effect=lambda: events.append("initApp")),
+        mock.patch.object(
+            mainWindow, "initConfig", side_effect=lambda: events.append("initWindow")
+        ),
+        mock.patch.object(dReg, "startDevices", side_effect=lambda: events.append("startDevices")),
+        mock.patch.object(
+            mainWindow.app.timeMgr, "start", side_effect=lambda: events.append("startTimer")
+        ),
     ):
-        try:
-            mainWindow.switchProfile(newConfig)
-            assert mount.config.hostAddress == "192.0.2.50"
-            assert mount.config.port == 3493
-            assert events == [
-                "stop-timer",
-                "stop-devices",
-                "stop-mount",
-                "apply-config",
-                ("start-devices", "192.0.2.50", 3493),
-                "start-timer",
-            ]
-        finally:
-            app.config = oldConfig
-            mount.config.hostAddress = oldHost
-            mount.config.port = oldPort
-            dReg.initConfig()
+        mainWindow.switchProfile(newConfig)
+    assert app.config is newConfig
+    assert events == [
+        "stopTimer",
+        "stopDevices",
+        "closeWindows",
+        "wait",
+        "stopMount",
+        "initApp",
+        "initWindow",
+        "startDevices",
+        "startTimer",
+    ]
 
 
-def test_switchProfile_logs_on_thread_timeout(mainWindow):
-    """Test switchProfile warns when the thread pool does not finish in time."""
+def test_switchProfile_threadTimeoutLogsWarning(mainWindow):
     with (
+        mock.patch.object(mainWindow.app.timeMgr, "stop"),
+        mock.patch.object(mainWindow.app.dReg, "stopDevices"),
         mock.patch.object(mainWindow.externalWindows, "closeExtendedWindows"),
         mock.patch.object(mainWindow.threadPool, "waitForDone", return_value=False),
         mock.patch.object(mainWindow.threadPool, "activeThreadCount", return_value=2),
         mock.patch.object(mainWindow.app.dReg, "stopMountCommunication"),
-        mock.patch.object(mainWindow.app.dReg, "startDevices"),
-        mock.patch.object(mainWindow, "initConfig"),
         mock.patch.object(mainWindow.app, "initConfig"),
-        mock.patch.object(mainWindow.log, "warning") as mock_warning,
+        mock.patch.object(mainWindow, "initConfig"),
+        mock.patch.object(mainWindow.app.dReg, "startDevices"),
+        mock.patch.object(mainWindow.app.timeMgr, "start"),
+        mock.patch.object(mainWindow.log, "warning") as warning,
     ):
         mainWindow.switchProfile({"test": 1})
-        mock_warning.assert_called_once()
+    warning.assert_called_once()
 
 
-def test_loadProfileGUI_invalid_file(mainWindow):
-    """Test loadProfileGUI when file invalid."""
+def test_loadProfileGUI_invalidFile_returnsWithoutLoading(mainWindow):
     with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("")),
+        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("missing.yaml")),
         mock.patch.object(Path, "is_file", return_value=False),
+        mock.patch("mw4.gui.mainWindow.mainWindow.loadConfig") as loadConfig,
     ):
         mainWindow.loadProfileGUI()
+    loadConfig.assert_not_called()
 
 
-def test_loadProfileGUI_valid_config(mainWindow):
-    """Test loadProfileGUI with valid configuration."""
+def test_loadProfileGUI_validFile_loadsSwitchesAndReports(mainWindow):
     received = []
+    profile = Path("test.yaml")
     with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.cfg")),
+        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=profile),
         mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(
-            mw4.gui.mainWindow.mainWindow,
-            "loadConfig",
+        mock.patch(
+            "mw4.gui.mainWindow.mainWindow.loadConfig",
             return_value=({"test": 1}, ["warn"], ["note"]),
         ),
-        mock.patch.object(mainWindow, "switchProfile"),
-        mock.patch.object(mainWindow, "saveProfile"),
+        mock.patch.object(mainWindow, "switchProfile") as switchProfile,
+        mock.patch.object(mainWindow, "saveProfile") as saveProfile,
     ):
         mainWindow.msg.connect(lambda *args: received.append(args))
         mainWindow.loadProfileGUI()
-    assert len(received) == 3
+    switchProfile.assert_called_once_with({"test": 1})
+    saveProfile.assert_called_once_with()
+    assert [message[0] for message in received] == [1, 0, 2]
 
 
-def test_saveProfileAs_valid_config(mainWindow):
-    """Test saveProfileAs with valid configuration."""
+def test_saveProfileBase_emptyStem_returnsWithoutSave(mainWindow):
     with (
-        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=Path("test.cfg")),
-        mock.patch.object(mw4.gui.mainWindow.mainWindow, "saveConfig", return_value=True),
-        mock.patch.object(mainWindow.app, "storeConfig"),
-        mock.patch.object(mainWindow, "storeConfig"),
+        mock.patch.object(mainWindow, "storeConfig") as storeConfig,
+        mock.patch("mw4.gui.mainWindow.mainWindow.saveConfig") as saveConfig,
+    ):
+        mainWindow.saveProfileBase(Path(""))
+    storeConfig.assert_not_called()
+    saveConfig.assert_not_called()
+
+
+def test_saveProfileBase_validPath_storesAndReports(mainWindow):
+    path = Path("profile.yaml")
+    received = []
+    with (
+        mock.patch.object(mainWindow, "storeConfig") as storeConfig,
+        mock.patch("mw4.gui.mainWindow.mainWindow.saveConfig") as saveConfig,
+    ):
+        mainWindow.msg.connect(lambda *args: received.append(args))
+        mainWindow.saveProfileBase(path)
+    storeConfig.assert_called_once_with()
+    saveConfig.assert_called_once_with(path, mainWindow.app.config)
+    assert mainWindow.ui.profileName.text() == "profile"
+    assert len(received) == 1
+
+
+def test_saveProfileAs_validPath_savesSelectedFile(mainWindow):
+    path = Path("test.yaml")
+    with (
+        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=path),
+        mock.patch.object(mainWindow, "saveProfileBase") as saveBase,
     ):
         mainWindow.saveProfileAs()
+    saveBase.assert_called_once_with(path)
 
 
-def test_saveProfile_successful(mainWindow):
-    """Test saveProfile with successful save."""
-    with (
-        mock.patch.object(mainWindow, "storeConfig"),
-        mock.patch.object(mainWindow.app, "storeConfig"),
-        mock.patch.object(mw4.gui.mainWindow.mainWindow, "saveConfig", return_value=True),
-    ):
+def test_saveProfile_usesCurrentProfileName(mainWindow):
+    mainWindow.ui.profileName.setText("test")
+    with mock.patch.object(mainWindow, "saveProfileBase") as saveBase:
         mainWindow.saveProfile()
-
-
-def test_remoteCommand_empty(mainWindow):
-    """Test remoteCommand with empty command."""
-    mainWindow.remoteCommand("")
-
-
-def test_remoteCommand_shutdown(mainWindow):
-    """Test remoteCommand with shutdown command."""
-    with mock.patch.object(mainWindow, "quitSave"):
-        mainWindow.remoteCommand("shutdown")
+    saveBase.assert_called_once_with(mainWindow.app.mwGlob["configDir"] / "test.yaml")
 
 
 @pytest.mark.parametrize(
-    "command, function", [("shutdown mount", "shutdownMount"), ("boot mount", "bootMount")]
+    ("command", "method"),
+    [("shutdown", "quitSave"), ("shutdown mount", "shutdownMount"), ("boot mount", "bootMount")],
 )
-def test_remoteCommand_mountPower(mainWindow, command, function):
-    with mock.patch(f"mw4.gui.mainWindow.mainWindow.{function}") as mountFunction:
-        mainWindow.remoteCommand(command)
-    mountFunction.assert_called_once_with(mainWindow.app)
+def test_remoteCommand_dispatchesSupportedCommands(mainWindow, command, method):
+    if command == "shutdown":
+        with mock.patch.object(mainWindow, "quitSave") as action:
+            mainWindow.remoteCommand(command)
+        action.assert_called_once_with()
+    else:
+        with mock.patch(f"mw4.gui.mainWindow.mainWindow.{method}") as action:
+            mainWindow.remoteCommand(command)
+        action.assert_called_once_with(mainWindow.app)
 
 
-def test_setEnvironDeviceStats_auto_refraction_with_source(mainWindow):
-    """Test setEnvironDeviceStats with auto refraction with valid source."""
-    mainWindow.app.mount.setting.statusRefraction = 1
-    with mock.patch.object(mainWindow.ui, "refracManual") as mock_refrac:
-        mock_refrac.isChecked.return_value = False
-        mainWindow.mainWindowAddons.environWeather.refractionSource = "onlineWeather"
-        mainWindow.app.dReg.setStat("onlineWeather", True)
-        mainWindow.setEnvironDeviceStats()
-        assert mainWindow.ui.refractionConnected.text() == "Refrac Auto"
-
-
-def test_setEnvironDeviceStats_auto_refraction_without_source(mainWindow):
-    """Test setEnvironDeviceStats with auto refraction without source (lines 246-252)."""
-    mainWindow.app.mount.setting.statusRefraction = 1
-    with mock.patch.object(mainWindow.ui, "refracManual") as mock_refrac:
-        mock_refrac.isChecked.return_value = False
-        mainWindow.mainWindowAddons.environWeather.refractionSource = None
-        mainWindow.setEnvironDeviceStats()
-        assert mainWindow.ui.refractionConnected.text() == "Refrac Auto"
-
-
-def test_updateDeviceStats_stat_false_changes_color(mainWindow):
-    """Test updateDeviceStats when entry.stat is False (lines 263-264)."""
-    device = "testDeviceFalse"
-    ui = mock.MagicMock()
-    mainWindow.deviceStatGui[device] = ui
-    mainWindow.app.dReg.d[device] = DeviceEntry(
-        name=device, instance=object(), deviceType=None, isConfigurable=True, stat=False
-    )
-    try:
-        with mock.patch("mw4.gui.mainWindow.mainWindow.changeStyleDynamic"):
-            mainWindow.updateDeviceStats()
-        ui.setEnabled.assert_called_with(True)
-    finally:
-        mainWindow.app.dReg.d.pop(device, None)
-        mainWindow.deviceStatGui.pop(device, None)
-
-
-def test_updateControllerStatus_enabled(mainWindow):
-    """Test updateControllerStatus with gcStatus True (lines 276-280)."""
+def test_remoteCommand_emptyCommandDoesNothing(mainWindow):
     with (
-        mock.patch.object(mainWindow.ui.controller1, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller2, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller3, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller4, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller5, "setEnabled"),
+        mock.patch.object(mainWindow, "quitSave") as quitSave,
+        mock.patch("mw4.gui.mainWindow.mainWindow.shutdownMount") as shutdownMount,
+        mock.patch("mw4.gui.mainWindow.mainWindow.bootMount") as bootMount,
     ):
-        mainWindow.updateControllerStatus(True)
-        mainWindow.ui.controller1.setEnabled.assert_called_with(True)
-
-
-def test_updateControllerStatus_disabled(mainWindow):
-    """Test updateControllerStatus with gcStatus False."""
-    with (
-        mock.patch.object(mainWindow.ui.controller1, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller2, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller3, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller4, "setEnabled"),
-        mock.patch.object(mainWindow.ui.controller5, "setEnabled"),
-    ):
-        mainWindow.updateControllerStatus(False)
-        mainWindow.ui.controller1.setEnabled.assert_called_with(False)
-
-
-def test_updateStatusGUI_satellite_tracking_starts(mainWindow):
-    """Test updateStatusGUI when satellite tracking starts (lines 323-324)."""
-    mainWindow.satStatus = False
-    with (
-        mock.patch.object(mainWindow.app.signals.ui, "playSound"),
-        mock.patch("mw4.gui.mainWindow.mainWindow.changeStyleDynamic"),
-    ):
-
-        class MockOB:
-            @staticmethod
-            def statusText():
-                return "test"
-
-        # Mock obsSite properties
-        obsSite = mainWindow.app.dReg.mount.instance.obsSite
-        with mock.patch.object(
-            obsSite.__class__,
-            "isFollowingSatellite",
-            new_callable=mock.PropertyMock,
-            return_value=True,
-        ):
-            mainWindow.updateStatusGUI(MockOB)
-            assert mainWindow.satStatus
-
-
-def test_updateStatusGUI_satellite_tracking_already_set(mainWindow):
-    class MockOB:
-        @staticmethod
-        def statusText():
-            return "test"
-
-    mainWindow.satStatus = True
-    obsSite = mainWindow.app.dReg.mount.instance.obsSite
-    with (
-        mock.patch.object(mainWindow.app.signals.ui, "playSound") as mSound,
-        mock.patch("mw4.gui.mainWindow.mainWindow.changeStyleDynamic"),
-        mock.patch.object(
-            obsSite.__class__,
-            "isFollowingSatellite",
-            new_callable=mock.PropertyMock,
-            return_value=True,
-        ),
-    ):
-        mainWindow.updateStatusGUI(MockOB)
-        mSound.emit.assert_not_called()
-        assert mainWindow.satStatus
-
-
-def test_saveProfileBase_with_empty_path(mainWindow):
-    """Test saveProfileBase with empty path stem (line 352)."""
-    empty_path = Path("")
-    mainWindow.saveProfileBase(empty_path)
-    # Should return early without calling storeConfig or saveConfig
+        mainWindow.remoteCommand("")
+    quitSave.assert_not_called()
+    shutdownMount.assert_not_called()
+    bootMount.assert_not_called()

@@ -17,8 +17,8 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(qapp, makeApp):
-    func = MeasureWindow(app=makeApp(), title="Measure")
-    yield func
+    window = MeasureWindow(app=makeApp(), title="Measure")
+    yield window
     QApplication.processEvents()
     gc.collect()
     QApplication.processEvents()
@@ -46,7 +46,6 @@ def prepareFunctionState(function):
         for setName in function.mSetUI:
             with contextlib.suppress(TypeError, RuntimeError):
                 function.mSetUI[setName].currentIndexChanged.disconnect()
-
         for signal, slot in (
             (function.app.signals.ui.colorChange, function.colorChange),
             (function.app.timeMgr.update1s, function.drawMeasure),
@@ -61,14 +60,11 @@ def prepareFunctionState(function):
     for setName in function.mSetUI:
         function.mSetUI[setName].setCurrentIndex(0)
     function.oldTitle = ["No chart"] * len(function.mSetUI)
-
     for chart in function.dataPlots.values():
-        if not chart:
-            continue
-        chart["template"]["legendRef"] = None
-        for line in chart["lineItems"].values():
-            line["plotItemRef"] = None
-
+        if chart:
+            chart["template"]["legendRef"] = None
+            for line in chart["lineItems"].values():
+                line["plotItemRef"] = None
     if function.drawLock.tryLock():
         function.drawLock.unlock()
     yield
@@ -76,325 +72,276 @@ def prepareFunctionState(function):
         function.drawLock.unlock()
 
 
-def test_initConfig_1(function):
+def test_initConfig_loadsConfigAndDraws(function):
+    function.app.config["WindowMeasure"] = {"set0": 2, "set1": 1}
     with (
-        mock.patch.object(function, "setupButtons"),
-        mock.patch.object(function, "drawMeasure"),
+        mock.patch.object(function, "setPositionWindow") as setPosition,
+        mock.patch.object(function, "setupButtons") as setupButtons,
+        mock.patch.object(function, "drawMeasure") as drawMeasure,
     ):
         function.initConfig()
+    setPosition.assert_called_once_with(function.app.config["WindowMeasure"])
+    setupButtons.assert_called_once_with()
+    drawMeasure.assert_called_once_with()
+    assert function.mSetUI["set0"].currentIndex() == 2
+    assert function.mSetUI["set1"].currentIndex() == 1
 
 
-def test_storeConfig_1(function):
-    if "WindowMeasure" in function.app.config:
-        del function.app.config["WindowMeasure"]
+def test_storeConfig_savesWindowAndSelections(function):
+    function.app.config.pop("WindowMeasure", None)
+    function.mSetUI["set0"].setCurrentIndex(2)
+    with mock.patch.object(function, "getPositionWindow") as getPosition:
+        function.storeConfig()
+    getPosition.assert_called_once_with(function.app.config["WindowMeasure"])
+    assert function.app.config["WindowMeasure"]["set0"] == 2
+    assert set(function.app.config["WindowMeasure"]) >= {
+        "set0",
+        "set1",
+        "set2",
+        "set3",
+        "set4",
+    }
 
-    function.storeConfig()
 
-
-def test_storeConfig_2(function):
-    function.app.config["WindowMeasure"] = {}
-    function.storeConfig()
-
-
-def test_showWindow_1(function):
-    with mock.patch.object(function, "show"):
+def test_showWindow_connectsSignalsAndShows(function):
+    with mock.patch.object(function, "show") as show:
         function.showWindow()
+    show.assert_called_once_with()
 
 
-def test_closeEvent_1(function):
+def test_closeEvent_disconnectsStoresAndCloses(function):
     function.app.timeMgr.update1s.connect(function.drawMeasure)
     function.app.timeMgr.update1s.connect(function.setTitle)
     with (
-        mock.patch.object(function, "show"),
-        mock.patch.object(MWidget, "closeEvent"),
+        mock.patch.object(function, "storeConfig") as storeConfig,
+        mock.patch.object(MWidget, "closeEvent") as closeEvent,
     ):
         function.closeEvent(QCloseEvent())
+    storeConfig.assert_called_once_with()
+    closeEvent.assert_called_once()
 
 
-def test_colorChange(function):
+def test_colorChange_appliesStyleAndRedraws(function):
     with (
-        mock.patch.object(function, "drawMeasure"),
-        mock.patch.object(function.ui.measure, "colorChange"),
-        mock.patch.object(function, "resetPlotItem"),
+        mock.patch.object(function, "drawMeasure") as drawMeasure,
+        mock.patch.object(function.ui.measure, "colorChange") as colorChange,
+        mock.patch.object(function, "resetPlotItem") as resetPlotItem,
     ):
         function.colorChange()
+    colorChange.assert_called_once_with()
+    assert resetPlotItem.call_count == len(function.mSetUI)
+    drawMeasure.assert_called_once_with()
 
 
-def test_setTitle_1(function):
-    function.app.dReg.measure.instance.framework = ""
-    function.setTitle()
-
-
-def test_setTitle_2(function):
-    function.app.dReg.measure.instance.framework = "csv"
-    function.app.dReg.measure.run["csv"].csvFilename = Path("csv")
-    with mock.patch.object(function, "setWindowTitle") as mockTitle:
+@pytest.mark.parametrize(
+    ("framework", "csvName", "expected"),
+    [
+        ("", None, "Measuring"),
+        ("csv", "test_data.csv", "Measuring:   test_data"),
+        ("fits", None, "Measuring"),
+    ],
+)
+def test_setTitle_setsExpectedFrameworkTitle(function, framework, csvName, expected):
+    measure = function.app.dReg.measure.instance
+    measure.framework = framework
+    if csvName is not None:
+        function.app.dReg.measure.run["csv"].csvFilename = Path(csvName)
+    with mock.patch.object(function, "setWindowTitle") as setWindowTitle:
         function.setTitle()
-    mockTitle.assert_called_once_with("Measuring:   csv")
+    setWindowTitle.assert_called_once_with(expected)
 
 
-def test_setupButtons(function):
-    test = function.mSetUI
-    function.mSetUI = {
-        "set0": function.ui.set0,
-    }
-
+def test_setupButtons_populatesAllChartSelectors(function):
+    original = function.mSetUI
+    function.mSetUI = {"set0": function.ui.set0}
     with (
-        mock.patch.object(function.ui.set0, "clear"),
-        mock.patch.object(function.ui.set0, "setView"),
-        mock.patch.object(function.ui.set0, "addItem"),
+        mock.patch.object(function.ui.set0, "clear") as clear,
+        mock.patch.object(function.ui.set0, "setView") as setView,
+        mock.patch.object(function.ui.set0, "addItem") as addItem,
     ):
         function.setupButtons()
-    function.mSetUI = test
+    clear.assert_called_once_with()
+    setView.assert_called_once()
+    assert addItem.call_count == len(function.dataPlots)
+    function.mSetUI = original
 
 
-def test_constructPlotItem_1(function):
+@pytest.mark.parametrize("fixed", [False, True])
+def test_constructPlotItem_configuresRangeAndLegend(function, fixed):
     plotItem = pg.PlotItem()
-    values = function.dataPlots["Pressure"]
-    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-    function.constructPlotItem(plotItem, values, x)
-
-
-def test_plotting_1(function):
-    plotItem = pg.PlotItem()
-    values = function.dataPlots["Pressure"]
-    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-    function.plotting(plotItem, values, x)
-
-
-def test_resetPlotItem_1(function):
-    plotItem = pg.PlotItem()
-    function.resetPlotItem(plotItem, {})
-
-
-def test_resetPlotItem_2(function):
-    class RemoveItem:
-        def removeItem(self, item):
-            pass
-
-    def scene():
-        return RemoveItem()
-
-    plotItem = pg.PlotItem()
-    plotItem.scene = scene
-    chart = function.dataPlots["Axis Stability"]
-    function.resetPlotItem(plotItem, chart)
-
-
-def test_triggerUpdate(function):
-    function.triggerUpdate()
-
-
-def test_inUseMessage(function):
-    with mock.patch("mw4.gui.extWindows.measure.measureW.MWMessageDialog.question"):
-        function.inUseMessage()
-
-
-def test_checkInUse_1(function):
-    function.ui.set0.clear()
-    function.ui.set0.addItem("No chart")
-    function.ui.set0.addItem("test1")
-    function.ui.set0.addItem("test2")
-    function.ui.set0.setCurrentIndex(0)
-    function.ui.set1.clear()
-    function.ui.set1.addItem("No chart")
-    function.ui.set1.addItem("test1")
-    function.ui.set1.addItem("test2")
-    function.ui.set1.setCurrentIndex(0)
-    suc = function.checkInUse("set1", 1)
-    assert not suc
-
-
-def test_checkInUse_2(function):
-    function.ui.set0.clear()
-    function.ui.set0.addItem("No chart")
-    function.ui.set0.addItem("test1")
-    function.ui.set0.addItem("test2")
-    function.ui.set0.setCurrentIndex(1)
-    function.ui.set1.clear()
-    function.ui.set1.addItem("No chart")
-    function.ui.set1.addItem("test1")
-    function.ui.set1.addItem("test2")
-    function.ui.set1.setCurrentIndex(0)
-    suc = function.checkInUse("set1", 1)
-    assert suc
-
-
-def test_changeChart_1(function):
-    with mock.patch.object(function, "inUseMessage"):
-        function.ui.set4.clear()
-        function.ui.set4.addItem("No chart")
-        function.ui.set0.setCurrentIndex(0)
-        with (
-            mock.patch.object(function, "drawMeasure"),
-            mock.patch.object(function, "checkInUse", return_value=False),
-        ):
-            function.changeChart("set4", 0)
-
-
-def test_changeChart_2(function):
-    with mock.patch.object(function, "inUseMessage"):
-        function.ui.set0.clear()
-        function.ui.set0.addItem("No chart")
-        function.ui.set0.addItem("Voltage")
-        function.ui.set0.setCurrentIndex(1)
-        with (
-            mock.patch.object(function, "drawMeasure"),
-            mock.patch.object(function, "inUseMessage"),
-            mock.patch.object(function, "checkInUse", return_value=True),
-        ):
-            function.changeChart("set0", 1)
-            function.drawLock.unlock()
-
-
-def test_processDrawMeasure_1(function):
-    with mock.patch.object(function, "inUseMessage"):
-        function.ui.set0.clear()
-        function.ui.set1.clear()
-        function.ui.set2.clear()
-        function.ui.set3.clear()
-        function.ui.set4.clear()
-        function.ui.set0.addItem("No chart")
-        function.ui.set1.addItem("Current")
-        function.ui.set2.addItem("Temperature")
-        function.ui.set3.addItem("No chart")
-        function.ui.set4.addItem("No chart")
-        function.ui.set0.setCurrentIndex(0)
-        function.ui.set1.setCurrentIndex(0)
-        function.ui.set2.setCurrentIndex(0)
-        function.ui.set3.setCurrentIndex(0)
-        function.ui.set4.setCurrentIndex(0)
-        function.oldTitle = ["No chart", "Voltage", "No chart", "No chart", "No chart"]
-        x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-        with (
-            mock.patch.object(function, "plotting"),
-            mock.patch.object(function, "resetPlotItem"),
-            mock.patch.object(function, "triggerUpdate"),
-        ):
-            function.processDrawMeasure(x, True)
-
-
-def test_processDrawMeasure_2(function):
-    with mock.patch.object(function, "inUseMessage"):
-        function.ui.set0.clear()
-        function.ui.set1.clear()
-        function.ui.set2.clear()
-        function.ui.set3.clear()
-        function.ui.set4.clear()
-        function.ui.set0.addItem("No chart")
-        function.ui.set1.addItem("No chart")
-        function.ui.set2.addItem("No chart")
-        function.ui.set3.addItem("No chart")
-        function.ui.set4.addItem("Temperature")
-        function.ui.set0.setCurrentIndex(0)
-        function.ui.set1.setCurrentIndex(0)
-        function.ui.set2.setCurrentIndex(0)
-        function.ui.set3.setCurrentIndex(0)
-        function.ui.set4.setCurrentIndex(0)
-        function.oldTitle = ["No chart"] * 5
-        x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-        with (
-            mock.patch.object(function, "plotting"),
-            mock.patch.object(function, "resetPlotItem"),
-            mock.patch.object(function, "triggerUpdate"),
-        ):
-            function.processDrawMeasure(x, False)
-
-
-def test_drawMeasure_1(function):
-    with mock.patch.object(function, "processDrawMeasure"):
-        function.drawMeasure()
-    function.drawLock.unlock()
-
-
-def test_drawMeasure_2(function):
-    function.drawLock.tryLock()
-    with mock.patch.object(function, "processDrawMeasure"):
-        function.drawMeasure()
-    function.drawLock.unlock()
-
-
-def test_drawMeasure_3(function):
-    function.app.dReg.measure.data["time"] = np.empty(shape=[0, 1], dtype="datetime64")
-    with mock.patch.object(function, "processDrawMeasure"):
-        function.drawMeasure()
-    function.drawLock.unlock()
-
-
-def test_setTitle_csvFramework(function):
-    measureClass = function.app.dReg.d["measure"].instance
-    measureClass.framework = "csv"
-    measureClass.run["csv"].csvFilename = Path("test_data.csv")
-    with mock.patch.object(function, "setWindowTitle") as mockTitle:
-        function.setTitle()
-    mockTitle.assert_called_once_with("Measuring:   test_data")
-    measureClass.framework = ""
-
-
-def test_plotting_withExistingPlotItem(function):
-    plotItem = pg.PlotItem()
-    values = function.dataPlots["Pressure"]
-    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-    values["template"]["legendRef"] = pg.LegendItem()
-    firstKey = next(iter(values["lineItems"].keys()))
-    values["lineItems"][firstKey]["plotItemRef"] = plotItem.plot()
-    function.plotting(plotItem, values, x)
-
-
-def test_plotting_newPlotItemWithLegend(function):
-    plotItem = pg.PlotItem()
-    values = function.dataPlots["Pressure"]
-    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
-    values["template"]["legendRef"] = pg.LegendItem()
-    for line in values["lineItems"].values():
-        line["plotItemRef"] = None
-    function.plotting(plotItem, values, x)
-
-
-def test_drawMeasure_realData(function):
-    function.drawLock.tryLock()
-    function.drawLock.unlock()
-    with mock.patch.object(function, "processDrawMeasure"):
-        function.drawMeasure()
-    if function.drawLock.tryLock():
-        function.drawLock.unlock()
-
-
-def test_constructPlotItem_noRange(function):
-    plotItem = pg.PlotItem()
-    chart = {"template": {"label": "test", "legendRef": None}, "lineItems": {}}
-    function.constructPlotItem(plotItem, chart, [1.0, 2.0])
+    chart = {
+        "template": {"range": (10.0, 20.0, fixed), "label": "Temperature", "legendRef": None},
+        "lineItems": {},
+    }
+    function.constructPlotItem(plotItem, chart, np.array([1, 2, 3]))
+    assert plotItem.getAxis("left").labelText == "Temperature"
+    assert plotItem.getAxis("bottom").range is not None
     assert chart["template"]["legendRef"] is not None
 
 
-def test_plotting_noNewPlotExistingItem(function):
-    plotItem = mock.MagicMock()
-    plotItem.getAxis.return_value.labelText = "test"
-    existing = mock.MagicMock()
-    chart = {
-        "template": {"label": "test", "legendRef": mock.MagicMock()},
-        "lineItems": {"a": {"plotItemRef": existing}},
-    }
-    x = np.arange(10)
-    with (
-        mock.patch.object(function, "constructPlotItem") as construct,
-        mock.patch.dict(function.app.dReg.measure.data, {"a": np.arange(10)}),
-    ):
-        function.plotting(plotItem, chart, x)
-    construct.assert_not_called()
-    existing.setData.assert_called_once()
+def test_constructPlotItem_withoutRangeUsesLabel(function):
+    plotItem = pg.PlotItem()
+    chart = {"template": {"label": "Test label", "legendRef": None}, "lineItems": {}}
+    function.constructPlotItem(plotItem, chart, [1.0, 2.0])
+    assert plotItem.getAxis("left").labelText == "Test label"
+    assert chart["template"]["legendRef"] is not None
 
 
-def test_plotting_newItemWithoutLegend(function):
-    plotItem = mock.MagicMock()
+def test_plotting_createsAndUpdatesPlotSeries(function):
+    plotItem = pg.PlotItem()
+    chart = function.dataPlots["Pressure"]
+    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
+    function.plotting(plotItem, chart, x)
+    assert chart["template"]["legendRef"] is not None
+    assert all(
+        line["plotItemRef"] is not None
+        for line in chart["lineItems"].values()
+        if line["name"] in {"Pressure", "Temperature", "Dew Point", "Humidity"}
+    )
+    function.plotting(plotItem, chart, x)
+
+
+def test_plotting_skipsMissingDataSeries(function):
+    plotItem = pg.PlotItem()
     chart = {
-        "template": {"label": "test", "legendRef": None},
-        "lineItems": {"a": {"plotItemRef": None}},
+        "template": {"label": "Test", "range": (None, None, False), "legendRef": None},
+        "lineItems": {"missing": {"plotItemRef": None, "pen": "r", "name": "Missing"}},
     }
-    x = np.arange(10)
+    with mock.patch.dict(function.app.dReg.measure.data, {"time": np.arange(5)}, clear=True):
+        function.plotting(plotItem, chart, np.arange(5))
+    assert chart["lineItems"]["missing"]["plotItemRef"] is None
+    assert chart["template"]["legendRef"] is not None
+
+
+def test_plotting_newSeriesWithoutLegendSkipsLegendAdd(function):
+    plotItem = pg.PlotItem()
+    plotItem.getAxis("left").setLabel("Test")
+    chart = {
+        "template": {"label": "Test", "legendRef": None},
+        "lineItems": {"a": {"plotItemRef": None, "pen": "r", "name": "A"}},
+    }
     with (
         mock.patch.object(function, "constructPlotItem"),
-        mock.patch.dict(function.app.dReg.measure.data, {"a": np.arange(10)}),
+        mock.patch.dict(function.app.dReg.measure.data, {"a": np.arange(10)}, clear=True),
     ):
-        function.plotting(plotItem, chart, x)
-    assert chart["lineItems"]["a"]["plotItemRef"] is plotItem.plot.return_value
+        function.plotting(plotItem, chart, np.arange(10))
+    assert chart["lineItems"]["a"]["plotItemRef"] is not None
+
+
+@pytest.mark.parametrize("chart", [{}, None])
+def test_resetPlotItem_emptyChartIsNoOp(function, chart):
+    plotItem = pg.PlotItem()
+    before = list(plotItem.items)
+    function.resetPlotItem(plotItem, chart or {})
+    assert list(plotItem.items) == before
+
+
+def test_resetPlotItem_clearsLegendAndLineReferences(function):
+    plotItem = pg.PlotItem()
+    chart = function.dataPlots["Axis Stability"]
+    legend = pg.LegendItem()
+    chart["template"]["legendRef"] = legend
+    for line in chart["lineItems"].values():
+        line["plotItemRef"] = plotItem.plot()
+    scene = mock.MagicMock()
+    with mock.patch.object(plotItem, "scene", return_value=scene):
+        function.resetPlotItem(plotItem, chart)
+    scene.removeItem.assert_called_once_with(legend)
+    assert chart["template"]["legendRef"] is None
+    assert all(line["plotItemRef"] is None for line in chart["lineItems"].values())
+    assert len(plotItem.listDataItems()) == 0
+
+
+def test_triggerUpdate_resizesTwice(function):
+    with (
+        mock.patch.object(function, "resize") as resize,
+        mock.patch.object(function, "width", return_value=500),
+        mock.patch.object(function, "height", return_value=400),
+    ):
+        function.triggerUpdate()
+    assert resize.call_count == 2
+
+
+def test_inUseMessage_displaysWarning(function):
+    with mock.patch("mw4.gui.extWindows.measure.measureW.MWMessageDialog.question") as question:
+        function.inUseMessage()
+    question.assert_called_once_with(
+        function,
+        "Chart selection",
+        "Chart already in use\n\n     Cannot be selected!",
+        ["Ok"],
+        iconType=1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("setIndex", "selectedIndex", "expected"),
+    [(0, 1, False), (1, 1, True)],
+)
+def test_checkInUse_reportsDuplicateSelection(function, setIndex, selectedIndex, expected):
+    for setName in ("set0", "set1"):
+        combo = function.mSetUI[setName]
+        combo.clear()
+        combo.addItems(["No chart", "test1", "test2"])
+        combo.setCurrentIndex(0)
+    function.mSetUI["set0"].setCurrentIndex(setIndex)
+    assert function.checkInUse("set1", selectedIndex) is expected
+
+
+@pytest.mark.parametrize("inUse", [False, True])
+def test_changeChart_replacesDuplicateAndRedraws(function, inUse):
+    function.ui.set0.clear()
+    function.ui.set0.addItems(["No chart", "Voltage"])
+    function.ui.set0.setCurrentIndex(1)
+    with (
+        mock.patch.object(function, "checkInUse", return_value=inUse),
+        mock.patch.object(function, "inUseMessage") as inUseMessage,
+        mock.patch.object(function, "drawMeasure") as drawMeasure,
+    ):
+        function.changeChart("set0", 1)
+    drawMeasure.assert_called_once_with()
+    if inUse:
+        assert function.ui.set0.currentIndex() == 0
+        inUseMessage.assert_called_once_with()
+    else:
+        inUseMessage.assert_not_called()
+
+
+@pytest.mark.parametrize("noChart", [False, True])
+def test_processDrawMeasure_handlesVisibleAndHiddenCharts(function, noChart):
+    for setName in function.mSetUI:
+        function.mSetUI[setName].clear()
+        function.mSetUI[setName].addItem("No chart")
+    function.mSetUI["set1"].clear()
+    function.mSetUI["set1"].addItem("Voltage")
+    function.mSetUI["set1"].setCurrentIndex(0)
+    function.oldTitle = ["No chart", "Pressure", "No chart", "No chart", "No chart"]
+    x = function.app.dReg.measure.data["time"].astype("datetime64[s]").astype("int")
+    with (
+        mock.patch.object(function, "plotting") as plotting,
+        mock.patch.object(function, "resetPlotItem") as resetPlotItem,
+        mock.patch.object(function, "triggerUpdate") as triggerUpdate,
+    ):
+        function.processDrawMeasure(x, noChart)
+    assert resetPlotItem.call_count == 1
+    assert plotting.call_count == 1
+    assert triggerUpdate.call_count == (1 if noChart else 0)
+
+
+@pytest.mark.parametrize(
+    ("insufficientData", "lockHeld"),
+    [(True, False), (False, True), (False, False)],
+)
+def test_drawMeasure_respectsDataAndLock(function, insufficientData, lockHeld):
+    if insufficientData:
+        function.app.dReg.measure.data["time"] = np.empty(0, dtype="datetime64[s]")
+    elif not lockHeld:
+        function.drawLock.unlock()
+    if lockHeld:
+        function.drawLock.tryLock()
+    with mock.patch.object(function, "processDrawMeasure") as processDrawMeasure:
+        function.drawMeasure()
+    if insufficientData or lockHeld:
+        processDrawMeasure.assert_not_called()
+    else:
+        processDrawMeasure.assert_called_once()

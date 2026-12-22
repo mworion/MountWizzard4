@@ -215,21 +215,21 @@ and none is corrected yet. The new tests do not fix the wrong behavior as correc
 
 | No. | Location | Error | State |
 |---|---|---|---|
-| B-4 | `imageW.py:310` | `imageFileNameOld` is never set. Aborting an exposure clears the image path | Reported |
-| B-5 | `imageW.py:177` | The device entry is tested instead of its `stat`. Expose stays enabled without a camera | Checked |
-| B-6 | `imageW.py:203`, `tabModel_BuildPoints.py:346` | Cancelling the file dialog replaces the image path, or shows an error and loads the old file | Reported |
-| B-7 | `tabImage_Manage.py:227` | Cancelling the gain or offset list raises a `ValueError` | Reported |
-| B-8 | `tabImage_Manage.py:183` | The vertical binning limit uses the horizontal value | Checked |
-| B-9 | `tabModel_Manage.py:124` | Error angles are converted to degrees twice, so the arrows point in a wrong direction | Checked |
-| B-10 | `tabModel_BuildPoints.py:192` | An `Angle` of 0 is true. Without a query, the DSO path starts at RA 0 / DEC 0 instead of the mount position | Checked |
-| B-11 | `tabModel_BuildPoints.py:150` | An odd number of columns is corrected in the display only, the grid is then rejected | Checked |
-| B-12 | `tabMount_Sett.py:265, 271` | "Location set" is shown even if the mount rejects the location | Reported |
-| B-13 | `tabSat_Track.py:104` | Each profile change connects the same signal again | Reported |
-| B-14 | `tabSat_Track.py:212, 267` | With an unknown satellite, the passes of the previous one stay visible | Reported |
-| B-15 | `hemisphereDraw.py:88, 216, 284` | Build points stay editable after an operation starts, the last deleted point stays visible, the polar view can be edited without effect | Reported |
-| B-16 | `imageW.py:243, 247, 290` | Invalid images are not recognized, options are never disabled, status SOLVE is overwritten | Reported |
-| B-17 | `tabImage_Manage.py:135, 283, 325` | List display is off by one, wrong preselected filter with Alpaca, negative focuser target | Reported |
-| B-18 | `mountSettings.py:100, 168` | The dialog allows a horizon limit up to 90, the mount function only 45; dialogs always preselect ON | Reported |
+| B-4 | `imageW.py:310` | `imageFileNameOld` is never set. Aborting an exposure clears the image path | **Corrected 2026-12-22** |
+| B-5 | `imageW.py:177` | The device entry is tested instead of its `stat`. Expose stays enabled without a camera | **Corrected 2026-12-22** |
+| B-6 | `imageW.py:203`, `tabModel_BuildPoints.py:346` | Cancelling file dialogs replaces or reloads files | **Corrected 2026-12-22** |
+| B-7 | `tabImage_Manage.py:227` | Cancelling gain or offset list dialogs raises `ValueError` | **Corrected 2026-12-22** |
+| B-8 | `tabImage_Manage.py:183` | The vertical binning limit uses the horizontal value | **Corrected 2026-12-22** |
+| B-9 | `tabModel_Manage.py:124` | Error angles are converted twice | **Corrected 2026-12-22** |
+| B-10 | `tabModel_BuildPoints.py:192` | DSO defaults are RA/DEC 0 instead of mount coordinates | **Corrected 2026-12-22** |
+| B-11 | `tabModel_BuildPoints.py:150` | Odd columns are corrected only in the display | **Corrected 2026-12-22** |
+| B-12 | `tabMount_Sett.py:265, 271` | "Location set" is shown even if the mount rejects it | **Corrected 2026-12-22** |
+| B-13 | `tabSat_Track.py:104` | Profile changes connect `timebaseChanged` again | **Corrected 2026-12-22** |
+| B-14 | `tabSat_Track.py:212, 267` | Unknown satellites leave the previous passes visible | **Corrected 2026-12-22** |
+| B-15 | `hemisphereDraw.py:88, 216, 284` | Build-points edit state stays active or stale | **Corrected 2026-12-22** |
+| B-16 | `imageW.py:243, 247, 290` | Invalid images, disabled options and SOLVE status | **Corrected 2026-12-22** |
+| B-17 | `tabImage_Manage.py:135, 283, 325` | List display, filter preselection and focuser targets | **Corrected 2026-12-22** |
+| B-18 | `mountSettings.py:100, 168` | Horizon limit and switch preselection use wrong values | **Corrected 2026-12-22** |
 
 ## 10. Repository hygiene
 
@@ -244,20 +244,18 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | B-1, B-2, B-3 | Small | The mount moves only where the user wants |
-| 2 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 3 | B-4 to B-18: confirm, then correct with a test each | Medium | Known errors are gone |
-| 4 | T-2 and T-3, next batches | Large | Tests notice errors |
-| 5 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
-| 6 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 7 | Typed configuration with a schema version | Large | Defaults and migration in one place |
-| 8 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
+| 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
+| 2 | T-2 and T-3, next batches | Large | Tests notice errors |
+| 3 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
+| 4 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 5 | Typed configuration with a schema version | Large | Defaults and migration in one place |
+| 6 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
 Steps 5 and 7 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
 the eight stress test files. The October review reported failures
 in the stress tests with `AttributeError`; the current state of the other seven files is not known.
 
-### Tests with a real mount (step 2)
+### Tests with a real mount (step 1)
 
 1. Sort by dome azimuth with many points: the window stays usable, the order is correct.
 2. Slew, park and sync an image while sorting is running: the mount moves to the right position.
@@ -269,6 +267,8 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
+- T-2 and T-3 second batch: eight test modules now have real checks and clear names
+- B-1 through B-18 corrected and covered
 - Eight test files with real checks and clear names (T-2 and T-3, first batch)
 - Typed model points with a status enum (S-3)
 - CI reliable, coverage gate active, `reviewed` merged to `main`

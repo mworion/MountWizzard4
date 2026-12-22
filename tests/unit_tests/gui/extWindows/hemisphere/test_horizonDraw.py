@@ -4,7 +4,6 @@
 import cv2
 import gc
 import numpy as np
-import os
 import pyqtgraph as pg
 import pytest
 import shutil
@@ -29,271 +28,411 @@ def function(qapp, makeApp):
     QApplication.processEvents()
 
 
-def test_initConfig_1(function):
-    with mock.patch.object(os.path, "isfile", return_value=False):
+@pytest.fixture(autouse=True)
+def prepareFunctionState(function):
+    function.ui.horizonMaskFileName.setText("")
+    function.ui.terrainFileName.setText("")
+    function.ui.showTerrain.setChecked(False)
+    function.ui.showMountLimits.setChecked(False)
+    function.ui.editModeHor.setChecked(False)
+    function.ui.normalModeHor.setChecked(True)
+    function.ui.addPositionToHorizon.setEnabled(False)
+    function.app.buildPoint.horizonP = []
+    function.imageTerrain = np.zeros((0, 0))
+
+
+@pytest.mark.parametrize(
+    "config, horizonName, terrainName",
+    [
+        ({}, "", ""),
+        (
+            {"horizonMaskFileName": "mask", "terrainFileName": "terrain.jpg"},
+            "mask",
+            "terrain.jpg",
+        ),
+    ],
+)
+def test_initConfig_setsStoredFilesAndConnectsSlots(function, config, horizonName, terrainName):
+    function.app.config["WindowHemisphere"] = config
+    configDir = function.app.mwGlob["configDir"]
+    with (
+        mock.patch.object(function.app.buildPoint, "loadHorizonP") as loadHorizon,
+        mock.patch.object(function, "loadTerrainImage") as loadTerrain,
+    ):
         function.initConfig()
-
-
-def test_initConfig_2(function):
-    function.app.config["hemisphereW"] = {"winPosX": 10000}
-    function.app.config["hemisphereW"] = {"winPosY": 10000}
-    with mock.patch.object(os.path, "isfile", return_value=False):
-        function.initConfig()
-
-
-def test_initConfig_3(function):
-    function.app.config["hemisphereW"] = {}
-    function.app.config["hemisphereW"] = {"winPosX": 100}
-    function.app.config["hemisphereW"] = {"winPosY": 100}
-    with mock.patch.object(os.path, "isfile", return_value=False):
-        function.initConfig()
-
-
-def test_initConfig_4(function):
-    shutil.copy("tests/testData/terrain.jpg", "tests/work/config/terrain.jpg")
-    function.app.config["hemisphereW"] = {}
-    function.app.config["hemisphereW"] = {"winPosX": 100}
-    function.app.config["hemisphereW"] = {"winPosY": 100}
-    function.initConfig()
-
-
-def test_closeTab_1(function):
+    assert function.ui.horizonMaskFileName.text() == horizonName
+    assert function.ui.terrainFileName.text() == terrainName
+    loadHorizon.assert_called_once_with(configDir / (horizonName + ".hpts"))
+    loadTerrain.assert_called_once_with(configDir / terrainName)
     function.closeTab()
 
 
-def test_setPointerVisibility(function):
-    function.setPointerVisibility(True)
-
-
-def test_mouseMovedHorizon_1(function):
-    with mock.patch.object(
-        function.ui.hemisphere.p[0].getViewBox(), "posInViewRange", return_value=False
-    ):
-        function.mouseMovedHorizon(pos=QPointF(1, 1))
-
-
-def test_mouseMovedHorizon_2(function):
-    with mock.patch.object(
-        function.ui.hemisphere.p[0].getViewBox(), "posInViewRange", return_value=True
-    ):
-        function.mouseMovedHorizon(pos=QPointF(0.5, 0.5))
-
-
-def test_loadTerrainImage_1(function):
+def test_closeTab_disconnectsMountSignals(function):
     with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("terrain.jpg")),
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(cv2, "imread", return_value=np.array([[0, 0], [0, 0]])),
-        mock.patch.object(cv2, "resize", return_value=np.ones((360, 180))),
-        mock.patch.object(cv2, "flip", return_value=np.ones((90, 360))),
+        mock.patch.object(function, "drawPointer") as drawPointer,
+        mock.patch.object(function, "drawTab") as drawTab,
+        mock.patch.object(function, "setPointerVisibility") as setPointer,
     ):
-        function.loadTerrainImage(Path("terrain.jpg"))
+        function.initConfig()
+        function.closeTab()
+        function.app.dReg.mount.signals.pointDone.emit(None)
+        function.app.dReg.mount.signals.settingDone.emit(None)
+        function.app.dReg.mount.signals.mountIsUp.emit(True)
+    drawPointer.assert_not_called()
+    drawTab.assert_not_called()
+    setPointer.assert_not_called()
 
 
-def test_loadTerrainImage_2(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("terrain.jpg")),
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(cv2, "imread", return_value=np.array([[0, 0, 0, 0], [0, 0, 0, 0]])),
-        mock.patch.object(cv2, "resize", return_value=np.ones((360, 180))),
-        mock.patch.object(cv2, "flip", return_value=np.ones((90, 360))),
-    ):
-        function.loadTerrainImage(Path("terrain.jpg"))
-
-
-def test_selectTerrainFile_1(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("")),
-        mock.patch.object(Path, "is_file", return_value=False),
-    ):
-        function.selectTerrainFile()
-
-
-def test_selectTerrainFile_2(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("terrain.jpg")),
-        mock.patch.object(function.parentWindow, "redrawAll"),
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(function, "loadTerrainImage"),
-    ):
-        function.selectTerrainFile()
-
-
-def test_clearTerrainFile(function):
-    with mock.patch.object(function.parentWindow, "redrawAll"):
-        function.clearTerrainFile()
-
-
-def test_loadHorizonMask_1(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.test")),
-        mock.patch.object(Path, "is_file", return_value=False),
-    ):
-        function.loadHorizonMask()
-
-
-def test_loadHorizonMask_2(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.bpts")),
-        mock.patch.object(function.app.buildPoint, "loadHorizonP", return_value=False),
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(function, "drawTab"),
-    ):
-        function.loadHorizonMask()
-
-
-def test_loadHorizonMask_3(function):
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.bpts")),
-        mock.patch.object(function.app.buildPoint, "loadHorizonP", return_value=True),
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(function, "drawTab"),
-    ):
-        function.loadHorizonMask()
-
-
-def test_saveHorizonMask_1(function):
-    function.ui.horizonMaskFileName.setText("test")
-    with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.bpts")),
-        mock.patch.object(function.app.buildPoint, "saveHorizonP", return_value=True),
-    ):
-        function.saveHorizonMask()
-
-
-def test_saveHorizonMaskFile_2(function):
-    function.ui.horizonMaskFileName.setText("")
-    function.saveHorizonMask()
-
-
-def test_saveHorizonMaskFile_3(function):
-    function.ui.horizonMaskFileName.setText("test")
-    with (
-        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=Path("build.bpts")),
-        mock.patch.object(function.app.buildPoint, "saveHorizonP", return_value=False),
-    ):
-        function.saveHorizonMask()
-
-
-def test_saveHorizonMaskFileAs_1(function):
-    with (
-        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=Path("build.bpts")),
-        mock.patch.object(function.app.buildPoint, "saveHorizonP", return_value=True),
-    ):
-        function.saveHorizonMaskAs()
-
-
-def test_saveHorizonMaskFileAs_2(function):
-    with mock.patch.object(MWFileDialog, "getSaveFileName", return_value=(Path(""))):
-        function.saveHorizonMaskAs()
-
-
-def test_saveHorizonMaskFileAs_3(function):
-    with (
-        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=Path("build.bpts")),
-        mock.patch.object(function.app.data, "saveHorizonP", return_value=False),
-    ):
-        function.saveHorizonMaskAs()
-
-
-def test_setOperationMode_1(function):
-    function.ui.editModeHor.setChecked(True)
-    with mock.patch.object(function, "drawTab"):
-        function.setOperationMode()
-
-
-def test_updateDataHorizonPoints(function):
-    function.horizonPlot = pg.PlotDataItem()
-    with mock.patch.object(function, "drawTab"):
-        function.updateDataHorizonPoints([1, 2], [1, 2])
-
-
-def test_clearHorizonMask(function):
-    with mock.patch.object(function.parentWindow, "redrawAll"):
-        function.clearHorizonMask()
-
-
-def test_addActualPosition_2(function):
-    function.app.mount.obsSite.Alt = Angle(degrees=10)
-    function.app.mount.obsSite.Az = Angle(degrees=20)
-    with (
-        mock.patch.object(CustomViewBox, "getNearestPointIndex", return_value=1),
-        mock.patch.object(CustomViewBox, "addUpdate"),
-    ):
-        function.addActualPosition()
-
-
-def test_prepareView(function):
-    with mock.patch.object(function.parentWindow, "preparePlotItem"):
-        function.prepareView()
-
-
-def test_drawView_1(function):
-    function.horizonPlot = pg.PlotDataItem()
-    function.drawView()
-
-
-def test_drawView_2(function):
-    function.app.data.horizonP = [(1, 1), (2, 2)]
-    function.horizonPlot = pg.PlotDataItem(x=[1], y=[1])
-    function.drawView()
-
-
-def test_setupPointer(function):
-    function.setupPointer()
-
-
-def test_drawPointer_3(function):
+@pytest.mark.parametrize("visible", [True, False])
+def test_setPointerVisibility_setsScatterVisibility(function, visible):
     function.pointerHor = pg.ScatterPlotItem()
-    function.app.mount.obsSite.Alt = Angle(degrees=10)
-    function.app.mount.obsSite.Az = Angle(degrees=20)
-    function.drawPointer()
+    function.setPointerVisibility(visible)
+    assert function.pointerHor.isVisible() == visible
 
 
-def test_setupView_1(function):
-    function.ui.editModeHor.setChecked(True)
-    function.setupView()
+def test_mouseMovedHorizon_forwardsViewBoxAndPosition(function):
+    pos = QPointF(1, 1)
+    with mock.patch.object(function.parentWindow, "mouseMoved") as mouseMoved:
+        function.mouseMovedHorizon(pos)
+    mouseMoved.assert_called_once_with(function.ui.horizon.p[0].getViewBox(), pos)
 
 
-def test_setupView_2(function):
-    function.ui.normalModeHor.setChecked(True)
-    function.setupView()
-
-
-def test_drawTab_1(function):
-    function.ui.showTerrain.setChecked(True)
-    function.ui.editModeHor.setChecked(True)
-    function.ui.showMountLimits.setChecked(True)
+@pytest.mark.parametrize("case", ["missing", "wrongAspect"])
+def test_loadTerrainImage_setsGrayFallbackForMissingOrWrongAspect(function, case):
+    terrainFile = Path("terrain.jpg")
+    exists = case != "missing"
+    image = np.zeros((2, 5)) if case == "wrongAspect" else np.zeros((0, 0))
     with (
-        mock.patch.object(function, "prepareView"),
-        mock.patch.object(function.parentWindow, "drawTerrainImage"),
-        mock.patch.object(function, "setupView"),
-        mock.patch.object(function, "drawView"),
-        mock.patch.object(function, "setupPointer"),
-        mock.patch.object(function, "drawPointer"),
-        mock.patch.object(function.parentWindow, "drawMeridianLimits"),
-        mock.patch.object(function.parentWindow, "drawHorizonLimits"),
+        mock.patch.object(Path, "is_file", return_value=exists),
+        mock.patch.object(
+            cv2,
+            "imread",
+            return_value=image,
+        ) as imread,
+        mock.patch.object(cv2, "resize") as resize,
+        mock.patch.object(cv2, "flip") as flip,
     ):
-        function.drawTab()
+        function.loadTerrainImage(terrainFile)
+    if case == "missing":
+        assert function.imageTerrain.shape == (240, 720)
+        imread.assert_not_called()
+        assert np.array_equal(function.imageTerrain, np.ones((240, 720)) * 128)
+    else:
+        assert function.imageTerrain.shape == (0, 0)
+        imread.assert_called_once_with(terrainFile, cv2.IMREAD_GRAYSCALE)
+        resize.assert_not_called()
+        flip.assert_not_called()
 
 
-def test_drawView_3(function):
-    function.app.buildPoint.horizonP = [(30, 0), (30, 90), (30, 180), (30, 270)]
-    function.horizonPlot = pg.PlotDataItem()
-    function.drawView()
-
-
-def test_drawView_empty_list(function):
-    function.app.buildPoint.horizonP = []
-    function.drawView()
-
-
-def test_addActualPosition_3(function):
-    function.app.mount.obsSite.Alt = Angle(degrees=10)
-    function.app.mount.obsSite.Az = Angle(degrees=20)
+def test_loadTerrainImage_insertsResizedImageAtBothSides(function):
+    terrainFile = Path("terrain.jpg")
+    resized = np.ones((360, 180))
+    flipped = np.ones((90, 360))
     with (
-        mock.patch.object(CustomViewBox, "getNearestPointIndex", return_value=None),
+        mock.patch.object(Path, "is_file", return_value=True),
+        mock.patch.object(cv2, "imread", return_value=np.ones((180, 360))) as imread,
+        mock.patch.object(cv2, "resize", return_value=resized) as resize,
+        mock.patch.object(cv2, "flip", return_value=flipped) as flip,
+    ):
+        function.loadTerrainImage(terrainFile)
+    imread.assert_called_once_with(terrainFile, cv2.IMREAD_GRAYSCALE)
+    resize.assert_called_once()
+    flip.assert_called_once()
+    flipArgs, flipKwargs = flip.call_args
+    assert flipKwargs == {}
+    assert np.array_equal(flipArgs[0], resized[0:90, 0:360])
+    assert flipArgs[1] == 0
+    assert np.array_equal(function.imageTerrain[30:120, 0:360], flipped)
+    assert np.array_equal(function.imageTerrain[30:120, 360:720], flipped)
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_selectTerrainFile_followsDialogSelection(function, exists):
+    selected = Path("terrain.jpg") if exists else Path("")
+    msg = mock.Mock()
+    function.msg.connect(msg)
+    with (
+        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=selected) as dialog,
+        mock.patch.object(Path, "is_file", return_value=exists),
+        mock.patch.object(function, "loadTerrainImage") as loadTerrain,
+        mock.patch.object(function.parentWindow, "redrawAll") as redrawAll,
+    ):
+        function.selectTerrainFile()
+    function.msg.disconnect(msg)
+    dialog.assert_called_once_with(
+        function.parentWindow,
+        "Open terrain image",
+        function.app.mwGlob["configDir"],
+        "Terrain images (*.jpg)",
+    )
+    if exists:
+        assert function.ui.terrainFileName.text() == "terrain.jpg"
+        assert function.ui.showTerrain.isChecked()
+        loadTerrain.assert_called_once_with(selected)
+        msg.assert_called_once_with(0, "Hemisphere", "Terrain", "Mask terrain.jpg loaded")
+        redrawAll.assert_called_once_with()
+    else:
+        assert function.ui.terrainFileName.text() == ""
+        loadTerrain.assert_not_called()
+        msg.assert_not_called()
+        redrawAll.assert_not_called()
+
+
+def test_clearTerrainFile_clearsGuiAndRedraws(function):
+    function.ui.terrainFileName.setText("terrain.jpg")
+    function.ui.showTerrain.setChecked(True)
+    with mock.patch.object(function.parentWindow, "redrawAll") as redrawAll:
+        function.clearTerrainFile()
+    assert function.ui.terrainFileName.text() == ""
+    assert not function.ui.showTerrain.isChecked()
+    redrawAll.assert_called_once_with()
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_loadHorizonMask_followsFileSelection(function, exists):
+    selected = Path("test.bpts") if exists else Path("")
+    msg = mock.Mock()
+    redraw = mock.Mock()
+    function.msg.connect(msg)
+    function.app.signals.hemisphere.redrawHorizon.connect(redraw)
+    with (
+        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=selected) as dialog,
+        mock.patch.object(Path, "is_file", return_value=exists),
+        mock.patch.object(function.app.buildPoint, "loadHorizonP") as loadHorizon,
+    ):
+        function.loadHorizonMask()
+    function.msg.disconnect(msg)
+    function.app.signals.hemisphere.redrawHorizon.disconnect(redraw)
+    dialog.assert_called_once_with(
+        function.parentWindow,
+        "Open horizon mask file",
+        function.app.mwGlob["configDir"],
+        "Horizon mask files (*.hpts);; CSV Files (*.csv);; MW3 Files (*.txt)",
+    )
+    if exists:
+        loadHorizon.assert_called_once_with(selected)
+        assert function.ui.horizonMaskFileName.text() == "test"
+        msg.assert_called_once_with(0, "Hemisphere", "Horizon", "Mask test loaded")
+        redraw.assert_called_once_with()
+    else:
+        loadHorizon.assert_not_called()
+        msg.assert_not_called()
+        redraw.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "fileName, success, message",
+    [
+        ("", None, (2, "Hemisphere", "Horizon", "Mask file name not given")),
+        ("test", True, (0, "Hemisphere", "Horizon", "Mask test saved")),
+        ("test", False, (2, "Hemisphere", "Horizon", "Mask test cannot no be saved")),
+    ],
+)
+def test_saveHorizonMask_handlesNameAndSaveResult(function, fileName, success, message):
+    function.ui.horizonMaskFileName.setText(fileName)
+    msg = mock.Mock()
+    redraw = mock.Mock()
+    function.msg.connect(msg)
+    function.app.signals.hemisphere.redrawHorizon.connect(redraw)
+    with (
+        mock.patch.object(
+            function.app.buildPoint, "saveHorizonP", return_value=success
+        ) as saveHorizon,
+    ):
+        function.saveHorizonMask()
+    function.msg.disconnect(msg)
+    function.app.signals.hemisphere.redrawHorizon.disconnect(redraw)
+    if fileName:
+        saveHorizon.assert_called_once_with(fileName)
+        redraw.assert_called_once_with()
+    else:
+        saveHorizon.assert_not_called()
+        redraw.assert_not_called()
+    msg.assert_called_once_with(*message)
+
+
+@pytest.mark.parametrize(
+    "stem, success, message",
+    [
+        ("", None, None),
+        ("build", True, (0, "Hemisphere", "Horizon", "Mask build saved")),
+        ("build", False, (2, "Hemisphere", "Horizon", "Mask [build] cannot no be saved")),
+    ],
+)
+def test_saveHorizonMaskAs_handlesCancelAndSaveResult(function, stem, success, message):
+    selected = Path(stem + ".bpts") if stem else Path("")
+    msg = mock.Mock()
+    redraw = mock.Mock()
+    function.msg.connect(msg)
+    function.app.signals.hemisphere.redrawHorizon.connect(redraw)
+    with (
+        mock.patch.object(MWFileDialog, "getSaveFileName", return_value=selected) as dialog,
+        mock.patch.object(
+            function.app.buildPoint, "saveHorizonP", return_value=success
+        ) as saveHorizon,
+    ):
+        function.saveHorizonMaskAs()
+    function.msg.disconnect(msg)
+    function.app.signals.hemisphere.redrawHorizon.disconnect(redraw)
+    dialog.assert_called_once_with(
+        function.parentWindow,
+        "Save horizon mask file",
+        function.app.mwGlob["configDir"],
+        "Horizon mask files (*.hpts)",
+    )
+    if stem:
+        saveHorizon.assert_called_once_with(stem)
+        assert function.ui.horizonMaskFileName.text() == ("build" if success else "")
+        msg.assert_called_once_with(*message)
+        redraw.assert_called_once_with()
+    else:
+        saveHorizon.assert_not_called()
+        msg.assert_not_called()
+        redraw.assert_not_called()
+
+
+@pytest.mark.parametrize("editMode", [True, False])
+def test_setOperationMode_enablesPositionAndRedraws(function, editMode):
+    function.ui.editModeHor.setChecked(editMode)
+    redraw = mock.Mock()
+    function.app.signals.hemisphere.redrawHorizon.connect(redraw)
+    function.setOperationMode()
+    function.app.signals.hemisphere.redrawHorizon.disconnect(redraw)
+    assert function.ui.addPositionToHorizon.isEnabled() == editMode
+    redraw.assert_called_once_with()
+
+
+def test_updateDataHorizonPointsStoresPlotAndRedraws(function):
+    function.horizonPlot = pg.PlotDataItem()
+    with mock.patch.object(function, "drawTab") as drawTab:
+        function.updateDataHorizonPoints([20, 10], [30, 40])
+    assert function.app.buildPoint.horizonP == [[40, 10], [30, 20]]
+    drawTab.assert_called_once_with()
+
+
+def test_clearHorizonMask_clearsStateAndRedraws(function):
+    function.app.buildPoint.horizonP = [[30, 20]]
+    function.ui.horizonMaskFileName.setText("test")
+    redraw = mock.Mock()
+    function.app.signals.hemisphere.redrawHorizon.connect(redraw)
+    function.clearHorizonMask()
+    function.app.signals.hemisphere.redrawHorizon.disconnect(redraw)
+    assert function.app.buildPoint.horizonP == []
+    assert function.ui.horizonMaskFileName.text() == ""
+    redraw.assert_called_once_with()
+
+
+@pytest.mark.parametrize("nearestIndex", [1, None])
+def test_addActualPosition_updatesNearestPointOnlyWhenFound(function, nearestIndex):
+    function.app.dReg.mount.instance.obsSite.Alt = Angle(degrees=10)
+    function.app.dReg.mount.instance.obsSite.Az = Angle(degrees=20)
+    point = QPointF(20, 10)
+    with (
+        mock.patch.object(
+            CustomViewBox, "getNearestPointIndex", return_value=nearestIndex
+        ) as getNearest,
         mock.patch.object(CustomViewBox, "addUpdate") as addUpdate,
     ):
         function.addActualPosition()
+    getNearest.assert_called_once_with(point)
+    if nearestIndex is None:
         addUpdate.assert_not_called()
+    else:
+        addUpdate.assert_called_once_with(nearestIndex, point)
+
+
+def test_prepareView_forwardsPlotItem(function):
+    plotItem = function.ui.horizon.p[0]
+    with mock.patch.object(function.parentWindow, "preparePlotItem") as prepare:
+        function.prepareView()
+    prepare.assert_called_once_with(plotItem)
+
+
+@pytest.mark.parametrize(
+    "horizonPoints",
+    [[], [(1, 1), (2, 2)]],
+)
+def test_drawView_updatesPlotOnlyForPoints(function, horizonPoints):
+    function.app.buildPoint.horizonP = horizonPoints
+    function.horizonPlot = pg.PlotDataItem()
+    with mock.patch.object(function.horizonPlot, "setData") as setData:
+        function.drawView()
+    if horizonPoints:
+        setData.assert_called_once()
+        args, kwargs = setData.call_args
+        assert args == ()
+        assert np.array_equal(kwargs["x"], np.array([1, 2]))
+        assert np.array_equal(kwargs["y"], np.array([1, 2]))
+    else:
+        setData.assert_not_called()
+
+
+def test_setupPointer_createsVisibleConfiguredScatter(function):
+    function.setupPointer()
+    assert function.pointerHor.opts["symbol"] is not None
+    assert function.pointerHor.opts["size"] == 40
+    assert function.pointerHor.getData()[0] == [0]
+    assert function.pointerHor.getData()[1] == [45]
+
+
+def test_drawPointer_updatesToMountCoordinates(function):
+    function.pointerHor = pg.ScatterPlotItem()
+    function.app.dReg.mount.instance.obsSite.Alt = Angle(degrees=10)
+    function.app.dReg.mount.instance.obsSite.Az = Angle(degrees=20)
+    function.drawPointer()
+    assert function.pointerHor.getData()[0] == [20]
+    assert function.pointerHor.getData()[1] == [10]
+    assert function.pointerHor.isVisible()
+
+
+@pytest.mark.parametrize("editMode", [True, False])
+def test_setupView_configuresEditOrNormalPlot(function, editMode):
+    function.ui.editModeHor.setChecked(editMode)
+    function.ui.normalModeHor.setChecked(not editMode)
+    function.setupView()
+    plotItem = function.ui.horizon.p[0]
+    assert function.horizonPlot in plotItem.items
+    if editMode:
+        viewBox = plotItem.getViewBox()
+        assert viewBox.plotDataItem is function.horizonPlot
+        assert viewBox.updateData == function.updateDataHorizonPoints
+
+
+@pytest.mark.parametrize(
+    "showTerrain, showLimits, editMode",
+    [(False, False, False), (True, False, True), (False, True, True)],
+)
+def test_drawTab_callsEnabledPlotSections(function, showTerrain, showLimits, editMode):
+    function.ui.showTerrain.setChecked(showTerrain)
+    function.ui.showMountLimits.setChecked(showLimits)
+    function.ui.editModeHor.setChecked(editMode)
+    with (
+        mock.patch.object(function, "prepareView") as prepare,
+        mock.patch.object(function.parentWindow, "drawTerrainImage") as terrain,
+        mock.patch.object(function.parentWindow, "drawMeridianLimits") as meridian,
+        mock.patch.object(function.parentWindow, "drawHorizonLimits") as horizon,
+        mock.patch.object(function, "setupView") as setup,
+        mock.patch.object(function, "drawView") as drawView,
+        mock.patch.object(function, "setupPointer") as setupPointer,
+        mock.patch.object(function, "drawPointer") as drawPointer,
+    ):
+        function.drawTab()
+    prepare.assert_called_once_with()
+    setup.assert_called_once_with()
+    drawView.assert_called_once_with()
+    if showTerrain:
+        terrain.assert_called_once_with(function.ui.horizon.p[0])
+    else:
+        terrain.assert_not_called()
+    if showLimits:
+        meridian.assert_called_once_with(function.ui.horizon.p[0])
+        horizon.assert_called_once_with(function.ui.horizon.p[0])
+    else:
+        meridian.assert_not_called()
+        horizon.assert_not_called()
+    if editMode:
+        setupPointer.assert_called_once_with()
+        drawPointer.assert_called_once_with()
+    else:
+        setupPointer.assert_not_called()
+        drawPointer.assert_not_called()

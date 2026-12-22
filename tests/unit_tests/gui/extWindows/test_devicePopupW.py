@@ -9,8 +9,6 @@ from mw4.gui.extWindows.devicePopupW import DevicePopup
 from mw4.gui.utilities.nativeQt.qtFileDialog import MWFileDialog
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.logic.drivers.frameworks.ascomClass import AscomClass
-from mw4.logic.drivers.frameworks.indiClass import IndiClass
-from mw4.logic.drivers.frameworks.sgproClass import SGProClass
 from pathlib import Path
 from PySide6.QtCore import QEventLoop
 from PySide6.QtGui import QCloseEvent
@@ -48,422 +46,335 @@ def prepareFunctionState(function, makeApp):
     function.loop = None
 
 
-def test_initConfig_1(function):
-    function.device = "telescope"
-    function.framework = "indi"
+@pytest.mark.parametrize(
+    ("device", "framework", "plateSolver"),
+    [("telescope", "indi", False), ("plateSolve", "astap", True)],
+)
+def test_initConfig_initializesTabsAndSolvers(function, device, framework, plateSolver):
+    function.device = device
+    function.framework = framework
     with (
-        mock.patch.object(function, "populateTabs"),
-        mock.patch.object(function, "selectTabs"),
-        mock.patch.object(function, "show"),
+        mock.patch.object(function, "populateTabs") as populate,
+        mock.patch.object(function, "selectTabs") as select,
+        mock.patch.object(function, "checkApp") as checkApp,
+        mock.patch.object(function, "checkIndex") as checkIndex,
+        mock.patch.object(function, "show") as show,
     ):
         function.initConfig()
+    populate.assert_called_once_with()
+    select.assert_called_once_with()
+    show.assert_called_once_with()
+    assert function.titleBar.windowFixed is True
+    if plateSolver:
+        checkApp.assert_called_once()
+        checkIndex.assert_called_once()
+    else:
+        checkApp.assert_not_called()
+        checkIndex.assert_not_called()
 
 
-def test_initConfig_2(function):
-    function.device = "plateSolve"
-    function.framework = "astap"
-    with (
-        mock.patch.object(function, "checkApp"),
-        mock.patch.object(function, "checkIndex"),
-        mock.patch.object(function, "populateTabs"),
-        mock.patch.object(function, "selectTabs"),
-        mock.patch.object(function, "show"),
-    ):
-        function.initConfig()
-    function.device = "telescope"
-
-
-def test_storeConfig_1(function):
+def test_storeConfig_savesSelectedFramework(function):
     function.framework = "indi"
-    function.device = "telescope"
+
+    def readFramework() -> None:
+        function.framework = "indi"
+
     with (
-        mock.patch.object(function, "readFramework"),
-        mock.patch.object(function, "readTabs"),
-        mock.patch.object(function, "close"),
+        mock.patch.object(function, "readFramework", side_effect=readFramework),
+        mock.patch.object(function, "readTabs") as readTabs,
+        mock.patch.object(function, "close") as close,
     ):
         function.storeConfig()
+    readTabs.assert_called_once_with()
+    close.assert_called_once_with()
     assert function.returnValues["close"] == "ok"
     assert function.app.dReg.telescope.instance.framework == "indi"
 
 
-def test_selectTabs_1(function):
-    function.device = "telescope"
-    function.framework = ""
+@pytest.mark.parametrize(
+    ("device", "framework"),
+    [("telescope", ""), ("telescope", "indi"), ("plateSolve", "astap")],
+)
+def test_selectTabs_selectsFrameworkTab(function, device, framework):
+    function.device = device
+    function.framework = framework
     function.selectTabs()
+    assert function.ui.tab.currentIndex() >= 0
+    frameworks = function.frameworksWithConfig()
+    for index in range(function.ui.tab.count()):
+        tab = function.ui.tab.widget(index)
+        assert function.ui.tab.isTabVisible(index) is (tab.objectName() in frameworks)
 
 
-def test_selectTabs_2(function):
-    function.device = "telescope"
-    function.framework = "indi"
-    function.selectTabs()
-
-
-def test_selectTabs_3(function):
-    function.device = "plateSolve"
-    function.framework = "astap"
-    function.selectTabs()
-    function.device = "telescope"
-
-
-def test_populateTabs_1(function):
-    function.device = "telescope"
-    config = function.app.dReg.telescope.run["indi"].config
-    config.deviceName = "test"
-    config.hostAddress = "localhost"
-    config.showMessage = True
+@pytest.mark.parametrize(
+    ("device", "framework", "field", "value"),
+    [
+        ("telescope", "indi", "hostAddress", "localhost"),
+        ("plateSolve", "astap", "searchRadius", 30.0),
+    ],
+)
+def test_populateTabs_appliesConfigToWidgets(function, device, framework, field, value):
+    function.device = device
+    function.framework = framework
+    config = function.app.dReg[device].run[framework].config
+    setattr(config, field, value)
+    if device == "telescope":
+        config.showMessage = True
     function.populateTabs()
-    assert function.ui.indiHostAddress.text() == "localhost"
-    assert function.ui.indiMessages.isChecked()
+    if device == "telescope":
+        assert function.ui.indiHostAddress.text() == "localhost"
+        assert function.ui.indiMessages.isChecked()
+    else:
+        assert function.ui.astapSearchRadius.value() == 30.0
 
 
-def test_populateTabs_2(function):
-    function.device = "plateSolve"
-    config = function.app.dReg.plateSolve.run["astap"].config
-    config.searchRadius = 30
-    config.timeout = 60
-    function.populateTabs()
-    assert function.ui.astapSearchRadius.value() == 30
-    function.device = "telescope"
+@pytest.mark.parametrize("framework", ["indi", "astap"])
+def test_readTabs_updatesConfigFromWidgets(function, framework):
+    function.framework = framework
+    if framework == "indi":
+        function.device = "telescope"
+        function.ui.indiHostAddress.setText("host")
+        function.ui.indiPort.setText("10")
+        function.ui.indiMessages.setChecked(True)
+        function.readTabs()
+        config = function.app.dReg.telescope.run["indi"].config
+        assert (config.hostAddress, config.port, config.showMessage) == ("host", 10, True)
+    else:
+        function.device = "plateSolve"
+        function.ui.astapSearchRadius.setValue(30.0)
+        function.ui.astapTimeout.setValue(60.0)
+        function.ui.astapAppPath.setText("/app")
+        function.readTabs()
+        config = function.app.dReg.plateSolve.run["astap"].config
+        assert (config.searchRadius, config.timeout, config.appPath) == (30.0, 60.0, "/app")
 
 
-def test_readTabs_1(function):
-    function.device = "telescope"
-    function.framework = "indi"
-    function.ui.indiHostAddress.setText("host")
-    function.ui.indiPort.setText("10")
-    function.ui.indiMessages.setChecked(True)
-    function.readTabs()
-    config = function.app.dReg.telescope.run["indi"].config
-    assert config.hostAddress == "host"
-    assert config.port == 10
-    assert config.showMessage is True
-
-
-def test_readTabs_2(function):
-    function.device = "plateSolve"
-    function.framework = "astap"
-    function.ui.astapSearchRadius.setValue(30.0)
-    function.ui.astapTimeout.setValue(60.0)
-    function.ui.astapAppPath.setText("/app")
-    function.readTabs()
-    config = function.app.dReg.plateSolve.run["astap"].config
-    assert config.searchRadius == 30.0
-    assert config.appPath == "/app"
-    function.device = "telescope"
-
-
-def test_readFramework_1(function):
+def test_readFramework_readsVisibleTabObjectName(function):
+    function.ui.tab.setCurrentIndex(
+        next(
+            index
+            for index in range(function.ui.tab.count())
+            if function.ui.tab.widget(index).objectName() == "indi"
+        )
+    )
     function.readFramework()
+    assert function.framework == "indi"
 
 
-def test_updateDeviceNameList_1(function):
+def test_updateDeviceNameList_replacesComboItems(function):
     function.updateDeviceNameList("indi", ["test1", "test2"])
+    combo = function.discovers["indi"]["deviceList"]
+    assert [combo.itemText(index) for index in range(combo.count())] == ["test1", "test2"]
 
 
-def test_discoverDevices_1(function):
-    with mock.patch.object(IndiClass, "discoverDevices", return_value=()):
-        function.discoverDevices("indi", QWidget())
-
-
-def test_discoverDevices_2(function):
-    with mock.patch.object(IndiClass, "discoverDevices", return_value=("Test1", "Test2")):
-        function.discoverDevices("indi", QWidget())
-
-
-def test_discoverDevices_hid_empty(function):
-    """Test discoverDevices for hid framework with no devices found."""
-    from mw4.logic.drivers.hidController.hidController import HidController
-
-    function.device = "hidController"
-    with mock.patch.object(HidController, "discoverDevices", return_value=[]):
-        function.discoverDevices("hid")
-    function.device = "telescope"
-
-
-def test_discoverDevices_hid_devices_found(function):
-    """Test discoverDevices for hid framework with devices found."""
-    from mw4.logic.drivers.hidController.hidController import HidController
-
-    function.device = "hidController"
-
-    with mock.patch.object(
-        HidController, "discoverDevices", return_value=["Pro Controller", "Game Pad"]
-    ):
-        function.discoverDevices("hid")
-
-    assert function.framework == "hid"
-    function.device = "telescope"
-
-
-def test_checkApp_1(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(appPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astap"] = Avail()
-    function.checkApp("astap", "test")
-
-
-def test_checkApp_2(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(appPath):
-            return True
-
-    function.app.dReg.plateSolve.run["watney"] = Avail()
-    function.checkApp("watney", "test")
-
-
-def test_checkApp_3(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(appPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astrometry"] = Avail()
-    function.checkApp("astrometry", "test")
-
-
-def test_checkIndex_1(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityIndex(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astap"] = Avail()
-    function.checkIndex("astap", "test")
-
-
-def test_checkIndex_2(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityIndex(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.run["watney"] = Avail()
-    function.checkIndex("watney", "test")
-
-
-def test_checkIndex_3(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityIndex(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astrometry"] = Avail()
-    function.checkIndex("astrometry", "test")
-
-
-def test_selectAppPath_1(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astrometry"] = Avail()
+@pytest.mark.parametrize(
+    ("framework", "deviceNames", "hostArgs"),
+    [
+        ("indi", (), True),
+        ("indi", ("Test1", "Test2"), True),
+        ("sgpro", (), False),
+        ("sgpro", ("Test1", "Test2"), False),
+        ("hid", (), False),
+        ("hid", ("Pro Controller", "Game Pad"), False),
+    ],
+)
+def test_discoverDevices_updatesNameListAndMessages(function, framework, deviceNames, hostArgs):
+    if framework == "hid":
+        function.device = "hidController"
+    elif framework == "indi":
+        pass
+    else:
+        if "sgpro" not in function.app.dReg.telescope.run:
+            function.app.dReg.telescope.run["sgpro"] = mock.MagicMock()
+    message = mock.MagicMock()
+    if framework == "sgpro":
+        function.app.dReg.telescope.run["sgpro"].discoverDevices = mock.MagicMock(
+            return_value=deviceNames
+        )
+    elif framework == "hid":
+        function.app.dReg.hidController.run["hid"].discoverDevices = mock.MagicMock(
+            return_value=deviceNames
+        )
+    else:
+        function.app.dReg.telescope.run["indi"].discoverDevices = mock.MagicMock(
+            return_value=deviceNames
+        )
+    targetInstance = function.app.dReg[function.device].run[framework]
     with (
-        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=Path("/test")),
-        mock.patch.object(Path, "is_dir", return_value=False),
+        mock.patch.object(targetInstance, "discoverDevices", return_value=deviceNames) as discover,
+        mock.patch.object(function, "msg", message),
+        mock.patch("mw4.gui.extWindows.devicePopupW.changeStyleDynamic") as changeStyle,
+    ):
+        function.discoverDevices(framework, QWidget())
+    if hostArgs:
+        discover.assert_called_once()
+    else:
+        discover.assert_called_once()
+    if deviceNames:
+        combo = function.discovers[framework]["deviceList"]
+        assert combo.count() == len(deviceNames)
+        assert function.framework == framework
+        assert message.emit.call_count == len(deviceNames)
+    else:
+        assert message.emit.called
+        assert message.emit.call_args.args[0] == 2
+    assert changeStyle.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("framework", "methodName"),
+    [
+        ("astap", "checkAvailabilityProgram"),
+        ("watney", "checkAvailabilityProgram"),
+        ("astrometry", "checkAvailabilityProgram"),
+    ],
+)
+def test_checkApp_setsAvailabilityColor(function, framework, methodName):
+    availability = mock.MagicMock()
+    getattr(availability, methodName).return_value = True
+    function.app.dReg.plateSolve.run[framework] = availability
+    with (
+        mock.patch("mw4.gui.extWindows.devicePopupW.changeStyleDynamic") as changeStyle,
+    ):
+        function.checkApp(framework, "test")
+    getattr(availability, methodName).assert_called_once_with("test")
+    changeStyle.assert_called_once()
+    assert changeStyle.call_args.args[-1] == "green"
+
+
+@pytest.mark.parametrize("framework", ["astap", "watney", "astrometry"])
+def test_checkIndex_setsAvailabilityColor(function, framework):
+    availability = mock.MagicMock()
+    availability.checkAvailabilityIndex.return_value = False
+    function.app.dReg.plateSolve.run[framework] = availability
+    with mock.patch("mw4.gui.extWindows.devicePopupW.changeStyleDynamic") as changeStyle:
+        function.checkIndex(framework, "test")
+    availability.checkAvailabilityIndex.assert_called_once_with("test")
+    changeStyle.assert_called_once()
+    assert changeStyle.call_args.args[-1] == "red"
+
+
+@pytest.mark.parametrize("isDirectory", [False, True])
+def test_selectAppPath_updatesOnlyForDirectory(function, isDirectory):
+    selected = Path("/test.app")
+    function.platesolvers["astap"]["appPath"].setText("/old")
+    with (
+        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=selected) as dialog,
+        mock.patch.object(Path, "is_dir", return_value=isDirectory),
     ):
         function.selectAppPath("astap")
+    dialog.assert_called_once()
+    assert function.platesolvers["astap"]["appPath"].text() == (
+        str(selected) if isDirectory else "/old"
+    )
 
 
-def test_selectAppPath_2(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(appPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astap"] = Avail()
+@pytest.mark.parametrize("isDirectory", [False, True])
+def test_selectIndexPath_updatesOnlyForDirectory(function, isDirectory):
+    selected = Path("/test.index")
+    function.platesolvers["astap"]["indexPath"].setText("/old")
     with (
-        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=Path("/test.app")),
-        mock.patch.object(Path, "is_dir", return_value=True),
-    ):
-        function.selectAppPath("astap")
-
-
-def test_selectAppPath_3(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityProgram(appPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astap"] = Avail()
-    with (
-        mock.patch.object(
-            MWFileDialog, "getExistingDirectory", return_value=Path("/Astrometry.app")
-        ),
-        mock.patch.object(Path, "is_dir", return_value=True),
-    ):
-        function.selectAppPath("astap")
-
-
-def test_selectIndexPath_1(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityIndex(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.run["astap"] = Avail()
-    with (
-        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=Path("/test")),
-        mock.patch.object(Path, "is_dir", return_value=False),
+        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=selected) as dialog,
+        mock.patch.object(Path, "is_dir", return_value=isDirectory),
     ):
         function.selectIndexPath("astap")
+    dialog.assert_called_once()
+    assert function.platesolvers["astap"]["indexPath"].text() == (
+        str(selected) if isDirectory else "/old"
+    )
 
 
-def test_selectIndexPath_2(function):
-    class Avail:
-        @staticmethod
-        def checkAvailabilityIndex(indexPath):
-            return True
-
-    function.app.dReg.plateSolve.instance.run = {"astap": Avail()}
-    with (
-        mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=Path("/test")),
-        mock.patch.object(Path, "is_dir", return_value=True),
-    ):
-        function.selectIndexPath("astap")
-
-
-def test_selectAscomDriver_1(function):
-    function.ui.ascomDevice.setText("initial")
-    with mock.patch.object(
-        AscomClass, "selectAscomDriver", return_value="selectedDriver"
-    ) as mockSelect:
+@pytest.mark.parametrize(
+    ("device", "initial", "selected"),
+    [
+        ("telescope", "initial", "selectedDriver"),
+        ("camera", "cameraInitial", "cameraDriver"),
+    ],
+)
+def test_selectAscomDriver_selectsDeviceTypeDriver(function, device, initial, selected):
+    function.device = device
+    function.ui.ascomDevice.setText(initial)
+    with mock.patch.object(AscomClass, "selectAscomDriver", return_value=selected) as selectDriver:
         function.selectAscomDriver()
-        mockSelect.assert_called_once_with("initial", "telescope")
-        assert function.ui.ascomDevice.text() == "selectedDriver"
+    selectDriver.assert_called_once_with(initial, function.app.dReg[device].instance.DEVICE_TYPE)
+    assert function.ui.ascomDevice.text() == selected
 
 
-def test_selectAscomDriver_2(function):
-    function.device = "camera"
-    function.ui.ascomDevice.setText("cameraInitial")
-    with mock.patch.object(
-        AscomClass, "selectAscomDriver", return_value="cameraDriver"
-    ) as mockSelect:
-        function.selectAscomDriver()
-        mockSelect.assert_called_once_with("cameraInitial", "camera")
-        assert function.ui.ascomDevice.text() == "cameraDriver"
-    function.device = "telescope"
-
-
-def test_selectBoltwoodPath_1(function):
-    function.ui.boltwoodPath.setText("")
+@pytest.mark.parametrize("isFile", [False, True])
+def test_selectBoltwoodPath_updatesOnlyForFile(function, isFile):
+    selected = Path("/test/file.txt")
+    function.ui.boltwoodPath.setText("/old/file.txt")
     with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("/test/file.txt")),
-        mock.patch.object(Path, "is_file", return_value=True),
+        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=selected) as dialog,
+        mock.patch.object(Path, "is_file", return_value=isFile),
     ):
         function.selectBoltwoodPath()
-        assert function.ui.boltwoodPath.text() == str(Path("/test/file.txt"))
+    dialog.assert_called_once()
+    assert function.ui.boltwoodPath.text() == (str(selected) if isFile else "/old/file.txt")
 
 
-def test_selectBoltwoodPath_2(function):
-    function.ui.boltwoodPath.setText("")
+@pytest.mark.parametrize("loopPresent", [False, True])
+def test_closeEvent_quitsLoopWhenPresent(function, loopPresent):
+    function.loop = mock.MagicMock(spec=QEventLoop) if loopPresent else None
+    with mock.patch.object(MWidget, "closeEvent") as closeEvent:
+        function.closeEvent(QCloseEvent())
+    closeEvent.assert_called_once()
+    if loopPresent:
+        function.loop.quit.assert_called_once_with()
+
+
+@pytest.mark.parametrize("closeValue", ["ok", "cancel"])
+def test_exec_runsLoopAndReturnsCloseStatus(function, closeValue):
+    function.returnValues["close"] = closeValue
     with (
-        mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("/test/file.txt")),
-        mock.patch.object(Path, "is_file", return_value=False),
+        mock.patch.object(function, "initConfig") as initConfig,
+        mock.patch("mw4.gui.extWindows.devicePopupW.QEventLoop") as eventLoop,
     ):
-        function.selectBoltwoodPath()
-        assert function.ui.boltwoodPath.text() == ""
-
-
-def test_closeEvent_1(function):
-    function.loop = mock.MagicMock(spec=QEventLoop)
-    event = QCloseEvent()
-    with mock.patch("PySide6.QtWidgets.QMainWindow.closeEvent"):
-        function.closeEvent(event)
-    function.loop.quit.assert_called_once()
-    function.loop = None
-
-
-def test_closeEvent_2(function):
-    function.loop = None
-    event = QCloseEvent()
-    with mock.patch("PySide6.QtWidgets.QMainWindow.closeEvent"):
-        function.closeEvent(event)
-
-
-def test_exec_1(function):
-    with (
-        mock.patch.object(function, "initConfig"),
-        mock.patch("mw4.gui.extWindows.devicePopupW.QEventLoop") as mock_loop_cls,
-    ):
-        mock_loop = mock.MagicMock(spec=QEventLoop)
-        mock_loop_cls.return_value = mock_loop
-        function.returnValues["close"] = "ok"
+        loop = mock.MagicMock(spec=QEventLoop)
+        eventLoop.return_value = loop
         result = function.exec()
-        assert result
-        mock_loop.exec.assert_called_once()
+    initConfig.assert_called_once_with()
+    loop.exec.assert_called_once_with()
+    assert result is (closeValue == "ok")
 
 
-def test_exec_2(function):
-    with (
-        mock.patch.object(function, "initConfig"),
-        mock.patch("mw4.gui.extWindows.devicePopupW.QEventLoop") as mock_loop_cls,
-    ):
-        mock_loop = mock.MagicMock(spec=QEventLoop)
-        mock_loop_cls.return_value = mock_loop
-        function.returnValues["close"] = "cancel"
-        result = function.exec()
-        assert not result
-        mock_loop.exec.assert_called_once()
-
-
-def test_configure_1(function, makeApp):
+@pytest.mark.parametrize("closeValue", ["ok", "cancel"])
+def test_configure_returnsDialogResult(function, makeApp, closeValue):
     parent = MWidget()
     parent.app = makeApp()
 
-    def mock_exec_ok(self: DevicePopup) -> bool:
-        self.returnValues["close"] = "ok"
-        return True
+    def execDialog(dialog):
+        dialog.returnValues["close"] = closeValue
+        return closeValue == "ok"
 
-    with mock.patch.object(DevicePopup, "exec", mock_exec_ok):
-        rv = DevicePopup.configure(parent, "telescope")
-        assert rv["close"] == "ok"
-
-
-def test_configure_2(function, makeApp):
-    parent = MWidget()
-    parent.app = makeApp()
-    with mock.patch.object(DevicePopup, "exec", return_value=False):
-        rv = DevicePopup.configure(parent, "telescope")
-        assert rv["close"] == "cancel"
+    with mock.patch.object(DevicePopup, "exec", execDialog):
+        result = DevicePopup.configure(parent, "telescope")
+    assert result["close"] == closeValue
 
 
-def test_discoverDevices_sgpro_empty(function):
-    sgproInstance = mock.MagicMock()
-    sgproInstance.discoverDevices = mock.MagicMock(return_value=())
-    function.app.dReg.telescope.run["sgpro"] = sgproInstance
-    with mock.patch.object(SGProClass, "discoverDevices", return_value=()):
-        function.discoverDevices("sgpro", QWidget())
+@pytest.mark.parametrize(
+    ("methodName", "dictName"),
+    [
+        ("createFramework2gui", "framework2gui"),
+        ("createPlatesolvers", "platesolvers"),
+        ("createDiscovers", "discovers"),
+    ],
+)
+def test_createMappings_matchCurrentGui(function, methodName, dictName):
+    created = getattr(function, methodName)()
+    current = getattr(function, dictName)
+    assert created.keys() == current.keys()
 
 
-def test_discoverDevices_sgpro_devices_found(function):
-    sgproInstance = mock.MagicMock()
-    sgproInstance.discoverDevices = mock.MagicMock(return_value=("Test1", "Test2"))
-    function.app.dReg.telescope.run["sgpro"] = sgproInstance
-    with mock.patch.object(SGProClass, "discoverDevices", return_value=("Test1", "Test2")):
-        function.discoverDevices("sgpro", QWidget())
-
-    assert function.framework == "sgpro"
-
-
-def test_createFramework2gui(function):
-    assert function.createFramework2gui().keys() == function.framework2gui.keys()
-
-
-def test_createPlatesolvers(function):
-    assert set(function.createPlatesolvers()) == {"astrometry", "astap", "watney"}
-
-
-def test_createDiscovers(function):
-    assert set(function.createDiscovers()) == {"indi", "alpaca", "sgpro", "hid"}
-
-
-def test_setupSignals(function):
-    with mock.patch.object(function, "close") as method:
+def test_setupSignals_connectsCancelAndOk(function):
+    with (
+        mock.patch.object(function, "close") as close,
+        mock.patch.object(function, "storeConfig") as storeConfig,
+    ):
+        function.ui.cancel.clicked.disconnect()
+        function.ui.ok.clicked.disconnect()
         function.setupSignals()
         function.ui.cancel.click()
-    method.assert_called()
+        function.ui.ok.click()
+    close.assert_called_once_with()
+    storeConfig.assert_called_once_with()

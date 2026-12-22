@@ -450,6 +450,8 @@ def test_extractSatelliteData_clearsLabelsIfNotAvailable(function, satName, name
 
     texts = [getattr(function.ui, label).text() for label in SAT_LABELS]
     assert texts == ["-----", "-----", "-----", nameText]
+    assert function.satellite is None
+    assert function.satOrbits == []
     assert received == [message]
 
 

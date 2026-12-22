@@ -86,6 +86,9 @@ class HemisphereDraw(MWidget):
         isRunning = status != 0
         if isRunning:
             self.ui.normalModeHem.setChecked(True)
+            self.ui.editModeHem.setChecked(False)
+            self.ui.alignmentModeHem.setChecked(False)
+            self.setOperationMode()
         self.ui.operationModeGroup.setEnabled(not isRunning)
 
     def setOperationMode(self) -> None:
@@ -94,6 +97,8 @@ class HemisphereDraw(MWidget):
         elif self.ui.alignmentModeHem.isChecked():
             self.ui.showAlignStar.setChecked(True)
             self.app.buildPoint.clearBuildP()
+        else:
+            self.setupModel()
         self.app.signals.hemisphere.redrawHemisphere.emit()
 
     def prepareView(self) -> None:
@@ -214,6 +219,10 @@ class HemisphereDraw(MWidget):
 
     def drawModelPoints(self) -> None:
         if not self.app.buildPoint.buildP:
+            for plotItem in self.ui.hemisphere.p:
+                item = self.ui.hemisphere.findItemByName(plotItem, "model")
+                if item:
+                    item.setData(x=[], y=[])
             return
 
         y, x, statusList = zip(*self.app.buildPoint.buildP, strict=True)
@@ -228,6 +237,9 @@ class HemisphereDraw(MWidget):
 
     def drawModelText(self) -> None:
         if not self.app.buildPoint.buildP:
+            for textItem in self.modelPointsText:
+                self.ui.hemisphere.p[0].removeItem(textItem)
+            self.modelPointsText = []
             return
 
         plotItem = self.ui.hemisphere.p[0]
@@ -298,6 +310,7 @@ class HemisphereDraw(MWidget):
                 vb = plotItem.getViewBox()
                 if i == 0:
                     vb.setPlotDataItem(None)
+                    vb.updateData = None
             pd.setZValue(40)
             plotItem.addItem(pd)
 

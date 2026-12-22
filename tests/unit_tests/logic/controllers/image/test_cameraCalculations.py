@@ -7,6 +7,7 @@ from mw4.logic.controllers.image.cameraCalculations import (
     RangeSpec,
     cameraCapabilities,
     describeRange,
+    filterNameForSlot,
     filterNames,
     filterNumberForName,
     filterSlotRange,
@@ -18,9 +19,7 @@ from mw4.logic.controllers.image.cameraCalculations import (
 )
 
 
-@pytest.mark.parametrize(
-    "index, expected", [(1, "a"), (2, "b"), (3, "c"), (9, "c"), (0, "c"), (-4, "c")]
-)
+@pytest.mark.parametrize("index, expected", [(0, "a"), (1, "b"), (2, "c"), (9, "c"), (-4, "a")])
 def test_pickListEntry(index, expected):
     assert pickListEntry(index, ["a", "b", "c"]) == expected
 
@@ -33,6 +32,21 @@ def test_filterSlotRange_indi():
 def test_filterSlotRange_alpaca():
     data = {"FILTER_NAME.FILTER_SLOT_NAME_0": "L", "FILTER_NAME.FILTER_SLOT_NAME_1": "R"}
     assert filterSlotRange(data) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    "data, slot, expected",
+    [
+        ({"FILTER_NAME.FILTER_SLOT_NAME_0": "L", "FILTER_NAME.FILTER_SLOT_NAME_1": "R"}, 1, "R"),
+        ({"FILTER_NAME.FILTER_SLOT_NAME_1": "L", "FILTER_NAME.FILTER_SLOT_NAME_2": "R"}, 2, "R"),
+    ],
+)
+def test_filterNameForSlot(data, slot, expected):
+    assert filterNameForSlot(data, slot) == expected
+
+
+def test_filterNameForSlot_fallsBackToLowerNumber():
+    assert filterNameForSlot({"FILTER_NAME.FILTER_SLOT_NAME_1": "L"}, 2) == "L"
 
 
 def test_describeRange_list():

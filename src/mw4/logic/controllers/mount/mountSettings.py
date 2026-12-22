@@ -29,16 +29,19 @@ SWITCHES: dict[str, SettingSpec] = {
         title="Set Unattended Flip",
         label="Unattended flip",
         setterName="setUnattendedFlip",
+        attribute="statusUnattendedFlip",
     ),
     "webInterface": SettingSpec(
         title="Set Web Interface",
         label="Web Interface",
         setterName="setWebInterface",
+        attribute="webInterfaceStat",
     ),
     "dualAxisTracking": SettingSpec(
         title="Set Dual Axis Tracking",
         label="DualAxis tracking",
         setterName="setDualAxisTracking",
+        attribute="statusDualAxisTracking",
     ),
     "wol": SettingSpec(
         title="Set Wake On Lan",
@@ -57,6 +60,7 @@ SWITCHES: dict[str, SettingSpec] = {
         label="Refraction corr",
         errorLabel="Refraction correction",
         setterName="setRefraction",
+        attribute="statusRefraction",
     ),
 }
 
@@ -95,9 +99,9 @@ VALUES: dict[str, SettingSpec] = {
         label="Horizon Limit Low",
         setterName="setHorizonLimitLow",
         attribute="horizonLimitLow",
-        prompt="Value (-5 - 90):",
+        prompt="Value (-5 - 45):",
         minVal=-5,
-        maxVal=90,
+        maxVal=45,
     ),
     "slewRate": SettingSpec(
         title="Set Slew Rate",
@@ -167,7 +171,10 @@ class MountSettingsController:
         """Returns the preselected index of the ON / OFF list."""
         if not spec.attribute:
             return 0
-        return 0 if getattr(self.setting, spec.attribute) == "ON" else 1
+        value = getattr(self.setting, spec.attribute)
+        if isinstance(value, str):
+            return 0 if value.upper() == "ON" else 1
+        return 0 if bool(value) else 1
 
     def applySwitch(self, spec: SettingSpec, value: str) -> bool:
         """Sets a switch setting; value is the dialog text ON or OFF."""

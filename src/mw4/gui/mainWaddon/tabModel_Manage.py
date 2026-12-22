@@ -114,7 +114,7 @@ class ModelManage(TabAddon):
         altitude = np.array([x.alt.degrees for x in model.starList])
         azimuth = np.array([x.az.degrees for x in model.starList])
         error = np.array([x.errorRMS for x in model.starList])
-        errorAngle = np.array([x.errorAngle.degrees for x in model.starList])
+        errorAngle = np.array([np.radians(x.errorAngle.degrees) for x in model.starList])
         index = np.array([star.number for star in model.starList])
         self.ui.modelPositions.barItem.setLabel("right", "Error [RMS]")
         self.ui.modelPositions.plot(

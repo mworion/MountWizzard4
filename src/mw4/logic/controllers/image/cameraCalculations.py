@@ -60,9 +60,9 @@ def optimalBinning(pixelX: float, pixelY: float) -> int:
 
 
 def pickListEntry(index: int, entries: list[Any]) -> Any:
-    """Returns the 1-based indexed entry; an index beyond the list selects the last one."""
-    index = min(max(index, 0), len(entries))
-    return entries[index - 1]
+    """Returns the 0-based indexed entry; an index beyond the list selects the last one."""
+    index = min(max(index, 0), len(entries) - 1)
+    return entries[index]
 
 
 def filterSlotRange(data: dict[str, Any]) -> tuple[int, int]:
@@ -100,6 +100,14 @@ def filterNumberForName(data: dict[str, Any], name: str) -> int:
     """Returns the slot number of a filter name; alpaca counts slots from 0, indi from 1."""
     index = filterNames(data).index(name)
     return index if "FILTER_NAME.FILTER_SLOT_NAME_0" in data else index + 1
+
+
+def filterNameForSlot(data: dict[str, Any], slot: int) -> str:
+    """Returns the name at one filter slot, independent of Alpaca or INDI numbering."""
+    key = f"FILTER_NAME.FILTER_SLOT_NAME_{slot}"
+    if key not in data:
+        key = f"FILTER_NAME.FILTER_SLOT_NAME_{slot - 1}" if slot > 0 else key
+    return str(data.get(key, ""))
 
 
 DomeTurn = Literal["ccw", "cw", "abort"]

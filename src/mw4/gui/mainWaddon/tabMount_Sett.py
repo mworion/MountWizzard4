@@ -262,7 +262,9 @@ class MountSett(TabAddon):
         obs = self.app.dReg.mount.instance.obsSite
         topo, text = buildLocation(obs.location, lat, lon, elev)
         if self.app.dReg.mount.stat:
-            obs.setLocation(topo)
+            if not obs.setLocation(topo):
+                self.msg.emit(2, "Mount", "Setting", "Location could not be set")
+                return
             self.app.dReg.mount.instance.getLocation()
         else:
             obs.location = topo

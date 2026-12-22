@@ -148,9 +148,9 @@ def test_checkEnableCameraUI_enablesOnlyAvailableGroups(function, key, enabledGr
     "value, entries, expected",
     [
         (None, None, ""),
-        (0, ["10"], "  0"),
+        (0, ["10"], "10"),
         (1, [], "  1"),
-        (1, ["10", "20"], "10"),
+        (1, ["10", "20"], "20"),
         (2, ["10", "20"], "20"),
         (5, ["10", "20"], "20"),
         (-1, ["10"], "10"),
@@ -165,7 +165,7 @@ def test_updateOffsetAndGain_showsValueOrListEntry(
 
     getattr(function, method)()
 
-    assert widget.text() == expected
+    assert widget.text() == ("OFF" if method == "updateGain" and value is None else expected)
 
 
 @pytest.mark.parametrize("coolerOn", [True, False])

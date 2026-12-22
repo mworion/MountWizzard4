@@ -174,7 +174,7 @@ class ImageWindow(MWidget):
             self.ui.groupImageActions.setEnabled(True)
 
     def setButtonExposingStatusEnabled(self) -> None:
-        if not self.app.dReg.camera:
+        if not self.app.dReg.camera.stat:
             self.ui.expose.setEnabled(False)
             self.ui.abortExpose.setEnabled(False)
         elif self.isExposing:
@@ -200,15 +200,16 @@ class ImageWindow(MWidget):
 
     @Slot()
     def selectImage(self) -> None:
-        self.imageFileName = MWFileDialog.getOpenFileName(
+        selected = MWFileDialog.getOpenFileName(
             self,
             "Select image file",
             self.folder,
             "All (*.fit* *.xisf);; FITS files (*.fit*);;XISF files (*.xisf)",
         )
-        if not self.imageFileName.is_file():
+        if not selected or not selected.is_file():
             self.msg.emit(0, "Image", "Loading", "No image selected")
             return
+        self.imageFileName = selected
 
         self.msg.emit(0, "Image", "Image selected", self.imageFileName.stem)
         self.folder = self.imageFileName.parents[0]
@@ -240,7 +241,10 @@ class ImageWindow(MWidget):
     def processPhotometry(self) -> None:
         isPhotometry = self.ui.photometryGroup.isChecked()
         self.clearGui()
-        if self.fileHandler.image is None or not isPhotometry:
+        image = self.fileHandler.image
+        if image is None or getattr(image, "size", 0) == 0 or not isPhotometry:
+            self.ui.showValues.setEnabled(False)
+            self.ui.isoLayer.setEnabled(False)
             return
 
         changeStyleDynamic(self.ui.photometryGroup, "run", "true")
@@ -258,6 +262,12 @@ class ImageWindow(MWidget):
         flipH = self.ui.flipH.isChecked()
         flipV = self.ui.flipV.isChecked()
         self.fileHandler.loadImage(imagePath, flipH, flipV)
+        image = self.fileHandler.image
+        if image is None or getattr(image, "size", 0) == 0:
+            self.clearGui()
+            self.ui.showValues.setEnabled(False)
+            self.ui.isoLayer.setEnabled(False)
+            self.msg.emit(2, "Image", "Loading", "Image contains no usable pixels")
 
     @Slot()
     def showCurrent(self) -> None:
@@ -267,6 +277,7 @@ class ImageWindow(MWidget):
         if not self.app.dReg.camera.stat:
             self.msg.emit(2, "Image", "Error", "No camera connected")
             return False
+        self.imageFileNameOld = self.imageFileName
         timeString = self.app.dReg.mount.instance.obsSite.timeJD.utc_strftime("%Y-%m-%d-%H-%M-%S")
         if self.ui.timeTagImage.isChecked():
             self.imageFileName = self.app.mwGlob["imageDir"] / (timeString + "-exposure.fits")
@@ -288,7 +299,11 @@ class ImageWindow(MWidget):
         self.imageFileName = imagePath
         if self.ui.autoSolve.isChecked():
             self.signals.solveImage.emit(imagePath)
-        self.resetImage()
+            self.app.dReg.camera.signals.saved.disconnect(self.exposeImageDone)
+            self.isExposing = False
+            self.app.signals.ui.operationRunning.emit(OperationStatus.SOLVE)
+        else:
+            self.resetImage()
         if self.ui.continous.isChecked():
             self.ui.expose.clicked.emit()
             return

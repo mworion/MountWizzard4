@@ -20,6 +20,7 @@ from mw4.gui.utilities.qtHelpers import changeStyleDynamic, clickable, guiSetTex
 from mw4.logic.controllers.image.cameraCalculations import (
     cameraCapabilities,
     describeRange,
+    filterNameForSlot,
     filterNames,
     filterNumberForName,
     filterSlotRange,
@@ -132,7 +133,7 @@ class ImageManage(TabAddon):
     def updateOffset(self) -> None:
         actValue = self.app.dReg.camera.data.get(CCD_OFFSET_OFFSET, None)
         offsetList = self.app.dReg.camera.data.get(CCD_OFFSET_OFFSET_LIST, None)
-        if offsetList and actValue:
+        if offsetList and actValue is not None:
             offsetList = list(offsetList)
             self.mainW.log.debug("Index: [%s], List: [%s]", actValue, offsetList)
             guiSetText(self.ui.offsetCam, "s", pickListEntry(actValue, offsetList))
@@ -140,12 +141,14 @@ class ImageManage(TabAddon):
             guiSetText(self.ui.offsetCam, "3.0f", actValue)
 
     def updateGain(self) -> None:
-        actValue = self.app.dReg.camera.data.get(CCD_GAIN_GAIN, False)
-        gainList = self.app.dReg.camera.data.get(CCD_GAIN_GAIN_LIST, False)
-        if gainList and actValue:
+        actValue = self.app.dReg.camera.data.get(CCD_GAIN_GAIN, None)
+        gainList = self.app.dReg.camera.data.get(CCD_GAIN_GAIN_LIST, None)
+        if gainList and actValue is not None:
             gainList = list(gainList)
             self.mainW.log.debug("Index: [%s], List: [%s]", actValue, gainList)
             guiSetText(self.ui.gainCam, "s", pickListEntry(actValue, gainList))
+        elif actValue is None:
+            guiSetText(self.ui.gainCam, "s", "OFF")
         else:
             guiSetText(self.ui.gainCam, "3.0f", actValue)
 
@@ -180,7 +183,7 @@ class ImageManage(TabAddon):
 
         focalLength = self.ui.focalLength.value()
         maxBinX = camera.data.get(CCD_BINNING_HOR_BIN_MAX, 9)
-        maxBinY = camera.data.get(CCD_BINNING_HOR_BIN_MAX, 9)
+        maxBinY = camera.data.get("CCD_BINNING.VER_BIN_MAX", maxBinX)
         pixelX = camera.data.get(CCD_INFO_CCD_MAX_X, 0)
         pixelY = camera.data.get(CCD_INFO_CCD_MAX_Y, 0)
 
@@ -224,6 +227,8 @@ class ImageManage(TabAddon):
         spec = describeRange(data, prefix)
         if spec.kind == "list":
             value, ok = MWInputDialog.getItem(self.mainW, title, entryText, spec.values, actValue)
+            if not ok:
+                return None
             value = spec.values.index(value)
         elif spec.kind == "range":
             value, ok = MWInputDialog.getInt(
@@ -279,8 +284,13 @@ class ImageManage(TabAddon):
 
         availNames = filterNames(data)
 
+        selectedIndex = (
+            availNames.index(filterNameForSlot(data, actValue))
+            if filterNameForSlot(data, actValue) in availNames
+            else 0
+        )
         value, ok = MWInputDialog.getItem(
-            self.mainW, "Set filter", "Filter Name: ", availNames, actValue - 1
+            self.mainW, "Set filter", "Filter Name: ", availNames, selectedIndex
         )
         self.mainW.log.debug("FilterSelected: [%s], FilterList: [%s]", value, availNames)
         if not ok:
@@ -322,7 +332,7 @@ class ImageManage(TabAddon):
     def moveFocuserIn(self) -> None:
         pos = self.app.dReg.focuser.data.get("ABS_FOCUS_POSITION.FOCUS_ABSOLUTE_POSITION", 0)
         step = self.ui.focuserSteps.value()
-        newPos = int(pos - step)
+        newPos = max(0, int(pos - step))
         self.app.dReg.focuser.instance.move(position=newPos)
 
     def moveFocuserOut(self) -> None:

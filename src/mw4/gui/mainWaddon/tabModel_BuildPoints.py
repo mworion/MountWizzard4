@@ -64,8 +64,8 @@ class BuildPoints(TabAddon):
             "file": self.genBuildFile,
             "model": self.genModel,
         }
-        self.simbadRa: Angle = Angle(hours=0)
-        self.simbadDec: Angle = Angle(degrees=0)
+        self.simbadRa: Angle | None = None
+        self.simbadDec: Angle | None = None
         self.workerGenerateDSO: Worker = setupWorker(self.runnerGenerateDSO)
         self.workerGenerateDSO.signals.error.connect(self.handleDSOGenerationError)
         self.workerSortDomeAz: Worker = setupWorker(self.runnerSortDomeAz)
@@ -144,6 +144,7 @@ class BuildPoints(TabAddon):
         # we only have equal cols
         col = 2 * int(numbCols / 2)
         self.ui.numberGridPointsCol.setValue(col)
+        numbCols = col
         minAlt = int(self.ui.altitudeMin.value())
         maxAlt = int(self.ui.altitudeMax.value())
 
@@ -189,7 +190,7 @@ class BuildPoints(TabAddon):
             self.msg.emit(2, "Model", "Buildpoints", "DSO Path cannot be generated - mount off")
             return
 
-        if self.simbadRa and self.simbadDec:
+        if self.simbadRa is not None and self.simbadDec is not None:
             ha = self.simbadRa
             dec = self.simbadDec
 
@@ -351,6 +352,8 @@ class BuildPoints(TabAddon):
         fullFileName = MWFileDialog.getOpenFileName(
             self.mainW, "Open build point file", folder, fileTypes
         )
+        if not fullFileName or not fullFileName.is_file():
+            return
         suc = self.app.buildPoint.loadBuildP(fullFileName)
         if suc:
             self.ui.buildPFileName.setText(fullFileName.stem)
@@ -493,8 +496,8 @@ class BuildPoints(TabAddon):
 
         self.ui.generateRa.setText("")
         self.ui.generateDec.setText("")
-        self.simbadRa = Angle(hours=0)
-        self.simbadDec = Angle(degrees=0)
+        self.simbadRa = None
+        self.simbadDec = None
 
         ident = self.ui.generateQuery.text().strip()
         if not ident:

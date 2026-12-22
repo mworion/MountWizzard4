@@ -6,6 +6,7 @@ from mw4.logic.controllers.mount.mountSettings import (
     SWITCHES,
     VALUES,
     MountSettingsController,
+    SettingSpec,
 )
 from mw4.mountcontrol.setting import Setting
 from types import SimpleNamespace
@@ -71,7 +72,7 @@ def test_currentValue_int():
 
 def test_valueRange_fixed():
     controller, _, _ = makeController()
-    assert controller.valueRange(VALUES["horizonLow"]) == (-5, 90, "Value (-5 - 90):")
+    assert controller.valueRange(VALUES["horizonLow"]) == (-5, 45, "Value (-5 - 45):")
 
 
 def test_valueRange_dynamic():
@@ -87,17 +88,38 @@ def test_valueRange_dynamicMissing():
 @pytest.mark.parametrize(
     "key, value, expected",
     [
-        ("unattendedFlip", None, 0),
+        ("unattendedFlip", True, 0),
+        ("unattendedFlip", False, 1),
+        ("dualAxisTracking", True, 0),
+        ("dualAxisTracking", False, 1),
+        ("refraction", True, 0),
+        ("refraction", False, 1),
         ("wol", "ON", 0),
         ("wol", "OFF", 1),
         ("apo", "ON", 0),
         ("apo", "None", 1),
+        ("webInterface", True, 0),
+        ("webInterface", False, 1),
     ],
 )
 def test_switchIndex(key, value, expected):
     spec = SWITCHES[key]
-    controller, _, _ = makeController(wakeOnLan=value, autoPowerOn=value)
+    attributes = {
+        "wakeOnLan": value,
+        "autoPowerOn": value,
+        "statusUnattendedFlip": value,
+        "statusDualAxisTracking": value,
+        "statusRefraction": value,
+        "webInterfaceStat": value,
+    }
+    controller, _, _ = makeController(**attributes)
     assert controller.switchIndex(spec) == expected
+
+
+def test_switchIndex_withoutAttributeUsesOn():
+    controller, _, _ = makeController()
+    spec = SettingSpec(title="Test", label="Test", setterName="setTest")
+    assert controller.switchIndex(spec) == 0
 
 
 @pytest.mark.parametrize("spec", [*SWITCHES.values(), *VALUES.values()])

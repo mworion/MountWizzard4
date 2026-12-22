@@ -587,6 +587,7 @@ def test_loadBuildFile_loadsSelectedFile(function, message):
         mock.patch.object(
             MWFileDialog, "getOpenFileName", return_value=Path("test.csv")
         ) as getOpenFileName,
+        mock.patch.object(Path, "is_file", return_value=True),
         mock.patch.object(function.app.buildPoint, "loadBuildP", return_value=True) as load,
         mock.patch.object(function, "genBuildFile") as genBuildFile,
     ):
@@ -607,6 +608,7 @@ def test_loadBuildFile_showsErrorIfLoadingFails(function, message):
     function.ui.buildPFileName.setText("old")
     with (
         mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.bpts")),
+        mock.patch.object(Path, "is_file", return_value=True),
         mock.patch.object(function.app.buildPoint, "loadBuildP", return_value=False),
         mock.patch.object(function, "genBuildFile"),
     ):

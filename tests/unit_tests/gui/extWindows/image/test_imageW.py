@@ -333,8 +333,8 @@ def test_operationMode_setsImageActionsEnabled(function, status, start, expected
 def test_setButtonExposingStatusEnabled_disablesExposeWithoutCamera(function):
     function.ui.expose.setEnabled(True)
     function.ui.abortExpose.setEnabled(True)
-    with mock.patch.dict(function.app.dReg.d, {"camera": None}):
-        function.setButtonExposingStatusEnabled()
+    function.app.dReg.camera.stat = False
+    function.setButtonExposingStatusEnabled()
     assert not function.ui.expose.isEnabled()
     assert not function.ui.abortExpose.isEnabled()
 
@@ -539,6 +539,29 @@ def test_showImage_ignoresMissingFile(function, imagePath):
     assert function.ui.headerGroup.property("run") == "false"
 
 
+@pytest.mark.parametrize("image", [None, np.zeros((0, 0))])
+def test_showImage_rejectsEmptyPixelData(function, msg, image):
+    function.fileHandler.image = image
+    with (
+        mock.patch.object(Path, "is_file", return_value=True),
+        mock.patch.object(function.fileHandler, "loadImage"),
+    ):
+        function.showImage(IMAGE_FILE)
+    assert not function.ui.showValues.isEnabled()
+    assert not function.ui.isoLayer.isEnabled()
+    msg.assert_called_once_with(2, "Image", "Loading", "Image contains no usable pixels")
+
+
+def test_showImage_acceptsUsablePixelData(function):
+    function.fileHandler.image = np.ones((2, 2))
+    with (
+        mock.patch.object(Path, "is_file", return_value=True),
+        mock.patch.object(function.fileHandler, "loadImage"),
+    ):
+        function.showImage(IMAGE_FILE)
+    assert function.titleBar.title.text() == "Imaging:   m51.fit"
+
+
 @pytest.mark.parametrize("flipH, flipV", [(True, False), (False, True)])
 def test_showImage_loadsImageWithFlips(function, flipH, flipV):
     function.setWindowTitle("Image")
@@ -590,6 +613,13 @@ def test_exposeRaw_returnsFalseIfExposeFails(function, msg):
     msg.assert_not_called()
 
 
+def test_exposeRaw_remembersOldImageFile(function):
+    function.imageFileName = Path("old.fits")
+    with mock.patch.object(function.app.dReg.camera.instance, "expose", return_value=True):
+        assert function.exposeRaw(exposureTime=1, binning=1)
+    assert function.imageFileNameOld == Path("old.fits")
+
+
 @pytest.mark.parametrize("continuous", [False, True])
 @pytest.mark.parametrize("autoSolve", [False, True])
 def test_exposeImageDone_finishesExposure(
@@ -611,7 +641,7 @@ def test_exposeImageDone_finishesExposure(
     msg.assert_called_once_with(0, "Image", "Downloaded", "test")
     assert function.imageFileName == Path("test.fits")
     assert not function.isExposing
-    assert operations == [OperationStatus.IDLE]
+    assert operations == ([OperationStatus.SOLVE] if autoSolve else [OperationStatus.IDLE])
     assert solveRequests == ([Path("test.fits")] if autoSolve else [])
     assert len(clicks) == int(continuous)
 

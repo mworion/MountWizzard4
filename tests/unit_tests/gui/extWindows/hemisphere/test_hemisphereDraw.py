@@ -219,9 +219,13 @@ def test_setOperationMode_preparesSelectedMode(
 ):
     function.app.buildPoint.buildP = [[10, 20, 0]]
     getattr(function.ui, mode).setChecked(True)
-    with mock.patch.object(function, "drawModelPoints") as drawModelPoints:
+    with (
+        mock.patch.object(function, "drawModelPoints") as drawModelPoints,
+        mock.patch.object(function, "setupModel") as setupModel,
+    ):
         function.setOperationMode()
     assert drawModelPoints.call_count == numberDraws
+    assert setupModel.call_count == (1 if mode == "normalModeHem" else 0)
     assert function.ui.showAlignStar.isChecked() == showStars
     assert function.app.buildPoint.buildP == points
     signals.redrawHemisphere.emit.assert_called_once_with()
@@ -376,6 +380,12 @@ def test_drawModelPoints_doesNothingWithoutPoints(function, modelItems):
     setAppearance.assert_not_called()
 
 
+def test_drawModelPoints_emptyPointsFindsNoModelItems(function):
+    function.app.buildPoint.buildP = []
+    with mock.patch.object(function.ui.hemisphere, "findItemByName", return_value=None):
+        function.drawModelPoints()
+
+
 def test_drawModelPoints_skipsPlotsWithoutModelItem(function):
     function.app.buildPoint.buildP = [[10, 20, 1], [30, 40, 2]]
     with mock.patch.object(function, "setModelPointsAppearanceInPlot") as setAppearance:
@@ -434,6 +444,14 @@ def test_updateDataBuildPoints_storesPointsAndRedraws(function, signals):
     drawModelPoints.assert_called_once_with()
     drawModelText.assert_called_once_with()
     signals.buildPointsChanged.emit.assert_called_once_with()
+
+
+def test_drawModelText_clearsTextWhenBuildPointsAreEmpty(function):
+    function.app.buildPoint.buildP = []
+    function.modelPointsText = [pg.TextItem("old")]
+    function.ui.hemisphere.p[0].addItem(function.modelPointsText[0])
+    function.drawModelText()
+    assert function.modelPointsText == []
 
 
 @pytest.mark.parametrize("showSlewPath", [True, False])

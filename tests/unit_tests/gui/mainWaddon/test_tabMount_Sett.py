@@ -103,8 +103,8 @@ VALUE_CASES = [
         "horizonLimitLow",
         "getInt",
         "Set Horizon Limit Low",
-        "Value (-5 - 90):",
-        (-5, 90),
+        "Value (-5 - 45):",
+        (-5, 45),
         "Horizon Limit Low",
         "Horizon Limit Low",
     ),
@@ -579,6 +579,14 @@ def test_setLocationValues_sendsLocationToConnectedMount(
     getLocation.assert_called_once_with()
     assert obsSite.location is location
     assert messages == [(0, "Mount", "Setting", f"Location set to:     {text}")]
+
+
+def test_setLocationValues_reportsRejectedLocation(function, obsSite, messages):
+    function.app.dReg.d["mount"].stat = True
+    with mock.patch.object(obsSite, "setLocation", return_value=False) as setLocation:
+        function.setLocationValues(lat=Angle(degrees=10), lon=Angle(degrees=-20), elev=500)
+    setLocation.assert_called_once()
+    assert messages == [(2, "Mount", "Setting", "Location could not be set")]
 
 
 def test_setLocationValues_storesLocationLocallyIfMountIsNotConnected(function, obsSite, messages):

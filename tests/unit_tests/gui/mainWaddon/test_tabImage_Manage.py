@@ -8,6 +8,48 @@ from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
 from unittest import mock
 
+CONFIG_KEYS = [
+    "exposureTime1",
+    "binning1",
+    "exposureTimeN",
+    "binningN",
+    "subFrame",
+    "focalLength",
+    "aperture",
+    "focuserStepsize",
+    "focuserSteps",
+]
+CONFIG_VALUES = [2.5, 2, 7.5, 3, 50, 800, 120, 4.25, 30]
+CONFIG_DEFAULTS = [1, 1, 1, 1, 100, 100, 100, 100, 100]
+DOME_ACTIONS = [
+    "domeSlewCW",
+    "domeSlewCCW",
+    "domeAbortSlew",
+    "domeOpenShutter",
+    "domeCloseShutter",
+]
+FOCUS_POSITION = "ABS_FOCUS_POSITION.FOCUS_ABSOLUTE_POSITION"
+FILTER_SLOT = "FILTER_SLOT.FILTER_SLOT_VALUE"
+INTENSITY = "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_VALUE"
+INTENSITY_MAX = "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_MAX"
+CAN_SET_TEMPERATURE = "CAN_SET_CCD_TEMPERATURE"
+TEMPERATURE = "CCD_TEMPERATURE.CCD_TEMPERATURE_VALUE"
+
+displayParams = pytest.mark.parametrize(
+    "method, prefix, widgetName",
+    [
+        ("updateOffset", "CCD_OFFSET.OFFSET", "offsetCam"),
+        ("updateGain", "CCD_GAIN.GAIN", "gainCam"),
+    ],
+)
+rangeParams = pytest.mark.parametrize(
+    "method, prefix, sender, argument, title, entryText",
+    [
+        ("setOffset", "CCD_OFFSET.OFFSET", "sendOffset", "offset", "Set offset", "Offset entry: "),
+        ("setGain", "CCD_GAIN.GAIN", "sendGain", "gain", "Set gain", "Gain entry: "),
+    ],
+)
+
 
 @pytest.fixture(autouse=True, scope="module")
 def function(qapp, makeApp):
@@ -25,758 +67,673 @@ def resetDeviceData(function):
     for deviceName in ("camera", "filter", "cover", "lightPanel", "dome", "focuser"):
         function.app.dReg.d[deviceName].instance.data = {}
     function.app.dReg.d["dome"].stat = False
+    function.ui.binning1.setMaximum(9)
+    function.ui.binningN.setMaximum(9)
 
 
-def test_initConfig_1(function):
-    function.initConfig()
+def invertRunPair(buttons, state):
+    for button, running in zip(buttons, state, strict=True):
+        button.setProperty("run", "false" if running else "true")
 
 
-def test_storeConfig_1(function):
-    function.storeConfig()
+def readRunPair(buttons):
+    return tuple(button.property("run") == "true" for button in buttons)
 
 
-def test_setupIcons_1(function):
-    function.setupIcons()
+@pytest.mark.parametrize(
+    "config, expected",
+    [(dict(zip(CONFIG_KEYS, CONFIG_VALUES, strict=True)), CONFIG_VALUES), ({}, CONFIG_DEFAULTS)],
+    ids=["stored", "defaults"],
+)
+def test_initConfig_setsWidgetsFromConfig(function, config, expected):
+    for key in CONFIG_KEYS:
+        getattr(function.ui, key).setValue(9)
+
+    with mock.patch.dict(function.app.config, {"WindowMain": config}):
+        function.initConfig()
+
+    assert [getattr(function.ui, key).value() for key in CONFIG_KEYS] == expected
 
 
-def test_checkEnableCameraUI(function):
+def test_storeConfig_writesWidgetValues(function):
+    for key, value in zip(CONFIG_KEYS, CONFIG_VALUES, strict=True):
+        getattr(function.ui, key).setValue(value)
+    config = {}
+
+    with mock.patch.dict(function.app.config, {"WindowMain": config}):
+        function.storeConfig()
+
+    assert config == dict(zip(CONFIG_KEYS, CONFIG_VALUES, strict=True))
+
+
+def test_setupIcons_assignsIconToEachButton(function):
+    with mock.patch.object(function.mainW, "wIcon") as wIcon:
+        function.setupIcons()
+
+    assert wIcon.call_args_list == [
+        mock.call(function.ui.copyFromTelescopeDriver, "copy"),
+        mock.call(function.ui.haltFocuser, "bolt-alt"),
+        mock.call(function.ui.moveFocuserIn, "exit-down"),
+        mock.call(function.ui.moveFocuserOut, "exit-up"),
+        mock.call(function.ui.coverPark, "exit-down"),
+        mock.call(function.ui.coverUnpark, "exit-up"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "key, enabledGroup",
+    [
+        (None, None),
+        (TEMPERATURE, "GroupCooler"),
+        ("CCD_GAIN.GAIN", "GroupGain"),
+        ("CCD_OFFSET.OFFSET", "GroupOffset"),
+        ("CCD_INFO.CCD_MAX_X", "GroupControlledCamera"),
+    ],
+)
+def test_checkEnableCameraUI_enablesOnlyAvailableGroups(function, key, enabledGroup):
+    groups = ["GroupCooler", "GroupGain", "GroupOffset", "GroupControlledCamera"]
+    for group in groups:
+        getattr(function.ui, group).setEnabled(group != enabledGroup)
+    if key is not None:
+        function.app.dReg.camera.data[key] = 1
+
     function.checkEnableCameraUI()
 
-
-def test_updateOffset_1(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = None
-    function.updateOffset()
+    for group in groups:
+        assert getattr(function.ui, group).isEnabled() == (group == enabledGroup)
 
 
-def test_updateOffset_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.updateOffset()
+@displayParams
+@pytest.mark.parametrize(
+    "value, entries, expected",
+    [
+        (None, None, ""),
+        (0, ["10"], "  0"),
+        (1, [], "  1"),
+        (1, ["10", "20"], "10"),
+        (2, ["10", "20"], "20"),
+        (5, ["10", "20"], "20"),
+        (-1, ["10"], "10"),
+    ],
+)
+def test_updateOffsetAndGain_showsValueOrListEntry(
+    function, method, prefix, widgetName, value, entries, expected
+):
+    widget = getattr(function.ui, widgetName)
+    widget.setText("old")
+    function.app.dReg.camera.data.update({prefix: value, f"{prefix}_LIST": entries})
+
+    getattr(function, method)()
+
+    assert widget.text() == expected
 
 
-def test_updateOffset_3(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = []
-    function.updateOffset()
+@pytest.mark.parametrize("coolerOn", [True, False])
+def test_updateCooler_showsValuesAndSwitchState(function, coolerOn):
+    buttons = (function.ui.coolerOn, function.ui.coolerOff)
+    invertRunPair(buttons, (coolerOn, not coolerOn))
+    function.app.dReg.camera.data.update(
+        {
+            TEMPERATURE: -10.5,
+            "CCD_COOLER_POWER.CCD_COOLER_VALUE": 45,
+            "CCD_COOLER.COOLER_ON": coolerOn,
+        }
+    )
 
-
-def test_updateOffset_4(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = -1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.updateOffset()
-
-
-def test_updateOffset_5(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 2
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.updateOffset()
-
-
-def test_updateOffset_6(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["7"]
-    function.updateOffset()
-
-    assert function.ui.offsetCam.text() == "7"
-
-
-def test_updateGain_6(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["7"]
-    function.updateGain()
-
-    assert function.ui.gainCam.text() == "7"
-
-
-def test_updateImagingParam_noMaxBin(function):
-    function.app.dReg.d["camera"].instance.data["CCD_BINNING.HOR_BIN_MAX"] = 0
-    function.updateImagingParam()
-
-
-def test_updateShutterStatGui_4(function):
-    function.app.dReg.d["dome"].instance.data["DOME_SHUTTER.SHUTTER_OPEN"] = None
-    function.app.dReg.d["dome"].instance.data["Status.Shutter"] = ""
-    function.updateShutterStatGui()
-
-
-def test_updateGain_1(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = None
-    function.updateGain()
-
-
-def test_updateGain_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.updateGain()
-
-
-def test_updateGain_3(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = []
-    function.updateGain()
-
-
-def test_updateGain_4(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = -1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.updateGain()
-
-
-def test_updateGain_5(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 2
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.updateGain()
-
-
-def test_updateCooler_1(function):
-    function.app.dReg.d["camera"].instance.data["CCD_COOLER.COOLER_ON"] = False
     function.updateCooler()
 
+    assert function.ui.coolerTemp.text() == "-10.5"
+    assert function.ui.coolerPower.text() == "45.0"
+    assert readRunPair(buttons) == (coolerOn, not coolerOn)
 
-def test_updateCooler_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_COOLER.COOLER_ON"] = True
-    function.updateCooler()
 
+@pytest.mark.parametrize(
+    "data, number, name",
+    [
+        ({FILTER_SLOT: 2, "FILTER_NAME.FILTER_SLOT_NAME_2": "Green"}, "2", "Green"),
+        ({}, "1", "not found"),
+    ],
+)
+def test_updateFilter_showsNumberAndName(function, data, number, name):
+    function.ui.filterNumber.setText("old")
+    function.ui.filterName.setText("old")
+    function.app.dReg.filter.data.update(data)
 
-def test_updateFilter(function):
     function.updateFilter()
 
+    assert function.ui.filterNumber.text() == number
+    assert function.ui.filterName.text() == name
 
-def test_updateFocuser(function):
+
+@pytest.mark.parametrize("data, expected", [({FOCUS_POSITION: 1234}, "  1234"), ({}, "     0")])
+def test_updateFocuser_showsPosition(function, data, expected):
+    function.ui.focuserPosition.setText("old")
+    function.app.dReg.focuser.data.update(data)
+
     function.updateFocuser()
 
+    assert function.ui.focuserPosition.text() == expected
 
-def test_updateImagingParam_1(function):
-    with (
-        mock.patch.object(function, "checkEnableCameraUI"),
-        mock.patch.object(function, "updateOffset"),
-        mock.patch.object(function, "updateGain"),
-        mock.patch.object(function, "updateCooler"),
-        mock.patch.object(function, "updateFilter"),
-        mock.patch.object(function, "updateFocuser"),
-    ):
+
+def test_updateImagingParam_callsAllUpdateMethods(function):
+    names = [
+        "checkEnableCameraUI",
+        "updateOffset",
+        "updateGain",
+        "updateCooler",
+        "updateFilter",
+        "updateFocuser",
+    ]
+    with mock.patch.multiple(function, **dict.fromkeys(names, mock.DEFAULT)) as updates:
         function.updateImagingParam()
 
-
-def test_updateImagingParam_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_X"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_Y"] = 1
-    function.updateImagingParam()
+    for name in names:
+        updates[name].assert_called_once_with()
 
 
-def test_updateImagingParam_3(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_X"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_Y"] = 1
-    function.ui.aperture.setValue(0)
-    function.ui.focalLength.setValue(0)
-    function.updateImagingParam()
-
-
-def test_updateImagingParam_4(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_X"] = 4000
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_Y"] = 4000
-    function.ui.aperture.setValue(0)
-    function.ui.focalLength.setValue(0)
-    function.updateImagingParam()
-    assert function.ui.optimalBinning.text() == "2"
-
-
-def test_updateImagingParam_5(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_X"] = 1000
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_Y"] = 4000
-    function.ui.aperture.setValue(0)
-    function.ui.focalLength.setValue(0)
-    function.updateImagingParam()
-    assert function.ui.optimalBinning.text() == "1"
-
-
-def test_updateImagingParam_6(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 0
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_X"] = 8000
-    function.app.dReg.d["camera"].instance.data["CCD_INFO.CCD_MAX_Y"] = 6000
-    function.ui.aperture.setValue(0)
-    function.ui.focalLength.setValue(0)
-    function.updateImagingParam()
-    assert function.ui.optimalBinning.text() == "3"
-
-
-def test_setCoolerTemp_1(function):
-    function.setCoolerTemp()
-
-
-def test_setCoolerTemp_2(function):
-    function.app.dReg.d["camera"].instance.data["CAN_SET_CCD_TEMPERATURE"] = False
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, False)):
-        function.setCoolerTemp()
-
-
-def test_setCoolerTemp_3(function):
-    function.app.dReg.d["camera"].instance.data["CAN_SET_CCD_TEMPERATURE"] = True
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)):
-        function.setCoolerTemp()
-
-
-def test_setCoolerTemp_4(function):
-    function.app.dReg.d["camera"].instance.data["CAN_SET_CCD_TEMPERATURE"] = True
-    function.app.dReg.d["camera"].instance.data["CCD_TEMPERATURE.CCD_TEMPERATURE_VALUE"] = 10
-    with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendCoolerTemp",
-            return_value=None,
-        ),
-    ):
-        function.setCoolerTemp()
-
-
-def test_setCoolerTemp_5(function):
-    function.app.dReg.d["camera"].instance.data["CAN_SET_CCD_TEMPERATURE"] = True
-    function.app.dReg.d["camera"].instance.data["CCD_TEMPERATURE.CCD_TEMPERATURE_VALUE"] = 10
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, False)):
-        function.setCoolerTemp()
-
-
-def test_setOffset_1(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = None
-    function.setOffset()
-
-
-def test_setOffset_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    with mock.patch.object(MWInputDialog, "getItem", return_value=("1", False)):
-        function.setOffset()
-
-
-def test_setOffset_3(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = ["1"]
-    with (
-        mock.patch.object(MWInputDialog, "getItem", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendOffset",
-            return_value=None,
-        ),
-    ):
-        function.setOffset()
-
-
-def test_setOffset_4(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = None
-    with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendOffset",
-            return_value=None,
-        ),
-    ):
-        function.setOffset()
-
-
-def test_setOffset_5(function):
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MIN"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_MAX"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_OFFSET.OFFSET_LIST"] = None
-    with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendOffset",
-            return_value=None,
-        ),
-    ):
-        function.setOffset()
-
-
-def test_setGain_1(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = None
-    function.setGain()
-
-
-def test_setGain_2(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    with mock.patch.object(MWInputDialog, "getItem", return_value=("1", False)):
-        function.setGain()
-
-
-def test_setGain_3(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = ["1"]
-    with (
-        mock.patch.object(MWInputDialog, "getItem", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendGain",
-            return_value=None,
-        ),
-    ):
-        function.setGain()
-
-
-def test_setGain_4(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MAX"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = None
-    with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendGain",
-            return_value=None,
-        ),
-    ):
-        function.setGain()
-
-
-def test_setGain_5(function):
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN"] = 1
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MIN"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_MAX"] = None
-    function.app.dReg.d["camera"].instance.data["CCD_GAIN.GAIN_LIST"] = None
-    with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=("1", True)),
-        mock.patch.object(
-            function.app.dReg.d["camera"].instance,
-            "sendGain",
-            return_value=None,
-        ),
-    ):
-        function.setGain()
-
-
-def test_setFilterNumber_1(function):
-    function.app.dReg.d["filter"].instance.data["FILTER_SLOT.FILTER_SLOT_VALUE"] = None
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(1, False)):
-        function.setFilterNumber()
-
-
-def test_setFilterNumber_2(function):
-    function.app.dReg.d["filter"].instance.data["FILTER_SLOT.FILTER_SLOT_VALUE"] = 10
-    function.app.dReg.d["filter"].instance.data["FILTER_NAME.FILTER_SLOT_NAME_0"] = "test"
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, False)):
-        function.setFilterNumber()
-
-
-def test_setFilterNumber_3(function):
-    function.app.dReg.d["filter"].instance.data = {"FILTER_SLOT.FILTER_SLOT_VALUE": 10}
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)):
-        function.setFilterNumber()
-
-
-def test_setFilterName_1(function):
-    function.app.dReg.d["filter"].instance.data["FILTER_SLOT.FILTER_SLOT_VALUE"] = None
-    function.setFilterName()
-
-
-def test_setFilterName_2(function):
-    function.app.dReg.d["filter"].instance.data["FILTER_SLOT.FILTER_SLOT_VALUE"] = 1
-    function.app.dReg.d["filter"].instance.data["FILTER_NAME.FILTER_SLOT_NAME_0"] = "test1"
-    function.app.dReg.d["filter"].instance.data["FILTER_NAME.FILTER_SLOT_NAME_1"] = "test2"
-    with mock.patch.object(MWInputDialog, "getItem", return_value=(10, False)):
-        function.setFilterName()
-
-
-def test_setFilterName_3(function):
-    function.app.dReg.d["filter"].instance.data["FILTER_SLOT.FILTER_SLOT_VALUE"] = 1
-    function.app.dReg.d["filter"].instance.data["FILTER_NAME.FILTER_SLOT_NAME_0"] = "test1"
-    function.app.dReg.d["filter"].instance.data["FILTER_NAME.FILTER_SLOT_NAME_1"] = "test2"
-    with mock.patch.object(MWInputDialog, "getItem", return_value=("test1", True)):
-        function.setFilterName()
-
-
-def test_setFilterName_4(function):
-    function.app.dReg.d["filter"].instance.data = {
-        "FILTER_SLOT.FILTER_SLOT_VALUE": 1,
-        "FILTER_NAME.FILTER_SLOT_NAME_1": "test1",
-        "FILTER_NAME.FILTER_SLOT_NAME_2": "test2",
+def test_updateImagingParam_transfersSettingsToCamera(function):
+    expected = {
+        "exposureTime1": 2.5,
+        "exposureTimeN": 7.5,
+        "binning1": 2,
+        "binningN": 3,
+        "subFrame": 50,
+        "focalLength": 800,
     }
-    with mock.patch.object(MWInputDialog, "getItem", return_value=("test1", True)):
+    camera = function.app.dReg.camera.instance
+    for name, value in expected.items():
+        getattr(function.ui, name).setValue(value)
+    # the widget signals already updated the camera, so clear it before the call
+    for name in expected:
+        setattr(camera, name, 0)
+    camera.fastDownload = False
+
+    function.updateImagingParam()
+
+    assert {name: getattr(camera, name) for name in expected} == expected
+    assert camera.fastDownload is True
+
+
+@pytest.mark.parametrize("maxBin, expected", [(4, 4), (None, 9), (0, 6)])
+def test_updateImagingParam_limitsBinningToCameraMaximum(function, maxBin, expected):
+    if maxBin is not None:
+        function.app.dReg.camera.data["CCD_BINNING.HOR_BIN_MAX"] = maxBin
+        function.app.dReg.camera.data["CCD_BINNING.VERT_BIN_MAX"] = maxBin
+    function.ui.binning1.setMaximum(6)
+    function.ui.binningN.setMaximum(6)
+
+    function.updateImagingParam()
+
+    assert function.ui.binning1.maximum() == expected
+    assert function.ui.binningN.maximum() == expected
+
+
+@pytest.mark.parametrize("optics", [0, 500])
+@pytest.mark.parametrize(
+    "pixelX, pixelY, expected",
+    [(1, 1, "1"), (4000, 4000, "2"), (1000, 4000, "1"), (8000, 6000, "3")],
+)
+def test_updateImagingParam_showsOptimalBinning(function, optics, pixelX, pixelY, expected):
+    function.ui.aperture.setValue(optics)
+    function.ui.focalLength.setValue(optics)
+    function.ui.optimalBinning.setText("old")
+    function.app.dReg.camera.data.update(
+        {"CCD_INFO.CCD_MAX_X": pixelX, "CCD_INFO.CCD_MAX_Y": pixelY}
+    )
+
+    function.updateImagingParam()
+
+    assert function.ui.optimalBinning.text() == expected
+
+
+@pytest.mark.parametrize(
+    "data",
+    [{}, {CAN_SET_TEMPERATURE: False, TEMPERATURE: 10}, {CAN_SET_TEMPERATURE: True}],
+    ids=["noData", "notSupported", "noTemperature"],
+)
+def test_setCoolerTemp_opensNoDialogIfUnavailable(function, data):
+    camera = function.app.dReg.camera.instance
+    camera.data.update(data)
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)) as getInt,
+        mock.patch.object(camera, "sendCoolerTemp") as send,
+    ):
+        function.setCoolerTemp()
+
+    getInt.assert_not_called()
+    send.assert_not_called()
+
+
+def test_setCoolerTemp_sendsAcceptedValue(function):
+    camera = function.app.dReg.camera.instance
+    camera.data.update({CAN_SET_TEMPERATURE: True, TEMPERATURE: 10.6})
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(-15, True)) as getInt,
+        mock.patch.object(camera, "sendCoolerTemp") as send,
+    ):
+        function.setCoolerTemp()
+
+    getInt.assert_called_once_with(
+        function.mainW, "Set cooler temperature", "Value (-30..+20):", 10, -30, 20, 1
+    )
+    send.assert_called_once_with(temperature=-15)
+
+
+def test_setCoolerTemp_sendsNothingIfCancelled(function):
+    camera = function.app.dReg.camera.instance
+    camera.data.update({CAN_SET_TEMPERATURE: True, TEMPERATURE: 10})
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(-15, False)),
+        mock.patch.object(camera, "sendCoolerTemp") as send,
+    ):
+        function.setCoolerTemp()
+
+    send.assert_not_called()
+
+
+@rangeParams
+def test_setOffsetAndGain_opensNoDialogWithoutValue(
+    function, method, prefix, sender, argument, title, entryText
+):
+    camera = function.app.dReg.camera.instance
+    camera.data[prefix] = None
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(1, True)) as getInt,
+        mock.patch.object(MWInputDialog, "getItem", return_value=("1", True)) as getItem,
+        mock.patch.object(camera, sender) as send,
+    ):
+        getattr(function, method)()
+
+    getInt.assert_not_called()
+    getItem.assert_not_called()
+    send.assert_not_called()
+
+
+@rangeParams
+def test_setOffsetAndGain_sendsIndexOfChosenListEntry(
+    function, method, prefix, sender, argument, title, entryText
+):
+    camera = function.app.dReg.camera.instance
+    entries = ["10", "20", "30"]
+    camera.data.update(
+        {prefix: 1.7, f"{prefix}_LIST": entries, f"{prefix}_MIN": 1, f"{prefix}_MAX": 1}
+    )
+    with (
+        mock.patch.object(MWInputDialog, "getItem", return_value=("30", True)) as getItem,
+        mock.patch.object(MWInputDialog, "getInt", return_value=(1, True)) as getInt,
+        mock.patch.object(camera, sender) as send,
+    ):
+        getattr(function, method)()
+
+    getItem.assert_called_once_with(function.mainW, title, entryText, entries, 1)
+    getInt.assert_not_called()
+    send.assert_called_once_with(**{argument: 2})
+
+
+@rangeParams
+@pytest.mark.parametrize(
+    "limits, dialogArgs",
+    [
+        ((0, 100), ("Values (   0.. 100):", 1, 0, 100, 5)),
+        ((None, None), ("Values:", 1)),
+    ],
+    ids=["range", "free"],
+)
+def test_setOffsetAndGain_sendsEnteredNumber(
+    function, method, prefix, sender, argument, title, entryText, limits, dialogArgs
+):
+    camera = function.app.dReg.camera.instance
+    camera.data.update(
+        {
+            prefix: 1.7,
+            f"{prefix}_LIST": None,
+            f"{prefix}_MIN": limits[0],
+            f"{prefix}_MAX": limits[1],
+        }
+    )
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(42, True)) as getInt,
+        mock.patch.object(MWInputDialog, "getItem", return_value=("1", True)) as getItem,
+        mock.patch.object(camera, sender) as send,
+    ):
+        getattr(function, method)()
+
+    getInt.assert_called_once_with(function.mainW, title, *dialogArgs)
+    getItem.assert_not_called()
+    send.assert_called_once_with(**{argument: 42})
+
+
+@rangeParams
+@pytest.mark.parametrize("entries", [["1"], None], ids=["list", "free"])
+def test_setOffsetAndGain_sendsNothingIfCancelled(
+    function, method, prefix, sender, argument, title, entryText, entries
+):
+    camera = function.app.dReg.camera.instance
+    camera.data.update({prefix: 1, f"{prefix}_LIST": entries})
+    with (
+        mock.patch.object(MWInputDialog, "getItem", return_value=("1", False)),
+        mock.patch.object(MWInputDialog, "getInt", return_value=(1, False)),
+        mock.patch.object(camera, sender) as send,
+    ):
+        getattr(function, method)()
+
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "method, dialog", [("setFilterNumber", "getInt"), ("setFilterName", "getItem")]
+)
+def test_setFilter_opensNoDialogWithoutSlot(function, method, dialog):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data[FILTER_SLOT] = None
+    with (
+        mock.patch.object(MWInputDialog, dialog, return_value=(1, True)) as openDialog,
+        mock.patch.object(filterWheel, "sendFilterNumber") as send,
+    ):
+        getattr(function, method)()
+
+    openDialog.assert_not_called()
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "method, dialog, value",
+    [("setFilterNumber", "getInt", 2), ("setFilterName", "getItem", "Red")],
+)
+def test_setFilter_sendsNothingIfCancelled(function, method, dialog, value):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data.update({FILTER_SLOT: 1, "FILTER_NAME.FILTER_SLOT_NAME_1": "Red"})
+    with (
+        mock.patch.object(MWInputDialog, dialog, return_value=(value, False)),
+        mock.patch.object(filterWheel, "sendFilterNumber") as send,
+    ):
+        getattr(function, method)()
+
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize("start, end", [(0, 1), (1, 2)], ids=["alpaca", "indi"])
+def test_setFilterNumber_sendsNumberFromSlotRange(function, start, end):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data[FILTER_SLOT] = 1.7
+    for slot in (start, end):
+        filterWheel.data[f"FILTER_NAME.FILTER_SLOT_NAME_{slot}"] = f"filter{slot}"
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(end, True)) as getInt,
+        mock.patch.object(filterWheel, "sendFilterNumber") as send,
+    ):
+        function.setFilterNumber()
+
+    getInt.assert_called_once_with(
+        function.mainW, "Set filter number", f"Value ({start}..{end}):", 1, start, end, 1
+    )
+    send.assert_called_once_with(filterNumber=end)
+
+
+def test_setFilterNumber_sendsNumberWithoutFilterNames(function):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data[FILTER_SLOT] = 10
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)),
+        mock.patch.object(filterWheel, "sendFilterNumber") as send,
+    ):
+        function.setFilterNumber()
+
+    send.assert_called_once_with(filterNumber=10)
+
+
+def test_setFilterName_offersNamesWithActualFilterSelected(function):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data.update(
+        {
+            FILTER_SLOT: 2.7,
+            "FILTER_NAME.FILTER_SLOT_NAME_1": "Red",
+            "FILTER_NAME.FILTER_SLOT_NAME_2": "Green",
+        }
+    )
+    with (
+        mock.patch.object(MWInputDialog, "getItem", return_value=("Red", True)) as getItem,
+        mock.patch.object(filterWheel, "sendFilterNumber"),
+    ):
         function.setFilterName()
 
-
-def test_setCoolerOn_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["camera"].instance,
-        "sendCoolerSwitch",
-        return_value=None,
-    ):
-        function.setCoolerOn()
+    getItem.assert_called_once_with(
+        function.mainW, "Set filter", "Filter Name: ", ["Red", "Green"], 1
+    )
 
 
-def test_setCoolerOff_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["camera"].instance,
-        "sendCoolerSwitch",
-        return_value=None,
-    ):
-        function.setCoolerOff()
-
-
-def test_updateCoverStatGui_1(function):
-    function.app.dReg.d["cover"].instance.data["CAP_PARK.PARK"] = True
-    function.updateCoverStatGui()
-
-
-def test_updateCoverStatGui_2(function):
-    function.app.dReg.d["cover"].instance.data["CAP_PARK.PARK"] = False
-    function.updateCoverStatGui()
-
-
-def test_updateCoverStatGui_3(function):
-    function.app.dReg.d["cover"].instance.data["CAP_PARK.PARK"] = None
-    function.updateCoverStatGui()
-
-
-def test_updateLightPanelGui_1(function):
-    function.app.dReg.d["lightPanel"].instance.data["FLAT_LIGHT_CONTROL.FLAT_LIGHT_ON"] = True
-    function.updateLightPanelGui()
-
-
-def test_updateLightPanelGui_2(function):
-    function.app.dReg.d["lightPanel"].instance.data["FLAT_LIGHT_CONTROL.FLAT_LIGHT_ON"] = False
-    function.updateLightPanelGui()
-
-
-def test_updateLightPanelGui_3(function):
-    function.app.dReg.d["lightPanel"].instance.data["FLAT_LIGHT_CONTROL.FLAT_LIGHT_ON"] = None
-    function.updateLightPanelGui()
-
-
-def test_setCoverPark_1(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "closeCover", return_value=False):
-        function.setCoverPark()
-
-
-def test_setCoverPark_2(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "closeCover", return_value=True):
-        function.setCoverPark()
-
-
-def test_setCoverUnpark_1(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "openCover", return_value=False):
-        function.setCoverUnpark()
-
-
-def test_setCoverUnpark_2(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "openCover", return_value=True):
-        function.setCoverUnpark()
-
-
-def test_setCoverHalt_1(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "haltCover", return_value=False):
-        function.setCoverHalt()
-
-
-def test_setCoverHalt_2(function):
-    with mock.patch.object(function.app.dReg.d["cover"].instance, "haltCover", return_value=True):
-        function.setCoverHalt()
-
-
-def test_moveFocuserIn_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "move",
-        return_value=False,
-    ):
-        function.moveFocuserIn()
-
-
-def test_moveFocuserIn_2(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "move",
-        return_value=True,
-    ):
-        function.moveFocuserIn()
-
-
-def test_moveFocuserOut_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "move",
-        return_value=False,
-    ):
-        function.moveFocuserOut()
-
-
-def test_moveFocuserOut_2(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "move",
-        return_value=True,
-    ):
-        function.moveFocuserOut()
-
-
-def test_haltFocuser_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "halt",
-        return_value=False,
-    ):
-        function.haltFocuser()
-
-
-def test_haltFocuser_2(function):
-    with mock.patch.object(
-        function.app.dReg.d["focuser"].instance,
-        "halt",
-        return_value=True,
-    ):
-        function.haltFocuser()
-
-
-def test_switchLightOn_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["lightPanel"].instance, "lightOn", return_value=False
-    ):
-        function.switchLightPanelOn()
-
-
-def test_switchLightOn_2(function):
-    with mock.patch.object(
-        function.app.dReg.d["lightPanel"].instance, "lightOn", return_value=True
-    ):
-        function.switchLightPanelOn()
-
-
-def test_switchLightOff_1(function):
-    with mock.patch.object(
-        function.app.dReg.d["lightPanel"].instance, "lightOff", return_value=False
-    ):
-        function.switchLightPanelOff()
-
-
-def test_switchLightOff_2(function):
-    with mock.patch.object(
-        function.app.dReg.d["lightPanel"].instance, "lightOff", return_value=True
-    ):
-        function.switchLightPanelOff()
-
-
-def test_setLightPanelIntensity_2(function):
-    function.app.dReg.d["cover"].instance.data[
-        "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_VALUE"
-    ] = 10
-    with mock.patch.object(MWInputDialog, "getInt", return_value=(10, False)):
-        function.setLightPanelIntensity()
-
-
-def test_setLightPanelIntensity_3(function):
-    function.app.dReg.d["cover"].instance.data[
-        "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_VALUE"
-    ] = 10
+@pytest.mark.parametrize("firstSlot", [0, 1], ids=["alpaca", "indi"])
+@pytest.mark.parametrize("name, position", [("Red", 0), ("Green", 1)])
+def test_setFilterName_sendsSlotOfChosenName(function, firstSlot, name, position):
+    filterWheel = function.app.dReg.filter.instance
+    filterWheel.data.update(
+        {
+            FILTER_SLOT: 1,
+            f"FILTER_NAME.FILTER_SLOT_NAME_{firstSlot}": "Red",
+            f"FILTER_NAME.FILTER_SLOT_NAME_{firstSlot + 1}": "Green",
+        }
+    )
     with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)),
-        mock.patch.object(
-            function.app.dReg.d["lightPanel"].instance,
-            "lightIntensity",
-            return_value=False,
-        ),
+        mock.patch.object(MWInputDialog, "getItem", return_value=(name, True)),
+        mock.patch.object(filterWheel, "sendFilterNumber") as send,
     ):
-        function.setLightPanelIntensity()
+        function.setFilterName()
+
+    send.assert_called_once_with(filterNumber=firstSlot + position)
 
 
-def test_setLightPanelIntensity_4(function):
-    function.app.dReg.d["cover"].instance.data[
-        "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_VALUE"
-    ] = 10
+@pytest.mark.parametrize(
+    "method, deviceName, command, arguments",
+    [
+        ("setCoolerOn", "camera", "sendCoolerSwitch", {"coolerOn": True}),
+        ("setCoolerOff", "camera", "sendCoolerSwitch", {"coolerOn": False}),
+        ("setCoverPark", "cover", "closeCover", {}),
+        ("setCoverUnpark", "cover", "openCover", {}),
+        ("setCoverHalt", "cover", "haltCover", {}),
+        ("haltFocuser", "focuser", "halt", {}),
+        ("switchLightPanelOn", "lightPanel", "lightOn", {}),
+        ("switchLightPanelOff", "lightPanel", "lightOff", {}),
+    ],
+)
+def test_deviceButtons_sendCommandToDevice(function, method, deviceName, command, arguments):
+    device = function.app.dReg.d[deviceName].instance
+    with mock.patch.object(device, command) as send:
+        getattr(function, method)()
+
+    send.assert_called_once_with(**arguments)
+
+
+@pytest.mark.parametrize(
+    "value, state", [(True, (True, False)), (False, (False, True)), (None, (False, False))]
+)
+def test_updateCoverStatGui_showsParkState(function, value, state):
+    buttons = (function.ui.coverPark, function.ui.coverUnpark)
+    invertRunPair(buttons, state)
+    function.app.dReg.cover.data["CAP_PARK.PARK"] = value
+
+    function.updateCoverStatGui()
+
+    assert readRunPair(buttons) == state
+
+
+@pytest.mark.parametrize("data, expected", [({"Status.Cover": "Open"}, "Open"), ({}, "-")])
+def test_updateCoverStatGui_showsStatusText(function, data, expected):
+    function.ui.coverStatusText.setText("old")
+    function.app.dReg.cover.data.update(data)
+
+    function.updateCoverStatGui()
+
+    assert function.ui.coverStatusText.text() == expected
+
+
+@pytest.mark.parametrize(
+    "value, state", [(True, (True, False)), (False, (False, True)), (None, (False, False))]
+)
+def test_updateLightPanelGui_showsSwitchState(function, value, state):
+    buttons = (function.ui.lightPanelOn, function.ui.lightPanelOff)
+    invertRunPair(buttons, state)
+    function.app.dReg.lightPanel.data["FLAT_LIGHT_CONTROL.FLAT_LIGHT_ON"] = value
+
+    function.updateLightPanelGui()
+
+    assert readRunPair(buttons) == state
+
+
+@pytest.mark.parametrize("data, expected", [({INTENSITY: 128}, "128"), ({}, "")])
+def test_updateLightPanelGui_showsIntensity(function, data, expected):
+    function.ui.lightPanelIntensity.setText("old")
+    function.app.dReg.lightPanel.data.update(data)
+
+    function.updateLightPanelGui()
+
+    assert function.ui.lightPanelIntensity.text() == expected
+
+
+@pytest.mark.parametrize(
+    "method, data, expected",
+    [
+        ("moveFocuserIn", {FOCUS_POSITION: 1000}, 950),
+        ("moveFocuserOut", {FOCUS_POSITION: 1000}, 1050),
+        ("moveFocuserOut", {}, 50),
+    ],
+)
+def test_moveFocuser_movesByConfiguredSteps(function, method, data, expected):
+    focuser = function.app.dReg.focuser.instance
+    focuser.data.update(data)
+    function.ui.focuserSteps.setValue(50)
+    with mock.patch.object(focuser, "move") as move:
+        getattr(function, method)()
+
+    move.assert_called_once_with(position=expected)
+
+
+@pytest.mark.parametrize(
+    "data, dialogArgs",
+    [
+        ({INTENSITY: 10, INTENSITY_MAX: 100}, ("Value (0..100):", 10, 0, 100, 1)),
+        ({}, ("Value (0..255):", 0, 0, 255, 1)),
+    ],
+    ids=["deviceLimits", "defaults"],
+)
+def test_setLightPanelIntensity_sendsAndShowsAcceptedValue(function, data, dialogArgs):
+    lightPanel = function.app.dReg.lightPanel.instance
+    lightPanel.data.update(data)
+    function.ui.lightPanelIntensity.setText("old")
     with (
-        mock.patch.object(MWInputDialog, "getInt", return_value=(10, True)),
-        mock.patch.object(
-            function.app.dReg.d["lightPanel"].instance,
-            "lightIntensity",
-            return_value=True,
-        ),
+        mock.patch.object(MWInputDialog, "getInt", return_value=(42, True)) as getInt,
+        mock.patch.object(lightPanel, "lightIntensity") as send,
     ):
         function.setLightPanelIntensity()
 
+    getInt.assert_called_once_with(function.mainW, "Set intensity", *dialogArgs)
+    send.assert_called_once_with(42)
+    assert function.ui.lightPanelIntensity.text() == "42"
 
-def test_updateDomeGui_1(function):
-    function.app.dReg.d["dome"].instance.data["DOME_MOTION.DOME_CW"] = True
-    function.app.dReg.d["dome"].instance.data["DOME_MOTION.DOME_CCW"] = True
+
+def test_setLightPanelIntensity_changesNothingIfCancelled(function):
+    lightPanel = function.app.dReg.lightPanel.instance
+    lightPanel.data[INTENSITY] = 10
+    function.ui.lightPanelIntensity.setText("old")
+    with (
+        mock.patch.object(MWInputDialog, "getInt", return_value=(42, False)),
+        mock.patch.object(lightPanel, "lightIntensity") as send,
+    ):
+        function.setLightPanelIntensity()
+
+    send.assert_not_called()
+    assert function.ui.lightPanelIntensity.text() == "old"
+
+
+@pytest.mark.parametrize(
+    "motion, state",
+    [
+        ((True, True), (True, True)),
+        ((True, False), (True, False)),
+        ((False, True), (False, True)),
+        ((False, False), (False, False)),
+        ((None, None), (False, False)),
+    ],
+)
+def test_updateDomeGui_showsSlewDirection(function, motion, state):
+    buttons = (function.ui.domeSlewCW, function.ui.domeSlewCCW)
+    invertRunPair(buttons, state)
+    function.app.dReg.dome.data.update(
+        {"DOME_MOTION.DOME_CW": motion[0], "DOME_MOTION.DOME_CCW": motion[1]}
+    )
+
     function.updateDomeGui()
 
+    assert readRunPair(buttons) == state
 
-def test_updateDomeGui_2(function):
-    function.app.dReg.d["dome"].instance.data["DOME_MOTION.DOME_CW"] = False
-    function.app.dReg.d["dome"].instance.data["DOME_MOTION.DOME_CCW"] = False
+
+@pytest.mark.parametrize(
+    "data, expected", [({"ABS_DOME_POSITION.DOME_ABSOLUTE_POSITION": 123.4}, "123"), ({}, "")]
+)
+def test_updateDomeGui_showsAzimuth(function, data, expected):
+    function.ui.domeAzimuth.setText("old")
+    function.app.dReg.dome.data.update(data)
+
     function.updateDomeGui()
 
+    assert function.ui.domeAzimuth.text() == expected
 
-def test_updateShutterStatGui_1(function):
-    function.app.dReg.d["dome"].instance.data["DOME_SHUTTER.SHUTTER_OPEN"] = True
-    function.app.dReg.d["dome"].instance.data["Status.Shutter"] = "test"
+
+@pytest.mark.parametrize(
+    "value, state", [(True, (True, False)), (False, (False, True)), (None, (False, False))]
+)
+def test_updateShutterStatGui_showsShutterState(function, value, state):
+    buttons = (function.ui.domeOpenShutter, function.ui.domeCloseShutter)
+    invertRunPair(buttons, state)
+    function.app.dReg.dome.data["DOME_SHUTTER.SHUTTER_OPEN"] = value
+
     function.updateShutterStatGui()
 
-    assert function.ui.domeShutterStatusText.text() == "test"
+    assert readRunPair(buttons) == state
 
 
-def test_updateShutterStatGui_2(function):
-    function.app.dReg.d["dome"].instance.data["DOME_SHUTTER.SHUTTER_OPEN"] = False
-    function.app.dReg.d["dome"].instance.data["Status.Shutter"] = "test"
+@pytest.mark.parametrize("status, expected", [("Opening", "Opening"), ("", "old"), (None, "old")])
+def test_updateShutterStatGui_showsOnlyAvailableStatus(function, status, expected):
+    function.ui.domeShutterStatusText.setText("old")
+    function.app.dReg.dome.data["Status.Shutter"] = status
+
     function.updateShutterStatGui()
 
-    assert function.ui.domeShutterStatusText.text() == "test"
+    assert function.ui.domeShutterStatusText.text() == expected
 
 
-def test_updateShutterStatGui_3(function):
-    function.app.dReg.d["dome"].instance.data["DOME_SHUTTER.SHUTTER_OPEN"] = None
-    function.app.dReg.d["dome"].instance.data["Status.Shutter"] = "test"
-    function.updateShutterStatGui()
+@pytest.mark.parametrize("online", [True, False])
+@pytest.mark.parametrize(
+    "method, command",
+    [
+        ("domeSlewCW", "slewCW"),
+        ("domeSlewCCW", "slewCCW"),
+        ("domeAbortSlew", "abortSlew"),
+        ("domeOpenShutter", "openShutter"),
+        ("domeCloseShutter", "closeShutter"),
+    ],
+)
+def test_domeButtons_sendCommandOnlyIfOnline(function, method, command, online):
+    function.app.dReg.dome.stat = online
+    with mock.patch.object(function.app.dReg.dome.instance, command) as send:
+        getattr(function, method)()
 
-    assert function.ui.domeShutterStatusText.text() == "test"
-
-
-def test_domeSlewCW_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeSlewCW()
-
-
-def test_domeSlewCW_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "slewCW", return_value=False):
-        function.domeSlewCW()
-
-
-def test_domeSlewCW_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "slewCW", return_value=True):
-        function.domeSlewCW()
+    assert send.call_args_list == ([mock.call()] if online else [])
 
 
-def test_domeSlewCCW_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeSlewCCW()
+@pytest.mark.parametrize(
+    "online, turnVal, openVal, expected",
+    [
+        (False, 0, 0, []),
+        (False, 128, 128, []),
+        (True, 128, 128, ["domeAbortSlew"]),
+        (True, 0, 0, ["domeSlewCCW", "domeOpenShutter"]),
+        (True, 255, 255, ["domeSlewCW", "domeCloseShutter"]),
+    ],
+)
+def test_domeMoveHid_triggersOnlyMatchingActions(function, online, turnVal, openVal, expected):
+    function.app.dReg.dome.stat = online
+    with mock.patch.multiple(function, **dict.fromkeys(DOME_ACTIONS, mock.DEFAULT)) as actions:
+        function.domeMoveHid(turnVal, openVal)
 
-
-def test_domeSlewCCW_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "slewCCW", return_value=False):
-        function.domeSlewCCW()
-
-
-def test_domeSlewCCW_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "slewCCW", return_value=True):
-        function.domeSlewCCW()
-
-
-def test_domeAbortSlew_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeAbortSlew()
-
-
-def test_domeAbortSlew_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "abortSlew", return_value=False):
-        function.domeAbortSlew()
-
-
-def test_domeAbortSlew_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "abortSlew", return_value=True):
-        function.domeAbortSlew()
-
-
-def test_domeOpenShutter_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeOpenShutter()
-
-
-def test_domeOpenShutter_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "openShutter", return_value=False):
-        function.domeOpenShutter()
-
-
-def test_domeOpenShutter_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "openShutter", return_value=True):
-        function.domeOpenShutter()
-
-
-def test_domeCloseShutter_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeCloseShutter()
-
-
-def test_domeCloseShutter_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(
-        function.app.dReg.d["dome"].instance, "closeShutter", return_value=False
-    ):
-        function.domeCloseShutter()
-
-
-def test_domeCloseShutter_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function.app.dReg.d["dome"].instance, "closeShutter", return_value=True):
-        function.domeCloseShutter()
-
-
-def test_domeMoveHid_0(function):
-    function.app.dReg.d["dome"].stat = False
-    function.domeMoveHid(128, 128)
-
-
-def test_domeMoveHid_1(function):
-    function.app.dReg.d["dome"].stat = True
-    with mock.patch.object(function, "domeAbortSlew"):
-        function.domeMoveHid(128, 128)
-
-
-def test_domeMoveHid_2(function):
-    function.app.dReg.d["dome"].stat = True
-    with (
-        mock.patch.object(function, "domeSlewCCW"),
-        mock.patch.object(function, "domeOpenShutter"),
-    ):
-        function.domeMoveHid(0, 0)
-
-
-def test_domeMoveHid_3(function):
-    function.app.dReg.d["dome"].stat = True
-    with (
-        mock.patch.object(function, "domeSlewCW"),
-        mock.patch.object(function, "domeCloseShutter"),
-    ):
-        function.domeMoveHid(255, 255)
+    for name in DOME_ACTIONS:
+        assert actions[name].call_args_list == ([mock.call()] if name in expected else [])

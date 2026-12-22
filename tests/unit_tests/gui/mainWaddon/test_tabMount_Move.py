@@ -2,12 +2,37 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import pytest
-from mw4.gui.mainWaddon.tabMount_Move import MountMove, StepSize
+from mw4.gui.mainWaddon.tabMount_Move import MountMove
 from mw4.gui.utilities.nativeQt.qtInputDialog import MWInputDialog
 from mw4.gui.widgets.main_ui import Ui_MainWindow
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QPushButton, QWidget
 from skyfield.api import Angle
 from unittest import mock
+
+# direction, suffix of the button names, commands for the declination and the RA axis
+MOVES = [
+    ("N", "North", ["moveNorth", "stopMoveEast", "stopMoveWest"]),
+    ("NE", "NorthEast", ["moveNorth", "moveEast"]),
+    ("E", "East", ["stopMoveNorth", "stopMoveSouth", "moveEast"]),
+    ("SE", "SouthEast", ["moveSouth", "moveEast"]),
+    ("S", "South", ["moveSouth", "stopMoveEast", "stopMoveWest"]),
+    ("SW", "SouthWest", ["moveSouth", "moveWest"]),
+    ("W", "West", ["stopMoveNorth", "stopMoveSouth", "moveWest"]),
+    ("NW", "NorthWest", ["moveNorth", "moveWest"]),
+]
+VECTORS = [
+    ("N", 1, 0),
+    ("NE", 1, 1),
+    ("E", 0, 1),
+    ("SE", -1, 1),
+    ("S", -1, 0),
+    ("SW", -1, -1),
+    ("W", 0, -1),
+    ("NW", 1, -1),
+]
+SPEEDS = ["Max", "High", "Med", "Low"]
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -26,486 +51,580 @@ def resetMountMove(function):
     function.app.config["WindowMain"] = {}
     function.oldDirection = "STOP"
     function.countdownRemaining = 0
+    function.durationTimer = None
+    function.targetAlt = Angle(degrees=0)
+    function.targetAz = Angle(degrees=0)
+    function.targetRa = Angle(hours=0)
+    function.targetDec = Angle(degrees=0)
     function.ui.stopMoveAll.setText("STOP")
-    function.app.mount.setting.horizonLimitLow = 0
-    function.app.mount.setting.horizonLimitHigh = 90
+    function.ui.moveDuration.setCurrentIndex(0)
+    function.ui.moveStepSizeAltAz.setCurrentIndex(0)
+    function.ui.moveAltAzAbsolute.setEnabled(False)
+    function.ui.moveRaDecAbsolute.setEnabled(False)
+    setRunState(function, "false")
     yield
     if function.durationTimer is not None:
         function.durationTimer.stop()
 
 
-def test_initConfig_1(function):
-    function.app.config["WindowMain"] = {}
+@pytest.fixture
+def commands(function):
+    """Records all move commands sent to the mount in their order."""
+    names = ["stopMoveAll"]
+    for direction in ("North", "East", "South", "West"):
+        names += [f"move{direction}", f"stopMove{direction}"]
+    recorder = mock.Mock()
+    obsSite = function.app.dReg.mount.instance.obsSite
+    with mock.patch.multiple(obsSite, **{name: getattr(recorder, name) for name in names}):
+        yield recorder
+
+
+@pytest.fixture
+def slewAltAz(function):
+    with mock.patch.object(function.slewInterface, "slewTargetAltAz") as slew:
+        yield slew
+
+
+@pytest.fixture
+def setTargetRaDec(function):
+    obsSite = function.app.dReg.mount.instance.obsSite
+    with mock.patch.object(obsSite, "setTargetRaDec", return_value=True) as setter:
+        yield setter
+
+
+@pytest.fixture
+def setTargetAltAz(function):
+    obsSite = function.app.dReg.mount.instance.obsSite
+    with mock.patch.object(obsSite, "setTargetAltAz", return_value=True) as setter:
+        yield setter
+
+
+def setRunState(function, state):
+    for buttons in function.setButtons.values():
+        buttons["buttonRaDec"].setProperty("run", state)
+        buttons["buttonAltAz"].setProperty("run", state)
+
+
+def runningButtons(function, kind):
+    return [k for k, v in function.setButtons.items() if v[kind].property("run") == "true"]
+
+
+def sentCommands(recorder):
+    return [call[0] for call in recorder.mock_calls]
+
+
+def setPointing(function, alt, az):
+    obsSite = function.app.dReg.mount.instance.obsSite
+    return mock.patch.multiple(obsSite, Alt=Angle(degrees=alt), Az=Angle(degrees=az))
+
+
+@pytest.mark.parametrize("speed", SPEEDS)
+def test_initConfig_restoresStoredValues(function, speed):
+    function.app.config["WindowMain"] = {
+        **{f"slewSpeed{name}": name == speed for name in SPEEDS},
+        "moveDuration": 3,
+        "moveStepSizeAltAz": 5,
+    }
     function.initConfig()
+    checked = [name for name in SPEEDS if getattr(function.ui, f"slewSpeed{name}").isChecked()]
+    assert checked == [speed]
+    assert function.ui.moveDuration.currentIndex() == 3
+    assert function.ui.moveStepSizeAltAz.currentIndex() == 5
 
 
-def test_initConfig_2(function):
-    del function.app.config["WindowMain"]
-    function.initConfig()
-
-
-def test_storeConfig_1(function):
-    function.app.config["WindowMain"] = {}
-    function.storeConfig()
-
-
-def test_setupGuiMount_1(function):
-    function.setupGuiMount()
-
-
-def test_stopMoveAll(function):
-    with mock.patch.object(function.app.mount.obsSite, "stopMoveAll", return_value=True):
-        function.stopMoveAll()
-
-
-def test_countDuration_1(function):
-    """Test startDurationTimer initialization."""
-    function.ui.moveDuration.setCurrentIndex(1)
-    with mock.patch.object(function, "onDurationTick"):
-        function.startDurationTimer()
-        assert function.durationTimer is not None
-
-
-def test_countDuration_2(function):
-    """Test startDurationTimer stops existing timer."""
-    function.ui.moveDuration.setCurrentIndex(1)
-    with mock.patch.object(function, "onDurationTick"):
-        function.startDurationTimer()
-        existing_timer = function.durationTimer
-        assert existing_timer is not None
-        function.startDurationTimer()
-        # A new timer should be created
-        assert function.durationTimer is not existing_timer
-
-
-def test_onDurationTick_1(function):
-    """Test onDurationTick with remaining countdown."""
-    function.countdownRemaining = 5
-    function.ui.stopMoveAll.setText("STOP")
-    with mock.patch.object(function.ui.stopMoveAll, "setText"):
-        function.onDurationTick()
-        assert function.countdownRemaining == 4
-
-
-def test_onDurationTick_2(function):
-    """Test onDurationTick when countdown reaches zero."""
-    function.countdownRemaining = 0
-    with (
-        mock.patch.object(function, "stopMoveAll"),
-        mock.patch.object(function.ui.stopMoveAll, "setText"),
-    ):
-        function.durationTimer = mock.MagicMock()
-        function.onDurationTick()
-        assert function.ui.stopMoveAll.text() == "STOP"
-
-
-def test_moveDuration_1(function):
-    """Test moveDuration with index 1."""
-    function.ui.moveDuration.setCurrentIndex(1)
-    with mock.patch.object(function, "startDurationTimer"):
-        function.moveDuration()
-        function.startDurationTimer.assert_called_once()
-
-
-def test_moveDuration_2(function):
-    """Test moveDuration with index 2."""
+@pytest.mark.parametrize("config", [{}, {"WindowMain": {}}])
+def test_initConfig_usesLowSpeedAndFirstEntriesAsDefault(function, config):
+    function.ui.slewSpeedMax.setChecked(True)
     function.ui.moveDuration.setCurrentIndex(2)
-    with mock.patch.object(function, "startDurationTimer"):
-        function.moveDuration()
+    function.ui.moveStepSizeAltAz.setCurrentIndex(2)
+    with mock.patch.dict(function.app.config, config, clear=True):
+        function.initConfig()
+    checked = [name for name in SPEEDS if getattr(function.ui, f"slewSpeed{name}").isChecked()]
+    assert checked == ["Low"]
+    assert function.ui.moveDuration.currentIndex() == 0
+    assert function.ui.moveStepSizeAltAz.currentIndex() == 0
 
 
-def test_moveDuration_3(function):
-    """Test moveDuration with index 3."""
-    function.ui.moveDuration.setCurrentIndex(3)
-    with mock.patch.object(function, "startDurationTimer"):
-        function.moveDuration()
-
-
-def test_moveDuration_4(function):
-    """Test moveDuration with index 4."""
+@pytest.mark.parametrize("speed", SPEEDS)
+def test_storeConfig_savesWidgetState(function, speed):
+    getattr(function.ui, f"slewSpeed{speed}").setChecked(True)
     function.ui.moveDuration.setCurrentIndex(4)
-    with mock.patch.object(function, "startDurationTimer"):
-        function.moveDuration()
+    function.ui.moveStepSizeAltAz.setCurrentIndex(6)
+    function.storeConfig()
+    assert function.app.config["WindowMain"] == {
+        **{f"slewSpeed{name}": name == speed for name in SPEEDS},
+        "moveDuration": 4,
+        "moveStepSizeAltAz": 6,
+    }
 
 
-def test_moveDuration_5(function):
-    """Test moveDuration with index 0 (no-op)."""
-    function.ui.moveDuration.setCurrentIndex(0)
-    with mock.patch.object(function, "startDurationTimer") as mock_timer:
-        function.moveDuration()
-        mock_timer.assert_not_called()
+def test_setupGuiMount_offersAllStepSizes(function):
+    combo = function.ui.moveStepSizeAltAz
+    assert [combo.itemText(i) for i in range(combo.count())] == [
+        "Stepsize 0.25°",
+        "Stepsize 0.5°",
+        "Stepsize 1.0°",
+        "Stepsize 2.0°",
+        "Stepsize 5.0°",
+        "Stepsize 10°",
+        "Stepsize 20°",
+    ]
 
 
-def test_moveRaDecHid_1(function):
-    with (
-        mock.patch.object(function, "stopMoveAll") as stop,
-        mock.patch.object(function, "moveRaDec") as move,
-    ):
-        function.moveRaDecHid(128, 128)
-    stop.assert_not_called()
-    move.assert_not_called()
-    assert function.oldDirection == "STOP"
+@pytest.mark.parametrize("direction, suffix, expected", MOVES)
+def test_setupGuiMount_raDecButtonMovesInItsDirection(
+    function, commands, direction, suffix, expected
+):
+    getattr(function.ui, f"move{suffix}").click()
+    assert sentCommands(commands) == expected
+    assert runningButtons(function, "buttonRaDec") == [direction]
 
 
-def test_moveRaDecHid_2(function):
-    with mock.patch.object(function, "moveRaDec") as move:
-        function.moveRaDecHid(0, 0)
-    move.assert_called_once_with("NW")
-    assert function.oldDirection == "NW"
+@pytest.mark.parametrize("direction, suffix", [move[:2] for move in MOVES])
+def test_setupGuiMount_altAzButtonSlewsInItsDirection(function, slewAltAz, direction, suffix):
+    vectors = {name: (alt, az) for name, alt, az in VECTORS}
+    function.ui.moveStepSizeAltAz.setCurrentIndex(2)
+    with setPointing(function, 45, 100):
+        getattr(function.ui, f"move{suffix}AltAz").click()
+    slewAltAz.assert_called_once()
+    alt, az = slewAltAz.call_args.args
+    assert (alt.degrees - 45, az.degrees - 100) == pytest.approx(vectors[direction])
 
 
-def test_moveRaDecHid_3(function):
-    with mock.patch.object(function, "moveRaDec") as move:
-        function.moveRaDecHid(255, 255)
-    move.assert_called_once_with("SE")
-    assert function.oldDirection == "SE"
+@pytest.mark.parametrize("speed", SPEEDS)
+def test_setupGuiMount_speedButtonSetsOnlyItsSpeed(function, speed):
+    recorder = mock.Mock()
+    speeds = {name.lower(): {"func": getattr(recorder, f"setSlewSpeed{name}")} for name in SPEEDS}
+    with mock.patch.dict(function.slewSpeeds, speeds):
+        getattr(function.ui, f"slewSpeed{speed}").click()
+    assert recorder.mock_calls == [getattr(mock.call, f"setSlewSpeed{speed}")()]
 
 
-def test_moveRaDecHid_centreStops(function):
-    function.oldDirection = "N"
-    with (
-        mock.patch.object(function, "stopMoveAll") as stop,
-        mock.patch.object(function, "moveRaDec") as move,
-    ):
-        function.moveRaDecHid(128, 128)
-    stop.assert_called_once()
-    move.assert_not_called()
-    assert function.oldDirection == "STOP"
+@pytest.mark.parametrize("speed", SPEEDS)
+def test_createSlewSpeeds_mapsButtonAndMountCommand(function, speed):
+    setting = function.app.dReg.mount.instance.setting
+    with mock.patch.object(setting, f"setSlewSpeed{speed}") as setter:
+        speeds = function.createSlewSpeeds()
+    assert set(speeds) == {"max", "high", "med", "low"}
+    assert speeds[speed.lower()]["button"] is getattr(function.ui, f"slewSpeed{speed}")
+    assert speeds[speed.lower()]["func"] is setter
 
 
-def test_moveRaDecHid_centreRealStop(function):
-    function.oldDirection = "N"
-    with mock.patch.object(function.app.mount.obsSite, "stopMoveAll") as stop:
-        function.moveRaDecHid(128, 128)
-    stop.assert_called_once()
-    assert function.oldDirection == "STOP"
+def test_createSetButtons_mapsButtonsAndVectors(function):
+    vectors = {name: [north, east] for name, north, east in VECTORS}
+    assert function.createSetButtons() == {
+        direction: {
+            "buttonRaDec": getattr(function.ui, f"move{suffix}"),
+            "buttonAltAz": getattr(function.ui, f"move{suffix}AltAz"),
+            "coord": vectors[direction],
+        }
+        for direction, suffix, _ in MOVES
+    }
 
 
-def test_moveRaDec_1(function):
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("NE")
+def test_setSlewSpeed_callsOnlySelectedSpeed(function):
+    recorder = mock.Mock()
+    speeds = {name: {"func": getattr(recorder, name)} for name in ("max", "high", "med", "low")}
+    with mock.patch.dict(function.slewSpeeds, speeds):
+        function.setSlewSpeed("med")
+    assert recorder.mock_calls == [mock.call.med()]
 
 
-def test_moveRaDec_2(function):
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("SW")
+def test_stopMoveAll_stopsMountAndResetsButtons(function, commands):
+    setRunState(function, "true")
+    function.stopMoveAll()
+    assert sentCommands(commands) == ["stopMoveAll"]
+    for buttons in function.setButtons.values():
+        assert buttons["buttonRaDec"].property("run") == "false"
+        assert buttons["buttonAltAz"].property("run") == "false"
 
 
-def test_moveRaDec_3(function):
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("N")
+def test_onDurationTick_countsDownWithoutStopping(function, commands):
+    function.countdownRemaining = 5
+    function.durationTimer = mock.Mock()
+    function.onDurationTick()
+    assert function.countdownRemaining == 4
+    assert function.ui.stopMoveAll.text() == "0.5s"
+    function.durationTimer.stop.assert_not_called()
+    assert sentCommands(commands) == []
 
 
-def test_moveRaDec_4(function):
-    """Test moveRaDec with E (East) direction to cover stopMove elif branches."""
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("E")
+@pytest.mark.parametrize("hasTimer", [True, False])
+def test_onDurationTick_stopsMountIfCountdownIsOver(function, commands, hasTimer):
+    timer = mock.Mock()
+    function.durationTimer = timer if hasTimer else None
+    function.ui.stopMoveAll.setText("0.1s")
+    function.onDurationTick()
+    assert timer.stop.call_count == int(hasTimer)
+    assert function.ui.stopMoveAll.text() == "STOP"
+    assert sentCommands(commands) == ["stopMoveAll"]
 
 
-def test_moveRaDec_5(function):
-    """Test moveRaDec with W (West) direction to cover stopMove elif branches."""
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("W")
-
-
-def test_moveRaDec_6(function):
-    """Test moveRaDec with S (South) direction."""
-    with mock.patch.object(function, "moveDuration"):
-        function.moveRaDec("S")
-
-
-def test_stopPressed_1(function):
-    """Test stopPressed method."""
+def test_stopPressed_stopsMountDuringCountdown(function, commands):
     function.countdownRemaining = 10
+    function.durationTimer = mock.Mock()
+    function.ui.stopMoveAll.setText("1.0s")
+    function.stopPressed()
+    assert function.countdownRemaining == 0
+    function.durationTimer.stop.assert_called_once_with()
+    assert function.ui.stopMoveAll.text() == "STOP"
+    assert sentCommands(commands) == ["stopMoveAll"]
+
+
+def test_setupSignals_stopButtonStopsMountDuringCountdown(function, commands):
+    function.countdownRemaining = 10
+    function.ui.stopMoveAll.click()
+    assert function.countdownRemaining == 0
+    assert sentCommands(commands) == ["stopMoveAll"]
+
+
+@pytest.mark.parametrize("index, tenths", [(1, 100), (2, 50), (3, 20), (4, 10)])
+def test_startDurationTimer_startsCountdownWithSelectedSeconds(function, index, tenths):
+    function.ui.moveDuration.setCurrentIndex(index)
+    function.startDurationTimer()
+    assert function.countdownRemaining == tenths
+    assert function.durationTimer.interval() == 100
+    assert function.durationTimer.isActive()
+
+
+def test_startDurationTimer_timeoutTriggersTick(function, commands):
+    function.ui.moveDuration.setCurrentIndex(4)
+    function.startDurationTimer()
+    function.durationTimer.timeout.emit()
+    assert function.countdownRemaining == 9
+    assert function.ui.stopMoveAll.text() == "1.0s"
+
+
+def test_startDurationTimer_replacesRunningTimer(function):
+    function.ui.moveDuration.setCurrentIndex(1)
+    function.startDurationTimer()
+    oldTimer = function.durationTimer
+    function.startDurationTimer()
+    assert not oldTimer.isActive()
+    assert function.durationTimer is not oldTimer
+    assert function.durationTimer.isActive()
+
+
+@pytest.mark.parametrize("index", [1, 2, 3, 4])
+def test_moveDuration_startsTimerForLimitedDuration(function, index):
+    function.ui.moveDuration.setCurrentIndex(index)
+    with mock.patch.object(function, "startDurationTimer") as start:
+        function.moveDuration()
+    start.assert_called_once_with()
+
+
+def test_moveDuration_startsNoTimerForContinuousMove(function):
+    with mock.patch.object(function, "startDurationTimer") as start:
+        function.moveDuration()
+    start.assert_not_called()
+
+
+@pytest.mark.parametrize("direction, north, east", VECTORS)
+def test_convertDirection_returnsDirectionOfVector(function, direction, north, east):
+    assert function.convertDirection([north, east]) == direction
+
+
+@pytest.mark.parametrize("vector", [[0, 0], [2, 2], [99, 99]])
+def test_convertDirection_returnsStopForUnknownVector(function, vector):
+    assert function.convertDirection(vector) == "STOP"
+
+
+@pytest.mark.parametrize("direction, suffix, expected", MOVES)
+def test_moveRaDec_sendsCommandsAndMarksButton(function, commands, direction, suffix, expected):
+    setRunState(function, "true")
+    with mock.patch.object(function, "moveDuration") as duration:
+        function.moveRaDec(direction)
+    assert sentCommands(commands) == expected
+    assert runningButtons(function, "buttonRaDec") == [direction]
+    duration.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    "coord, expected",
+    [
+        (
+            [0, 0],
+            ["stopMoveAll", "stopMoveNorth", "stopMoveSouth", "stopMoveEast", "stopMoveWest"],
+        ),
+        ([2, 2], []),
+    ],
+)
+def test_moveRaDec_neverMovesWithoutValidDirection(function, commands, coord, expected):
+    entry = {"buttonRaDec": QPushButton(), "buttonAltAz": QPushButton(), "coord": coord}
     with (
-        mock.patch.object(function, "onDurationTick"),
-        mock.patch.object(function.ui.stopMoveAll, "setText"),
+        mock.patch.dict(function.setButtons, {"X": entry}),
+        mock.patch.object(function, "moveDuration") as duration,
     ):
-        function.stopPressed()
-        assert function.countdownRemaining == 0
+        function.moveRaDec("X")
+    assert sentCommands(commands) == expected
+    duration.assert_called_once_with()
 
 
-def test_moveRaDec_zero_coord(function):
-    """Test moveRaDec with [0, 0] coordinate to cover the if coord == [0, 0] path."""
-    original_setButtons = function.setButtons
-    try:
-        # Temporarily add a direction with [0, 0] coordinate
-        function.setButtons = {
-            **function.setButtons,
-            "STOP": {
-                "buttonRaDec": mock.MagicMock(),
-                "buttonAltAz": mock.MagicMock(),
-                "coord": [0, 0],
-            },
-        }
-        with (
-            mock.patch.object(function, "stopMoveAll"),
-            mock.patch.object(function, "moveDuration"),
-            mock.patch("mw4.gui.mainWaddon.tabMount_Move.changeStyleDynamic"),
-        ):
-            function.moveRaDec("STOP")
-            function.stopMoveAll.assert_called_once()
-    finally:
-        function.setButtons = original_setButtons
+# the first value is the horizontal stick axis, the second the vertical one, 0 is left / up
+@pytest.mark.parametrize(
+    "horizontal, vertical, direction",
+    [
+        (128, 107, "N"),
+        (153, 107, "NE"),
+        (153, 128, "E"),
+        (255, 255, "SE"),
+        (128, 153, "S"),
+        (107, 153, "SW"),
+        (107, 128, "W"),
+        (0, 0, "NW"),
+    ],
+)
+def test_moveRaDecHid_movesInStickDirection(function, horizontal, vertical, direction):
+    with mock.patch.object(function, "moveRaDec") as move:
+        function.moveRaDecHid(horizontal, vertical)
+    move.assert_called_once_with(direction)
+    assert function.oldDirection == direction
 
 
-def test_moveRaDec_unknown_coord(function):
-    original_setButtons = function.setButtons
-    try:
-        function.setButtons = {
-            **function.setButtons,
-            "ODD": {
-                "buttonRaDec": mock.MagicMock(),
-                "buttonAltAz": mock.MagicMock(),
-                "coord": [2, 2],
-            },
-        }
-        with (
-            mock.patch.object(function, "moveDuration"),
-            mock.patch("mw4.gui.mainWaddon.tabMount_Move.changeStyleDynamic"),
-        ):
-            function.moveRaDec("ODD")
-            function.moveDuration.assert_called_once()
-    finally:
-        function.setButtons = original_setButtons
+@pytest.mark.parametrize("horizontal, vertical", [(128, 128), (108, 108), (152, 152)])
+def test_moveRaDecHid_stopsMountInDeadZone(function, commands, horizontal, vertical):
+    function.oldDirection = "N"
+    function.moveRaDecHid(horizontal, vertical)
+    assert sentCommands(commands) == ["stopMoveAll"]
+    assert function.oldDirection == "STOP"
 
 
-def test_onDurationTick_3(function):
-    function.countdownRemaining = 0
-    function.durationTimer = None
-    with (
-        mock.patch.object(function, "stopMoveAll") as m,
-        mock.patch.object(function.ui.stopMoveAll, "setText"),
-    ):
-        function.onDurationTick()
-        m.assert_called_once()
+@pytest.mark.parametrize("position, direction", [((128, 128), "STOP"), ((128, 0), "N")])
+def test_moveRaDecHid_sendsNothingIfDirectionIsUnchanged(function, commands, position, direction):
+    function.oldDirection = direction
+    function.moveRaDecHid(*position)
+    assert sentCommands(commands) == []
+    assert function.oldDirection == direction
 
 
-def test_convertDirection_1(function):
-    assert function.convertDirection([1, 0]) == "N"
+def test_setupSignals_hidStickMovesRaDec(function, commands):
+    function.app.dReg.hidController.signals.hidSR.emit(255, 128)
+    assert sentCommands(commands) == ["stopMoveNorth", "stopMoveSouth", "moveEast"]
 
 
-def test_convertDirection_2(function):
-    assert function.convertDirection([2, 2]) == "STOP"
+def test_setupSignals_slewedResetsOnlyAltAzButtons(function):
+    setRunState(function, "true")
+    function.app.dReg.mount.signals.slewed.emit()
+    assert runningButtons(function, "buttonAltAz") == []
+    assert len(runningButtons(function, "buttonRaDec")) == 8
 
 
-def test_setSlewSpeed_1(function):
-    function.setSlewSpeed("max")
-
-
-def test_moveAltAzDefault(function):
+def test_moveAltAzDefault_resetsAltAzButtons(function):
+    setRunState(function, "true")
     function.moveAltAzDefault()
+    for buttons in function.setButtons.values():
+        assert buttons["buttonAltAz"].property("run") == "false"
 
 
-def test_moveAltAzHid_1(function):
-    with mock.patch.object(function, "moveAltAz"):
-        function.moveAltAzHid(0)
+@pytest.mark.parametrize("direction, north, east", VECTORS)
+def test_moveAltAz_slewsRelativeToPointing(function, slewAltAz, direction, north, east):
+    function.ui.moveStepSizeAltAz.setCurrentIndex(4)
+    with setPointing(function, 40, 100):
+        function.moveAltAz(direction)
+    slewAltAz.assert_called_once()
+    alt, az = slewAltAz.call_args.args
+    assert alt.degrees == pytest.approx(40 + 5 * north)
+    assert az.degrees == pytest.approx(100 + 5 * east)
+    assert runningButtons(function, "buttonAltAz") == [direction]
 
 
-def test_moveAltAzHid_2(function):
-    with mock.patch.object(function, "moveAltAz"):
-        function.moveAltAzHid(2)
+@pytest.mark.parametrize(
+    "index, step", [(0, 0.25), (1, 0.5), (2, 1.0), (3, 2.0), (4, 5.0), (5, 10.0), (6, 20.0)]
+)
+def test_moveAltAz_usesSelectedStepSize(function, slewAltAz, index, step):
+    function.ui.moveStepSizeAltAz.setCurrentIndex(index)
+    with setPointing(function, 40, 100):
+        function.moveAltAz("SE")
+    slewAltAz.assert_called_once()
+    alt, az = slewAltAz.call_args.args
+    assert alt.degrees == pytest.approx(40 - step)
+    assert az.degrees == pytest.approx(100 + step)
 
 
-def test_moveAltAzHid_3(function):
-    with mock.patch.object(function, "moveAltAz"):
-        function.moveAltAzHid(4)
+@pytest.mark.parametrize("direction, az, expected", [("W", 1, 359), ("E", 359, 1)])
+def test_moveAltAz_wrapsAzimuthAtNorth(function, slewAltAz, direction, az, expected):
+    function.ui.moveStepSizeAltAz.setCurrentIndex(3)
+    with setPointing(function, 40, az):
+        function.moveAltAz(direction)
+    slewAltAz.assert_called_once()
+    alt, targetAz = slewAltAz.call_args.args
+    assert alt.degrees == pytest.approx(40)
+    assert targetAz.degrees == pytest.approx(expected)
 
 
-def test_moveAltAzHid_4(function):
-    with mock.patch.object(function, "moveAltAz"):
-        function.moveAltAzHid(6)
+@pytest.mark.parametrize("value, direction", [(0, "N"), (2, "E"), (4, "S"), (6, "W")])
+def test_moveAltAzHid_movesInPadDirection(function, value, direction):
+    with mock.patch.object(function, "moveAltAz") as move:
+        function.moveAltAzHid(value)
+    move.assert_called_once_with(direction)
 
 
-def test_moveAltAzHid_5(function):
-    with mock.patch.object(function, "moveAltAz"):
-        function.moveAltAzHid(99)
+@pytest.mark.parametrize("value", [1, 15, 99])
+def test_moveAltAzHid_ignoresOtherValues(function, value):
+    with mock.patch.object(function, "moveAltAz") as move:
+        function.moveAltAzHid(value)
+    move.assert_not_called()
 
 
-def test_moveAltAz_3(function):
+def test_setupSignals_hidPadSlewsAltAz(function, slewAltAz):
+    with setPointing(function, 40, 100):
+        function.app.dReg.hidController.signals.hidDirection.emit(4)
+    slewAltAz.assert_called_once()
+    alt, az = slewAltAz.call_args.args
+    assert (alt.degrees, az.degrees) == pytest.approx((39.75, 100))
+
+
+@pytest.mark.parametrize("canSlew", [True, False])
+def test_checkRaDecInputs_enablesSlewOnlyForValidTarget(function, setTargetRaDec, canSlew):
+    function.targetRa = Angle(hours=5)
+    function.targetDec = Angle(degrees=-20)
+    function.ui.moveRaDecAbsolute.setEnabled(not canSlew)
+    setTargetRaDec.return_value = canSlew
+    function.checkRaDecInputs()
+    setTargetRaDec.assert_called_once_with(function.targetRa, function.targetDec)
+    assert function.ui.moveRaDecAbsolute.isEnabled() is canSlew
+
+
+@pytest.mark.parametrize(
+    "value, text, floatText",
+    [
+        ("", "00:00:00", "0.0000"),
+        ("12H", "12:00:00", "12.0000"),
+        ("05H 30 00", "05:30:00", "5.5000"),
+        ("90", "06:00:00", "6.0000"),
+    ],
+)
+def test_setRA_showsValueAndChecksTarget(function, setTargetRaDec, value, text, floatText):
+    function.ui.moveCoordinateRa.setText("01:00:00")
+    with mock.patch.object(MWInputDialog, "getText", return_value=(value, True)) as dialog:
+        function.setRA()
+    dialog.assert_called_once_with(
+        function.mainW,
+        "Set telescope RA",
+        "Format: <dd[H] mm ss.s> in hours or <[+]d.d> in degrees",
+        "01:00:00",
+    )
+    assert function.ui.moveCoordinateRa.text() == text
+    assert function.ui.moveCoordinateRaFloat.text() == floatText
+    assert function.ui.moveRaDecAbsolute.isEnabled()
+
+
+@pytest.mark.parametrize(
+    "value, text, floatText",
+    [
+        ("", "+00:00:00", "0.0000"),
+        ("12", "+12:00:00", "12.0000"),
+        ("-12.5", "-12:30:00", "-12.5000"),
+        ("-00Deg 30 00", "-00:30:00", "-0.5000"),
+        ("95", "+00:00:00", "0.0000"),
+    ],
+)
+def test_setDEC_showsValueAndChecksTarget(function, setTargetRaDec, value, text, floatText):
+    function.ui.moveCoordinateDec.setText("+01:00:00")
+    with mock.patch.object(MWInputDialog, "getText", return_value=(value, True)) as dialog:
+        function.setDEC()
+    dialog.assert_called_once_with(
+        function.mainW,
+        "Set telescope DEC",
+        "Format: <dd[Deg] mm ss.s> or <[+]d.d> in degrees",
+        "+01:00:00",
+    )
+    assert function.ui.moveCoordinateDec.text() == text
+    assert function.ui.moveCoordinateDecFloat.text() == floatText
+    assert function.ui.moveRaDecAbsolute.isEnabled()
+
+
+@pytest.mark.parametrize("method, axis", [("setRA", "Ra"), ("setDEC", "Dec")])
+def test_setRaDec_keepsValuesIfDialogIsCancelled(function, setTargetRaDec, method, axis):
+    textField = getattr(function.ui, f"moveCoordinate{axis}")
+    floatField = getattr(function.ui, f"moveCoordinate{axis}Float")
+    textField.setText("old")
+    floatField.setText("oldFloat")
+    with mock.patch.object(MWInputDialog, "getText", return_value=("12", False)):
+        getattr(function, method)()
+    assert textField.text() == "old"
+    assert floatField.text() == "oldFloat"
+    setTargetRaDec.assert_not_called()
+    assert not function.ui.moveRaDecAbsolute.isEnabled()
+
+
+@pytest.mark.parametrize("axis, title", [("Ra", "RA"), ("Dec", "DEC")])
+def test_setupSignals_clickOnRaDecFieldOpensItsDialog(function, axis, title):
+    field = getattr(function.ui, f"moveCoordinate{axis}")
+    with mock.patch.object(MWInputDialog, "getText", return_value=("", False)) as dialog:
+        QTest.mouseClick(field, Qt.MouseButton.LeftButton)
+    dialog.assert_called_once()
+    assert dialog.call_args.args[1] == f"Set telescope {title}"
+
+
+@pytest.mark.parametrize("canSlew", [True, False])
+def test_checkAltAzInputs_enablesSlewOnlyForValidTarget(function, setTargetAltAz, canSlew):
+    function.targetAlt = Angle(degrees=50)
+    function.targetAz = Angle(degrees=200)
+    function.ui.moveAltAzAbsolute.setEnabled(not canSlew)
+    setTargetAltAz.return_value = canSlew
+    function.checkAltAzInputs()
+    setTargetAltAz.assert_called_once_with(function.targetAlt, function.targetAz)
+    assert function.ui.moveAltAzAbsolute.isEnabled() is canSlew
+
+
+@pytest.mark.parametrize("text, expected", [("50.5", 50.5), ("-3", -3), ("50h", 0), ("", 0)])
+def test_setAlt_checksNewAltitudeWithActualAzimuth(function, setTargetAltAz, text, expected):
     function.targetAlt = Angle(degrees=10)
-    function.targetAz = Angle(degrees=10)
-    function.app.mount.obsSite.Alt = Angle(degrees=10)
-    function.app.mount.obsSite.Az = Angle(degrees=10)
-
-    with mock.patch.object(function.slewInterface, "slewTargetAltAz", return_value=True):
-        function.moveAltAz("NE")
-
-
-def test_stepsize_enum_value_degrees(function):
-    """Test StepSize enum valueDegrees property."""
-    assert StepSize.Step025.valueDegrees == 0.25
-    assert StepSize.Step05.valueDegrees == 0.5
-    assert StepSize.Step10.valueDegrees == 1.0
-    assert StepSize.Step20.valueDegrees == 2.0
-    assert StepSize.Step50.valueDegrees == 5.0
-    assert StepSize.Step100.valueDegrees == 10.0
-    assert StepSize.Step200.valueDegrees == 20.0
+    function.targetAz = Angle(degrees=200)
+    function.ui.moveCoordinateAlt.setText(text)
+    function.setAlt()
+    assert function.targetAlt.degrees == pytest.approx(expected)
+    setTargetAltAz.assert_called_once_with(function.targetAlt, function.targetAz)
+    assert function.targetAz.degrees == pytest.approx(200)
 
 
-def test_stepsize_enum_display_text(function):
-    """Test StepSize enum displayText property."""
-    assert StepSize.Step025.displayText == "Stepsize 0.25°"
-    assert StepSize.Step05.displayText == "Stepsize 0.5°"
-    assert StepSize.Step10.displayText == "Stepsize 1.0°"
-    assert StepSize.Step20.displayText == "Stepsize 2.0°"
-    assert StepSize.Step50.displayText == "Stepsize 5.0°"
-    assert StepSize.Step100.displayText == "Stepsize 10°"
-    assert StepSize.Step200.displayText == "Stepsize 20°"
+@pytest.mark.parametrize("text, expected", [("250.5", 250.5), ("50h", 0), ("", 0)])
+def test_setAz_checksNewAzimuthWithActualAltitude(function, setTargetAltAz, text, expected):
+    function.targetAlt = Angle(degrees=10)
+    function.targetAz = Angle(degrees=200)
+    function.ui.moveCoordinateAz.setText(text)
+    function.setAz()
+    assert function.targetAz.degrees == pytest.approx(expected)
+    setTargetAltAz.assert_called_once_with(function.targetAlt, function.targetAz)
+    assert function.targetAlt.degrees == pytest.approx(10)
 
 
-def test_direction_by_vector_reverse_lookup(function):
-    """Test directionByVector reverse lookup dictionary."""
-    assert function.directionByVector[(1, 0)] == "N"
-    assert function.directionByVector[(0, 1)] == "E"
-    assert function.directionByVector[(-1, 0)] == "S"
-    assert function.directionByVector[(0, -1)] == "W"
-    assert function.directionByVector[(1, 1)] == "NE"
-    assert function.directionByVector[(1, -1)] == "NW"
-    assert function.directionByVector[(-1, 1)] == "SE"
-    assert function.directionByVector[(-1, -1)] == "SW"
-    # Note: (0, 0) is not in the dictionary; convertDirection returns "STOP" as default
+def test_setupSignals_typedAltAzIsSlewedByButton(function, setTargetAltAz, slewAltAz):
+    function.ui.moveCoordinateAlt.clear()
+    function.ui.moveCoordinateAz.clear()
+    QTest.keyClicks(function.ui.moveCoordinateAlt, "45")
+    QTest.keyClicks(function.ui.moveCoordinateAz, "120")
+    function.ui.moveAltAzAbsolute.click()
+    slewAltAz.assert_called_once()
+    alt, az = slewAltAz.call_args.args
+    assert (alt.degrees, az.degrees) == pytest.approx((45, 120))
 
 
-def test_convertDirection_stops_unknown_vector(function):
-    """Test convertDirection returns STOP for unknown/unmapped vectors."""
-    assert function.convertDirection([0, 0]) == "STOP"
-    assert function.convertDirection([2, 2]) == "STOP"
-    assert function.convertDirection([99, 99]) == "STOP"
+def test_setAlt_rejectedTargetCannotBeSlewed(function, setTargetAltAz, slewAltAz):
+    setTargetAltAz.return_value = False
+    function.ui.moveAltAzAbsolute.setEnabled(True)
+    function.ui.moveCoordinateAlt.setText("-30")
+    function.setAlt()
+    function.ui.moveAltAzAbsolute.click()
+    slewAltAz.assert_not_called()
 
 
-def test_setRA_1(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("", False)):
-        function.setRA()
+def test_moveAltAzAbsolute_slewsToStoredTarget(function, slewAltAz):
+    function.targetAlt = Angle(degrees=50)
+    function.targetAz = Angle(degrees=200)
+    function.moveAltAzAbsolute()
+    slewAltAz.assert_called_once_with(function.targetAlt, function.targetAz)
 
 
-def test_setRA_2(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("", True)):
-        function.setRA()
-
-
-def test_setRA_3(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("12H", True)):
-        function.setRA()
-
-
-def test_setDEC_1(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("", False)):
-        function.setDEC()
-
-
-def test_setDEC_2(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("", True)):
-        function.setDEC()
-
-
-def test_setDEC_3(function):
-    with mock.patch.object(MWInputDialog, "getText", return_value=("12", True)):
-        function.setDEC()
-
-
-def test_checkAltAzInputs_1(function):
-    with mock.patch.object(function.app.mount.obsSite, "setTargetAltAz", return_value=True):
-        function.checkAltAzInputs()
-        assert function.ui.moveAltAzAbsolute.isEnabled()
-
-
-def test_checkAltAzInputs_2(function):
-    with mock.patch.object(function.app.mount.obsSite, "setTargetAltAz", return_value=False):
-        function.checkAltAzInputs()
-        assert not function.ui.moveAltAzAbsolute.isEnabled()
-
-
-def test_setAz_1(function):
-    with mock.patch.object(function, "checkAltAzInputs"):
-        function.setAz()
-
-
-def test_setAlt_1(function):
-    with mock.patch.object(function, "checkAltAzInputs"):
-        function.setAlt()
-
-
-def test_moveAltAzAbsolute_1(function):
-    function.app.mount.obsSite.AltTarget = Angle(degrees=0)
-    function.app.mount.obsSite.AzTarget = Angle(degrees=0)
-    function.ui.moveCoordinateAlt.setText("50h")
-    function.ui.moveCoordinateAz.setText("50h")
-    with mock.patch.object(function.slewInterface, "slewTargetAltAz"):
-        function.moveAltAzAbsolute()
-
-
-def test_moveAltAzAbsolute_2(function):
-    function.app.mount.obsSite.AltTarget = Angle(degrees=0)
-    function.app.mount.obsSite.AzTarget = Angle(degrees=0)
-    function.ui.moveCoordinateAlt.setText("50")
-    function.ui.moveCoordinateAz.setText("50h")
-    with mock.patch.object(function.slewInterface, "slewTargetAltAz"):
-        function.moveAltAzAbsolute()
-
-
-def test_moveAltAzAbsolute_3(function):
-    function.app.mount.setting.horizonLimitLow = 10
-    function.app.mount.setting.horizonLimitHigh = 70
-    function.ui.moveCoordinateAlt.setText("50")
-    function.ui.moveCoordinateAz.setText("50")
-    with mock.patch.object(function.slewInterface, "slewTargetAltAz"):
-        function.moveAltAzAbsolute()
-
-
-def test_moveAltAzAbsolute_4(function):
-    function.app.mount.setting.horizonLimitLow = 10
-    function.app.mount.setting.horizonLimitHigh = 70
-    function.ui.moveCoordinateAlt.setText("50")
-    function.ui.moveCoordinateAz.setText("50")
-    with mock.patch.object(function.slewInterface, "slewTargetAltAz"):
-        function.moveAltAzAbsolute()
-
-
-def test_moveRaDecAbsolute_1(function):
-    function.app.mount.obsSite.haJNowTarget = Angle(degrees=0)
-    function.app.mount.obsSite.decJNowTarget = Angle(degrees=0)
-    function.ui.moveCoordinateRa.setText("asd")
-    function.ui.moveCoordinateDec.setText("asd")
-    with mock.patch.object(function.slewInterface, "slewTargetRaDec"):
-        function.moveRaDecAbsolute()
-
-
-def test_moveRaDecAbsolute_2(function):
-    function.app.mount.obsSite.haJNowTarget = Angle(degrees=0)
-    function.app.mount.obsSite.decJNowTarget = Angle(degrees=0)
-    function.ui.moveCoordinateRa.setText("12H")
-    function.ui.moveCoordinateDec.setText("asd")
-    with mock.patch.object(function.slewInterface, "slewTargetRaDec"):
-        function.moveRaDecAbsolute()
-
-
-def test_moveRaDecAbsolute_3(function):
-    function.ui.moveCoordinateRa.setText("12H")
-    function.ui.moveCoordinateDec.setText("30 30")
-    with mock.patch.object(function.slewInterface, "slewTargetRaDec"):
-        function.moveRaDecAbsolute()
-
-
-def test_moveRaDecAbsolute_4(function):
-    function.ui.moveCoordinateRa.setText("12H")
-    function.ui.moveCoordinateDec.setText("30 30")
-    with mock.patch.object(function.slewInterface, "slewTargetRaDec"):
-        function.moveRaDecAbsolute()
-
-
-def test_createSlewSpeeds(function):
-    assert set(function.createSlewSpeeds()) == {"max", "high", "med", "low"}
-
-
-def test_createSetButtons(function):
-    assert set(function.createSetButtons()) == {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
-    assert function.directionByVector[(1, 0)] == "N"
-    assert function.directionByVector[(-1, -1)] == "SW"
-
-
-def test_setupSignals(function):
-    with mock.patch.object(function, "stopPressed") as method:
-        function.setupSignals()
-        function.ui.stopMoveAll.click()
-    method.assert_called()
+@pytest.mark.parametrize("useButton", [True, False])
+def test_moveRaDecAbsolute_slewsToStoredTarget(function, useButton):
+    function.targetRa = Angle(hours=5)
+    function.targetDec = Angle(degrees=-20)
+    function.ui.moveRaDecAbsolute.setEnabled(True)
+    with mock.patch.object(function.slewInterface, "slewTargetRaDec") as slew:
+        if useButton:
+            function.ui.moveRaDecAbsolute.click()
+        else:
+            function.moveRaDecAbsolute()
+    slew.assert_called_once_with(function.targetRa, function.targetDec)

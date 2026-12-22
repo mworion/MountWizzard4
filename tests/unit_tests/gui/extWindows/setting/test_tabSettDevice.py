@@ -6,7 +6,7 @@ from mw4.gui.extWindows.setting.tabSettDevice import SettDevice
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
 from PySide6.QtWidgets import QApplication, QComboBox, QPushButton
-from typing import ClassVar
+from types import SimpleNamespace
 from unittest import mock
 
 
@@ -17,7 +17,6 @@ def function(qapp, makeApp):
     mainW.ui = Ui_MainWindow()
     mainW.ui.setupUi(mainW)
 
-    # Mock all the device UI elements
     devices = [
         "camera",
         "cover",
@@ -41,27 +40,15 @@ def function(qapp, makeApp):
     ]
 
     for device in devices:
-        # Create real QComboBox for dropdowns
-        dropdown_name = f"{device}Device"
-        dropdown = QComboBox()
-        dropdown.addItem("No device")
-        setattr(mainW.ui, dropdown_name, dropdown)
-
-        # Mock the setup button (or create mock for some devices)
-        setup_name = f"{device}Setup"
+        setattr(mainW.ui, f"{device}Device", QComboBox())
+        getattr(mainW.ui, f"{device}Device").addItem("No device")
         if device not in ["directWeather", "measure", "remote"]:
-            button = QPushButton()
-            setattr(mainW.ui, setup_name, button)
+            setattr(mainW.ui, f"{device}Setup", QPushButton())
 
-    # hidController uses hidDevice/hidSetup (not hidControllerDevice/Setup)
     mainW.ui.hidDevice = QComboBox()
     mainW.ui.hidDevice.addItem("No device")
     mainW.ui.hidSetup = QPushButton()
 
-    mainW.ui.cameraDevice = QComboBox()
-    mainW.ui.cameraDevice.addItem("No device")
-
-    # Only return devices that have UI elements in deviceUi
     validDevices = [
         "camera",
         "cover",
@@ -94,308 +81,264 @@ def function(qapp, makeApp):
     QApplication.processEvents()
 
 
-def test_setupIcons_1(function):
-    function.setupIcons()
+def test_createDeviceTable_matchesConfiguredWidgets(function):
+    table = function.createDeviceTable()
+
+    assert set(table) == set(function.deviceUi)
+    assert table["hidController"]["uiDropDown"] is function.ui.hidDevice
+    assert table["hidController"]["uiSetup"] is function.ui.hidSetup
+    assert table["directWeather"]["uiSetup"] is None
+    assert table["measure"]["uiSetup"] is None
+    assert table["remote"]["uiSetup"] is None
+    assert table["camera"]["uiDropDown"] is function.ui.cameraDevice
 
 
-def test_setupDeviceGui_1(function):
+def test_setupIcons_appliesIconToEverySetupButton(function):
+    with mock.patch.object(function.parentW, "wIcon") as wIcon:
+        function.setupIcons()
+
+    setupButtons = [entry["uiSetup"] for entry in function.deviceUi.values() if entry["uiSetup"]]
+    assert wIcon.call_count == len(setupButtons)
+    assert all(call.args[1] == "cogs" for call in wIcon.call_args_list)
+    assert {call.args[0] for call in wIcon.call_args_list} == set(setupButtons)
+
+
+def test_setupSignals_connectsControlsAndDeviceSignals(function):
+    deviceSignals = SimpleNamespace(deviceConnected=mock.Mock(), deviceDisconnected=mock.Mock())
+    instanceWithSignals = SimpleNamespace(signals=deviceSignals)
+    entries = [
+        SimpleNamespace(name="camera"),
+        SimpleNamespace(name="directWeather"),
+    ]
+    registryEntries = {
+        "camera": SimpleNamespace(instance=instanceWithSignals, signals=deviceSignals),
+        "directWeather": SimpleNamespace(instance=object()),
+    }
+
+    with (
+        mock.patch.object(function.app.dReg, "configurable", return_value=entries),
+        mock.patch.object(function.app.dReg, "d", registryEntries),
+    ):
+        function.setupSignals()
+
+    deviceSignals.deviceConnected.connect.assert_called_once_with(function.deviceConnected)
+    deviceSignals.deviceDisconnected.connect.assert_called_once_with(function.deviceDisconnected)
+    assert id(deviceSignals) in function.signalsToName
+    assert function.signalsToName[id(deviceSignals)] == "camera"
+    assert function.deviceUi["directWeather"]["uiSetup"] is None
+
+
+def test_closeEvent_disconnectsMappedDeviceSignals(function):
+    deviceSignals = SimpleNamespace(deviceConnected=mock.Mock(), deviceDisconnected=mock.Mock())
+    entry = SimpleNamespace(name="camera")
+    registryEntry = SimpleNamespace(
+        instance=SimpleNamespace(signals=deviceSignals), signals=deviceSignals
+    )
+    function.signalsToName[id(deviceSignals)] = "camera"
+
+    with (
+        mock.patch.object(function.app.dReg, "configurable", return_value=[entry]),
+        mock.patch.object(function.app.dReg, "d", {"camera": registryEntry}),
+    ):
+        function.closeEvent()
+
+    deviceSignals.deviceConnected.disconnect.assert_called_once_with(function.deviceConnected)
+    deviceSignals.deviceDisconnected.disconnect.assert_called_once_with(function.deviceDisconnected)
+
+
+def test_closeEvent_skipsUnmappedSignalsAndInstancesWithoutSignals(function):
+    function.signalsToName.clear()
+    deviceSignals = SimpleNamespace(deviceConnected=mock.Mock(), deviceDisconnected=mock.Mock())
+    entries = [SimpleNamespace(name="camera"), SimpleNamespace(name="dome")]
+    registryEntries = {
+        "camera": SimpleNamespace(
+            instance=SimpleNamespace(signals=deviceSignals), signals=deviceSignals
+        ),
+        "dome": SimpleNamespace(instance=object()),
+    }
+
+    with (
+        mock.patch.object(function.app.dReg, "configurable", return_value=entries),
+        mock.patch.object(function.app.dReg, "d", registryEntries),
+    ):
+        function.closeEvent()
+
+    deviceSignals.deviceConnected.disconnect.assert_not_called()
+    deviceSignals.deviceDisconnected.disconnect.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("framework", "connected", "expectedIndex"),
+    [("indi", True, 1), ("alpaca", False, 2)],
+)
+def test_setupDeviceGui_populatesDriversAndReflectsStatus(
+    function, framework, connected, expectedIndex
+):
+    run = {
+        "indi": SimpleNamespace(config=SimpleNamespace(deviceName="mount")),
+        "alpaca": SimpleNamespace(config=SimpleNamespace(deviceName="remote mount")),
+    }
+    entry = SimpleNamespace(
+        name="telescope",
+        run=run,
+        framework=framework,
+        stat=connected,
+    )
+    dropdown = function.deviceUi["telescope"]["uiDropDown"]
+
+    with (
+        mock.patch.object(function.app.dReg, "configurable", return_value=[entry]),
+        mock.patch.object(function, "applyConnected") as applyConnected,
+        mock.patch.object(function, "applyDisconnected") as applyDisconnected,
+    ):
+        function.setupDeviceGui()
+
+    assert [dropdown.itemText(i) for i in range(dropdown.count())] == [
+        "device disabled",
+        "indi - mount",
+        "alpaca - remote mount",
+    ]
+    assert dropdown.currentIndex() == expectedIndex
+    if connected:
+        applyConnected.assert_called_once_with("telescope")
+        applyDisconnected.assert_not_called()
+    else:
+        applyDisconnected.assert_called_once_with("telescope")
+        applyConnected.assert_not_called()
+    for device, widgets in function.deviceUi.items():
+        if device != "telescope":
+            assert widgets["uiDropDown"].itemText(0) == "device disabled"
+
+
+def test_setupDeviceGui_withNoConfigurableEntriesDisablesAllDevices(function):
     with mock.patch.object(function.app.dReg, "configurable", return_value=[]):
         function.setupDeviceGui()
 
+    for widgets in function.deviceUi.values():
+        assert widgets["uiDropDown"].count() == 1
+        assert widgets["uiDropDown"].itemText(0) == "device disabled"
+        assert widgets["uiDropDown"].currentIndex() == 0
 
-def test_setupDeviceGui_2(function):
-    class MockConfig:
-        deviceName = "test_device"
 
-    class MockFramework:
-        config = MockConfig()
+def test_updateDeviceGui_updatesDriverSelectionAndDisplayText(function):
+    dropdown = function.deviceUi["telescope"]["uiDropDown"]
+    dropdown.clear()
+    dropdown.addItems(["device disabled", "indi - old name"])
+    registryEntry = SimpleNamespace(
+        framework="indi",
+        run={"indi": SimpleNamespace(config=SimpleNamespace(deviceName="new name"))},
+    )
+    with mock.patch.object(function.app.dReg, "d", {"telescope": registryEntry}):
+        function.updateDeviceGui("telescope")
+    assert dropdown.currentIndex() == 1
+    assert dropdown.currentText() == "indi - new name"
 
-    class MockEntry:
-        def __init__(self):
-            self.name = "telescope"
-            self.framework = "indi"
-            self.stat = False
-            self.run: ClassVar = {"indi": MockFramework()}
 
-    class MockRegistryEntry:
-        run: ClassVar = {"indi": MockFramework()}
-
-    class MockD:
-        def __getitem__(self, key):
-            return MockRegistryEntry()
-
+@pytest.mark.parametrize(
+    ("closeResult", "updateExpected"),
+    [("ok", True), ("cancel", False)],
+)
+def test_callPopup_restartsDeviceAndUpdatesOnlyAfterConfirmation(
+    function, closeResult, updateExpected
+):
     with (
-        mock.patch.object(function.app.dReg, "configurable", return_value=[MockEntry()]),
-        mock.patch.object(function.app.dReg, "d", MockD()),
-    ):
-        function.setupDeviceGui()
-
-
-def test_closeEvent_1(function):
-    # Connect signals first so they can be disconnected without warnings
-    for driver in function.deviceUi:
-        signals = function.app.dReg[driver].signals
-        signals.deviceConnected.connect(function.deviceConnected)
-        signals.deviceDisconnected.connect(function.deviceDisconnected)
-    function.closeEvent()
-
-
-def test_closeEvent_skipsEntriesWithoutSignals(function):
-    class NoSigInstance:
-        pass
-
-    class Entry:
-        name = "telescope"
-
-    realEntry = function.app.dReg.telescope
-    origInstance = realEntry.instance
-    realEntry.instance = NoSigInstance()
-    try:
-        with mock.patch.object(function.app.dReg, "configurable", return_value=[Entry()]):
-            function.closeEvent()
-    finally:
-        realEntry.instance = origInstance
-
-
-def test_updateDeviceGui_1(function):
-    function.app.dReg.telescope.instance.framework = "indi"
-    function.app.dReg.telescope.run["indi"].config.deviceName = ""
-    function.updateDeviceGui("telescope")
-
-
-def test_updateDeviceGui_2(function):
-    function.app.dReg.telescope.instance.framework = "indi"
-    function.app.dReg.telescope.run["indi"].config.deviceName = "test_device"
-    function.updateDeviceGui("telescope")
-    function.app.dReg.telescope.run["indi"].config.deviceName = ""
-
-
-def test_callPopup_1(function):
-    with (
-        mock.patch.object(function.app.dReg, "stopDevice"),
-        mock.patch.object(function.app.dReg, "startDevice"),
+        mock.patch.object(function.app.dReg, "stopDevice") as stopDevice,
+        mock.patch.object(function.app.dReg, "startDevice") as startDevice,
         mock.patch(
             "mw4.gui.extWindows.setting.tabSettDevice.DevicePopup.configure",
-            return_value={"close": "cancel"},
-        ),
+            return_value={"close": closeResult},
+        ) as configure,
+        mock.patch.object(function, "updateDeviceGui") as updateDeviceGui,
     ):
         function.callPopup("cover")
 
-
-def test_callPopup_2(function):
-    with (
-        mock.patch.object(function.app.dReg, "stopDevice"),
-        mock.patch.object(function.app.dReg, "startDevice") as mock_start,
-        mock.patch(
-            "mw4.gui.extWindows.setting.tabSettDevice.DevicePopup.configure",
-            return_value={"close": "ok"},
-        ),
-        mock.patch.object(function, "updateDeviceGui") as mock_update,
-    ):
-        function.callPopup("cover")
-        mock_update.assert_called_once_with("cover")
-        mock_start.assert_called_once_with("cover")
+    stopDevice.assert_called_once_with("cover")
+    configure.assert_called_once_with(function.parentW, "cover")
+    startDevice.assert_called_once_with("cover")
+    if updateExpected:
+        updateDeviceGui.assert_called_once_with("cover")
+    else:
+        updateDeviceGui.assert_not_called()
 
 
-def test_callPopup_restartsDeviceOnCancel(function):
-    """Test callPopup starts device and skips gui update when result is not ok."""
-    with (
-        mock.patch.object(function.app.dReg, "stopDevice") as mock_stop,
-        mock.patch.object(function.app.dReg, "startDevice") as mock_start,
-        mock.patch(
-            "mw4.gui.extWindows.setting.tabSettDevice.DevicePopup.configure",
-            return_value={"close": "cancel"},
-        ),
-        mock.patch.object(function, "updateDeviceGui") as mock_update,
-    ):
-        function.callPopup("telescope")
-        mock_stop.assert_called_once_with("telescope")
-        mock_start.assert_called_once_with("telescope")
-        mock_update.assert_not_called()
-
-
-def test_dispatchDriverDropdown_1(function):
-    dropDown = function.deviceUi["telescope"]["uiDropDown"]
-    dropDown.clear()
-    dropDown.addItem("indi - test")
-    dropDown.setCurrentIndex(0)
-    with (
-        mock.patch.object(function.app.dReg, "stopDevice") as mock_stop,
-        mock.patch.object(function.app.dReg, "startDevice") as mock_start,
-    ):
-        function.dispatchDriverDropdown("telescope", 1)
-    mock_stop.assert_called_once_with("telescope")
-    mock_start.assert_not_called()
-
-
-def test_dispatchDriverDropdown_2(function):
-    function.deviceUi["dome"]["uiDropDown"].addItem("device disabled")
-    with (
-        mock.patch.object(function.app.dReg, "stopDevice") as mock_stop,
-        mock.patch.object(function.app.dReg, "startDevice") as mock_start,
-        mock.patch.object(function.app.dReg, "setStat") as mock_set_stat,
-    ):
-        function.dispatchDriverDropdown("dome", 0)
-    mock_stop.assert_called_once_with("dome")
-    mock_set_stat.assert_called_once_with("dome", None)
-    mock_start.assert_not_called()
-
-
-def test_dispatchDriverDropdownEmitsStartDeviceWhenAllConditionsMet(function) -> None:
-    """Test dispatchDriverDropdown emits startDevice when framework and deviceName
-    exist (line 210)."""
-    from unittest.mock import MagicMock
-
-    mock_config = MagicMock()
-    mock_config.deviceName = "test_device"
-    mock_fw = MagicMock()
-    mock_fw.config = mock_config
-    mock_instance = MagicMock()
-    mock_instance.framework = "alpaca"
-    mock_entry = MagicMock()
-    mock_entry.framework = "alpaca"
-    mock_entry.instance = mock_instance
-    mock_entry.run: ClassVar = {"alpaca": mock_fw}
-
-    function.deviceUi["telescope"]["uiDropDown"].clear()
-    function.deviceUi["telescope"]["uiDropDown"].addItem("alpaca - test_device")
-    function.deviceUi["telescope"]["uiDropDown"].setCurrentIndex(0)
+@pytest.mark.parametrize(
+    ("position", "selection", "deviceName", "expectedFramework", "expectedStart"),
+    [
+        (0, "device disabled", "unused", "", False),
+        (1, "indi - mount", "", "indi", False),
+        (1, "alpaca - remote mount", "remote mount", "alpaca", True),
+    ],
+)
+def test_dispatchDriverDropdown_updatesDeviceState(
+    function, position, selection, deviceName, expectedFramework, expectedStart
+):
+    dropdown = function.deviceUi["telescope"]["uiDropDown"]
+    dropdown.clear()
+    dropdown.addItems(["device disabled", "indi - mount", "alpaca - remote mount"])
+    dropdown.setCurrentText(selection)
+    instance = SimpleNamespace(framework="previous")
+    registryEntry = SimpleNamespace(
+        instance=instance,
+        run={
+            "indi": SimpleNamespace(config=SimpleNamespace(deviceName=deviceName)),
+            "alpaca": SimpleNamespace(config=SimpleNamespace(deviceName=deviceName)),
+        },
+    )
+    registry = {"telescope": registryEntry}
 
     with (
-        mock.patch.object(function.app.dReg, "d", {"telescope": mock_entry}),
-        mock.patch.object(function.app.dReg, "startDevice") as mock_start,
+        mock.patch.object(function.app.dReg, "d", registry),
+        mock.patch.object(function.app.dReg, "stopDevice") as stopDevice,
+        mock.patch.object(function.app.dReg, "startDevice") as startDevice,
+        mock.patch.object(function.app.dReg, "setStat") as setStat,
     ):
-        function.dispatchDriverDropdown("telescope", 1)
-    mock_start.assert_called_once_with("telescope")
+        function.dispatchDriverDropdown("telescope", position)
+
+    stopDevice.assert_called_once_with("telescope")
+    assert instance.framework == expectedFramework
+    assert dropdown.property("active") is False
+    if position == 0:
+        setStat.assert_called_once_with("telescope", None)
+    else:
+        setStat.assert_not_called()
+    if expectedStart:
+        startDevice.assert_called_once_with("telescope")
+    else:
+        startDevice.assert_not_called()
 
 
-def test_applyConnected_1(function):
-    function.applyConnected("filter")
+@pytest.mark.parametrize(
+    ("methodName", "active"),
+    [("applyConnected", True), ("applyDisconnected", False)],
+)
+def test_connectionStateMethodsSetDropdownProperty(function, methodName, active):
+    dropdown = function.deviceUi["dome"]["uiDropDown"]
+
+    getattr(function, methodName)("dome")
+
+    assert dropdown.property("active") is active
 
 
-def test_applyConnected_2(function):
-    function.applyConnected("dome")
+@pytest.mark.parametrize(
+    ("methodName", "active"),
+    [("deviceConnected", True), ("deviceDisconnected", False)],
+)
+def test_connectionSignalsApplyStateForKnownSender(function, methodName, active):
+    signals = function.app.dReg.dome.signals
+    function.signalsToName[id(signals)] = "dome"
+
+    with mock.patch.object(function, "sender", return_value=signals):
+        getattr(function, methodName)("ignored")
+
+    assert function.deviceUi["dome"]["uiDropDown"].property("active") is active
 
 
-def test_applyDisconnected_1(function):
-    function.applyDisconnected("dome")
+@pytest.mark.parametrize("methodName", ["deviceConnected", "deviceDisconnected"])
+def test_connectionSignalsIgnoreUnknownSender(function, methodName):
+    dropdown = function.deviceUi["dome"]["uiDropDown"]
+    dropdown.setProperty("active", "unchanged")
 
-
-def test_deviceConnected_resolvesNameViaSender(function):
-    sig = function.app.dReg.dome.signals
-    function.signalsToName[id(sig)] = "dome"
-    with mock.patch.object(function, "sender", return_value=sig):
-        function.deviceConnected("ignored")
-
-
-def test_deviceConnected_unknownSenderIsNoOp(function):
     with mock.patch.object(function, "sender", return_value=object()):
-        function.deviceConnected()
+        getattr(function, methodName)()
 
-
-def test_deviceDisconnected_resolvesNameViaSender(function):
-    sig = function.app.dReg.dome.signals
-    function.signalsToName[id(sig)] = "dome"
-    with mock.patch.object(function, "sender", return_value=sig):
-        function.deviceDisconnected("ignored")
-
-
-def test_deviceDisconnected_unknownSenderIsNoOp(function):
-    with mock.patch.object(function, "sender", return_value=object()):
-        function.deviceDisconnected()
-
-
-def test_setupDeviceGuiCallsDeviceConnectedWhenStatTrue(function) -> None:
-    """Test setupDeviceGui calls deviceConnected when entry.stat is True (line 149)."""
-
-    class MockConfig:
-        deviceName = "test_device"
-
-    class MockFramework:
-        config = MockConfig()
-
-    class MockEntry:
-        def __init__(self):
-            self.name = "telescope"
-            self.framework = "indi"
-            self.stat = True  # Connected state
-            self.run: ClassVar = {"indi": MockFramework()}
-
-    class MockRegistryEntry:
-        run: ClassVar = {"indi": MockFramework()}
-
-    class MockD:
-        def __getitem__(self, key):
-            return MockRegistryEntry()
-
-    with (
-        mock.patch.object(function.app.dReg, "configurable", return_value=[MockEntry()]),
-        mock.patch.object(function.app.dReg, "d", MockD()),
-        mock.patch.object(function, "applyConnected") as mock_connected,
-    ):
-        function.setupDeviceGui()
-        # Verify applyConnected was called with the entry name
-        mock_connected.assert_called()
-
-
-def test_setupDeviceGuiCallsDeviceDisconnectedWhenStatFalse(function) -> None:
-    """Test setupDeviceGui calls deviceDisconnected when entry.stat is False (line 151)."""
-
-    class MockConfig:
-        deviceName = "test_device"
-
-    class MockFramework:
-        config = MockConfig()
-
-    class MockEntry:
-        def __init__(self):
-            self.name = "dome"
-            self.framework = "alpaca"
-            self.stat = False  # Disconnected state
-            self.run: ClassVar = {"alpaca": MockFramework()}
-
-    class MockRegistryEntry:
-        run: ClassVar = {"alpaca": MockFramework()}
-
-    class MockD:
-        def __getitem__(self, key):
-            return MockRegistryEntry()
-
-    with (
-        mock.patch.object(function.app.dReg, "configurable", return_value=[MockEntry()]),
-        mock.patch.object(function.app.dReg, "d", MockD()),
-        mock.patch.object(function, "applyDisconnected") as mock_disconnected,
-    ):
-        function.setupDeviceGui()
-        # Verify applyDisconnected was called with the entry name
-        mock_disconnected.assert_called()
-
-
-def test_gameControllerEntryInDeviceUi(function) -> None:
-    """Test hidController is registered in deviceUi with hidDevice and hidSetup."""
-    assert "hidController" in function.deviceUi
-    entry = function.deviceUi["hidController"]
-    assert entry["uiDropDown"] is not None
-    assert entry["uiSetup"] is not None
-
-
-def test_init_skipsEntriesWithoutSignals(function):
-    class NoSigInstance:
-        pass
-
-    realEntry = function.app.dReg.telescope
-    origInstance = realEntry.instance
-    realEntry.instance = NoSigInstance()
-    try:
-        with (
-            mock.patch.object(function.app.dReg, "configurable", return_value=[realEntry]),
-            mock.patch.object(SettDevice, "setupDeviceGui"),
-        ):
-            window = SettDevice(function.parentW)
-    finally:
-        realEntry.instance = origInstance
-    assert window.signalsToName == {}
-
-
-def test_createDeviceTable(function):
-    assert function.createDeviceTable().keys() == function.deviceUi.keys()
+    assert dropdown.property("active") == "unchanged"

@@ -1,7 +1,6 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
-import contextlib
 import numpy as np
 from mw4.base.tpool import Worker, startWorker
 from mw4.gui.mainWaddon.satData import SatData
@@ -102,9 +101,9 @@ class SatTrack(SatData):
         self.ui.satAfterFlip.setChecked(config.get("satAfterFlip", True))
         self.ui.avoidHorizon.setChecked(config.get("avoidHorizon", False))
         self.ui.trackingReplay.setChecked(config.get("trackingReplay", False))
-        with contextlib.suppress(RuntimeError):
-            self.app.signals.system.timebaseChanged.disconnect(self.changeUnitTimeUTC)
-        self.app.signals.system.timebaseChanged.connect(self.changeUnitTimeUTC)
+        if not getattr(self, "timebaseConnected", False):
+            self.app.signals.system.timebaseChanged.connect(self.changeUnitTimeUTC)
+            self.timebaseConnected = True
 
     def storeConfig(self) -> None:
         config = self.app.config["WindowMain"]

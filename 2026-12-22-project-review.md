@@ -1,7 +1,7 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, including uncommitted changes for T-2 and T-3
+- Updated: 2026-12-22, including the third T-2/T-3 batch
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
@@ -35,7 +35,7 @@ Local checks ran on macOS with Python 3.14.
 | `ruff check src tests` | 1 error | Pass |
 | `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 60 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5596 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5578 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
@@ -172,25 +172,23 @@ Possible improvements:
 - Deprecation warnings from `mw4` are treated as errors.
 - Broken fixtures lead to errors.
 
-### T-2 Many tests have no explicit check (High, first batch done)
+### T-2 Many tests have no explicit check (High, three batches done)
 
 A test without a check produces coverage, but does not notice an error. At the start, 1395 of 5099 test
-functions (27 %) had no check. The eight worst files are now rewritten. A sample shows the effect: of 14
-errors that were put into the source on purpose, the old tests found 1, the new tests found all 14.
+functions (27 %) had no check. Three batches now cover 24 files.
 
-| | Before | After first batch |
-|---|---:|---:|
-| Test functions without check | 1395 | 964 of 4814 |
-| Test functions with a numbered name | 2232 | 1716 |
+The first batch rewrote 431 unchecked tests in eight files. The second batch rewrote another 209,
+the third batch rewrote 154, and the fourth batch rewrote 124. A mutation sample in the first batch found that the old tests caught 1 of
+14 inserted source errors, while the new tests caught all 14.
 
-**Action:** continue in batches of about eight files. Next: `test_horizonDraw.py`,
-`test_tabEnviron_Weather.py`, `test_mount.py`, `test_tabMount.py`, `test_measureW.py`,
-`test_devicePopupW.py`, `test_mainWindow.py` and `test_gCustomViewBox.py`.
+The remaining files are remeasured before the next batch. No source file is changed merely to make a
+test pass.
+The current count is 481 tests without an explicit check and 1147 numbered names, across 141 files.
 
-### T-3 Test names do not explain the case (Medium, first batch done)
+### T-3 Test names do not explain the case (Medium, three batches done)
 
 Handled together with T-2. Names follow `test_method_expectedBehavior`, cases with the same structure use
-`pytest.mark.parametrize`.
+`pytest.mark.parametrize`, and numbered names have been removed in all three completed batches.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -230,6 +228,9 @@ and none is corrected yet. The new tests do not fix the wrong behavior as correc
 | B-16 | `imageW.py:243, 247, 290` | Invalid images, disabled options and SOLVE status | **Corrected 2026-12-22** |
 | B-17 | `tabImage_Manage.py:135, 283, 325` | List display, filter preselection and focuser targets | **Corrected 2026-12-22** |
 | B-18 | `mountSettings.py:100, 168` | Horizon limit and switch preselection use wrong values | **Corrected 2026-12-22** |
+| B-19 | `gPlotBase.py:125` | `addIsoBasic` divides by `maxE - minE`; constant data raises NumPy warnings and can send invalid colors | Reported |
+| B-20 | `messageW.py` | `MessageWindow` ignores the supplied title and always uses “Message” | Reported |
+| B-21 | `videoBase.py` | Failed frame grabs exit `runnerVideo` without clearing `running` | Reported |
 
 ## 10. Repository hygiene
 
@@ -245,7 +246,8 @@ Size describes the scope of the change, not a duration.
 | Step | Findings | Size | Result |
 |---|---|---|---|
 | 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 2 | T-2 and T-3, next batches | Large | Tests notice errors |
+| 2 | B-19 and the fourth-batch source findings | Small | Constant ISO data is safe |
+| 3 | T-2 and T-3, fifth batch | Large | Tests notice errors |
 | 3 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
 | 4 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
 | 5 | Typed configuration with a schema version | Large | Defaults and migration in one place |
@@ -267,6 +269,7 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
+- T-2 and T-3 fourth batch: plot, seeing-weather, simulator, hemisphere, setting-device, image-stat, message and video test modules now have real checks and clear names
 - T-2 and T-3 third batch: satellite, astro, dome, weather, image and model test modules now have real checks and clear names
 - Dew point at 0% humidity is 0, without NumPy NaN warnings
 - T-2 and T-3 second batch: eight test modules now have real checks and clear names

@@ -1,235 +1,233 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
+import builtins
 import json
+import mw4.logic.drivers.environment.seeingWeather as seeingWeatherModule
 import pytest
-import requests
-import shutil
+from dataclasses import dataclass
 from mw4.logic.drivers.environment.seeingWeather import SeeingWeather
 from pathlib import Path
+from PySide6.QtTest import QSignalSpy
 from unittest import mock
 
 
 @pytest.fixture(autouse=True, scope="module")
-def function(makeApp):
-    class Test1:
-        status_code = 200
-
-        @staticmethod
-        def json():
-            return "test"
-
-    shutil.copy("tests/testData/meteoblue.data", "tests/work/data/meteoblue.data")
-
-    with mock.patch.object(requests, "get", return_value=Test1()):
-        func = SeeingWeather(app=makeApp())
-        yield func
+def seeingWeather(makeApp):
+    yield SeeingWeather(app=makeApp())
 
 
 @pytest.fixture(autouse=True)
-def resetState(function):
-    # Reset state mutated by individual tests so order does not matter.
-    function.data = {}
-    function.app.mwGlob["dataDir"] = Path("tests/work/data")
+def resetState(seeingWeather):
+    seeingWeather.data = {}
+    seeingWeather.running = False
+    seeingWeather.config.apiKey = "free"
+    seeingWeather.config.hostAddress = "my.meteoblue.com"
+    seeingWeather.app.isOnline = True
+    seeingWeather.app.mwGlob["dataDir"] = Path("tests/work/data")
     yield
 
 
-def test_properties(function):
-    with mock.patch.object(function, "pollSeeingData"):
-        function.keyAPI = "test"
-        assert function.keyAPI == "test"
-        function.online = True
-        assert function.online
+def test_startCommunicationPollsAndSubscribesToTimer(seeingWeather):
+    with mock.patch.object(seeingWeather, "pollSeeingData") as poll:
+        seeingWeather.startCommunication()
+        poll.assert_called_once_with()
+        seeingWeather.app.timeMgr.update3s.emit()
+
+    assert poll.call_count == 2
 
 
-def test_startCommunication_(function):
-    with mock.patch.object(function, "pollSeeingData"):
-        function.startCommunication()
+def test_stopCommunicationDisconnectsClearsAndEmits(seeingWeather):
+    disconnected = QSignalSpy(seeingWeather.signals.deviceDisconnected)
+    seeingWeather.running = True
+    seeingWeather.data = {"forecast": [1, 2]}
+    seeingWeather.app.timeMgr.update3s.connect(seeingWeather.pollSeeingData)
+
+    seeingWeather.stopCommunication()
+    seeingWeather.app.timeMgr.update3s.emit()
+
+    assert not seeingWeather.running
+    assert seeingWeather.data == {}
+    assert disconnected.count() == 1
+    assert disconnected.at(0) == [seeingWeather.config.deviceName]
 
 
-def test_stopCommunication_1(function):
-    function.running = True
-    function.app.timeMgr.update3s.connect(function.pollSeeingData)
-    function.stopCommunication()
-    assert not function.running
+@pytest.mark.parametrize(
+    ("fileExists", "fileContents", "initialData", "expectedData", "expectedUpdates"),
+    [
+        (False, "", {"old": True}, {"old": True}, 0),
+        (True, "{", {"old": True}, {"old": True}, 0),
+        (True, '{"seeing": 4}', {}, {"seeing": 4}, 1),
+    ],
+)
+def test_processSeeingDataLoadsValidJsonOnly(
+    seeingWeather, fileExists, fileContents, initialData, expectedData, expectedUpdates
+):
+    seeingWeather.data = initialData.copy()
+    updates = QSignalSpy(seeingWeather.signals.update)
+    fileHandle = mock.mock_open(read_data=fileContents)
 
-
-def test_processSeeingData_1(function):
-    with mock.patch.object(Path, "is_file", return_value=False):
-        function.processSeeingData()
-
-
-def test_processSeeingData_2(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/data")
     with (
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(
-            json, "load", return_value={}, side_effect=json.JSONDecodeError("test", "test", 0)
-        ),
+        mock.patch.object(Path, "is_file", return_value=fileExists),
+        mock.patch.object(builtins, "open", fileHandle),
     ):
-        function.processSeeingData()
+        seeingWeather.processSeeingData()
+
+    assert seeingWeather.data == expectedData
+    assert updates.count() == expectedUpdates
+    if fileExists:
+        fileHandle.assert_called_once_with(Path("tests/work/data") / "meteoblue.data")
 
 
-def test_processSeeingData_3(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/data")
+@dataclass
+class Response:
+    status_code: int
+    payload: object = None
+
+    def json(self):
+        return self.payload
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [(None, False), (Response(503), False), (Response(200, {"seeing": 8}), True)],
+)
+def test_runnerGetSeeingDataReportsHttpOutcome(seeingWeather, response, expected):
+    url = "http://localhost/data"
+    fileHandle = mock.mock_open()
+
     with (
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(json, "load", return_value={}),
+        mock.patch.object(seeingWeatherModule, "safeRequest", return_value=response) as request,
+        mock.patch.object(builtins, "open", fileHandle),
+        mock.patch.object(json, "dump") as dump,
     ):
-        function.processSeeingData()
+        result = seeingWeather.runnerGetSeeingData(url)
+
+    assert result is expected
+    request.assert_called_once_with("get", url, timeout=30)
+    if expected:
+        fileHandle.assert_called_once_with(Path("tests/work/data") / "meteoblue.data", "w+")
+        dump.assert_called_once_with({"seeing": 8}, fileHandle(), indent=4)
+    else:
+        fileHandle.assert_not_called()
+        dump.assert_not_called()
 
 
-def test_workerGetSeeingData_0(function):
-    class Test:
-        status_code = 300
+@pytest.mark.parametrize(
+    ("status", "wasRunning", "expectedRunning", "expectedConnected", "expectedDisconnected"),
+    [
+        (False, False, False, 0, 0),
+        (False, True, False, 0, 1),
+        (True, False, True, 1, 0),
+        (True, True, True, 0, 0),
+    ],
+)
+def test_sendStatusEmitsTransitionsAndProcessesOnlineData(
+    seeingWeather, status, wasRunning, expectedRunning, expectedConnected, expectedDisconnected
+):
+    connected = QSignalSpy(seeingWeather.signals.deviceConnected)
+    disconnected = QSignalSpy(seeingWeather.signals.deviceDisconnected)
+    seeingWeather.running = wasRunning
 
-    function.app.isOnline = False
-    with mock.patch.object(requests, "get", return_value=Test()):
-        function.runnerGetSeeingData("http://localhost")
+    with mock.patch.object(seeingWeather, "processSeeingData") as process:
+        seeingWeather.sendStatus(status)
 
-
-def test_workerGetSeeingData_1(function):
-    class Test:
-        status_code = 300
-
-    function.app.isOnline = True
-    with mock.patch.object(requests, "get", return_value=Test()):
-        function.runnerGetSeeingData("http://localhost")
-
-
-def test_workerGetSeeingData_3(function):
-    class Test:
-        status_code = 300
-
-    function.app.isOnline = True
-    with mock.patch.object(requests, "get", side_effect=OSError(), return_value=Test()):
-        function.runnerGetSeeingData("http://localhost")
-
-
-def test_workerGetSeeingData_4(function):
-    class Test:
-        status_code = 300
-
-    function.app.isOnline = True
-    with mock.patch.object(requests, "get", side_effect=TimeoutError(), return_value=Test()):
-        function.runnerGetSeeingData("http://localhost")
+    assert seeingWeather.running is expectedRunning
+    assert connected.count() == expectedConnected
+    assert disconnected.count() == expectedDisconnected
+    assert process.call_count == int(status)
+    if expectedConnected:
+        assert connected.at(0) == [seeingWeather.config.deviceName]
+    if expectedDisconnected:
+        assert disconnected.at(0) == [seeingWeather.config.deviceName]
 
 
-def test_workerGetSeeingData_5(function):
-    class Test:
-        status_code = 200
-
-        @staticmethod
-        def json():
-            return "test"
-
-    function.app.mwGlob["dataDir"] = Path("tests/work/data")
-    function.app.isOnline = True
-    with mock.patch.object(requests, "get", return_value=Test()):
-        function.runnerGetSeeingData("http://localhost")
-
-
-def test_sendStatus_1(function):
-    function.running = True
-    function.sendStatus(False)
-
-
-def test_sendStatus_2(function):
-    function.running = False
-    function.sendStatus(True)
-
-
-def test_getSeeingData_1(function):
+def test_getSeeingDataUsesFreshCacheWithoutStartingWorker(seeingWeather):
     with (
-        mock.patch.object(function, "loadingFileNeeded", return_value=False),
-        mock.patch.object(function, "processSeeingData"),
-        mock.patch.object(function, "sendStatus"),
-        mock.patch.object(function.threadPool, "start"),
+        mock.patch.object(seeingWeather, "loadingFileNeeded", return_value=False),
+        mock.patch.object(seeingWeather, "sendStatus") as sendStatus,
+        mock.patch.object(seeingWeatherModule, "startWorker") as startWorker,
     ):
-        function.getSeeingData("test")
+        seeingWeather.getSeeingData("https://example.test")
+
+    sendStatus.assert_called_once_with(True)
+    startWorker.assert_not_called()
 
 
-def test_getSeeingData_2(function):
+def test_getSeeingDataStartsWorkerWhenCacheNeedsRefresh(seeingWeather):
+    worker = object()
+    url = "https://example.test"
     with (
-        mock.patch.object(function, "loadingFileNeeded", return_value=True),
-        mock.patch.object(function, "processSeeingData"),
-        mock.patch.object(function, "sendStatus"),
-        mock.patch.object(function.threadPool, "start"),
+        mock.patch.object(seeingWeather, "loadingFileNeeded", return_value=True),
+        mock.patch.object(seeingWeather, "runnerGetSeeingData") as runner,
+        mock.patch.object(seeingWeatherModule, "startWorker", return_value=worker) as startWorker,
     ):
-        function.getSeeingData("test")
+        seeingWeather.getSeeingData(url)
+
+    assert seeingWeather.workerGetSeeingData is worker
+    startWorker.assert_called_once_with(
+        None,
+        seeingWeather.threadPool,
+        runner,
+        url,
+        resultMethod=seeingWeather.sendStatus,
+    )
 
 
-def test_loadingFileNeeded_1(function):
-    with mock.patch.object(Path, "is_file", return_value=False):
-        suc = function.loadingFileNeeded("test", 1)
-        assert suc
-
-
-def test_loadingFileNeeded_2(function):
+@pytest.mark.parametrize(
+    ("fileExists", "ageDays", "expected"),
+    [(False, None, True), (True, 0.01, False), (True, 0.5 / 24, True)],
+)
+def test_loadingFileNeededUsesHalfDayCacheThreshold(seeingWeather, fileExists, ageDays, expected):
+    daysOld = mock.patch.object(
+        seeingWeather.app.dReg.mount.instance.obsSite.loader, "days_old", return_value=ageDays
+    )
     with (
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(function.app.mount.obsSite.loader, "days_old", return_value=1),
+        mock.patch.object(Path, "is_file", return_value=fileExists),
+        daysOld as getAge,
     ):
-        suc = function.loadingFileNeeded("test", 1)
-        assert suc
+        needed = seeingWeather.loadingFileNeeded("meteoblue.data", 0.5)
+
+    assert needed is expected
+    assert getAge.call_count == int(fileExists)
 
 
-def test_loadingFileNeeded_3(function):
+@pytest.mark.parametrize(
+    ("apiKey", "icon", "isOnline"),
+    [
+        ("", "icon", True),
+        ("free", "", True),
+        ("free", "icon", False),
+    ],
+)
+def test_pollSeeingDataReportsOfflineWhenPrerequisiteIsMissing(
+    seeingWeather, apiKey, icon, isOnline
+):
+    seeingWeather.config.apiKey = apiKey
+    seeingWeather.b = icon
+    seeingWeather.app.isOnline = isOnline
+
     with (
-        mock.patch.object(Path, "is_file", return_value=True),
-        mock.patch.object(function.app.mount.obsSite.loader, "days_old", return_value=1),
+        mock.patch.object(seeingWeather, "sendStatus") as sendStatus,
+        mock.patch.object(seeingWeather, "getSeeingData") as getSeeingData,
     ):
-        suc = function.loadingFileNeeded("test", 25)
-        assert not suc
+        seeingWeather.pollSeeingData()
+
+    sendStatus.assert_called_once_with(False)
+    getSeeingData.assert_not_called()
 
 
-def test_pollSeeingData_1(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/assets")
-    function.apiKey = ""
-    function.pollSeeingData()
+def test_pollSeeingDataBuildsLocationAndApiUrl(seeingWeather):
+    seeingWeather.config.apiKey = "my-api-key"
+    seeingWeather.config.hostAddress = "weather.example"
+    seeingWeather.b = "icon-data"
+    expectedUrl = (
+        "http://weather.example/feed/seeing_json?lat="
+        f"{seeingWeather.location.latitude.degrees:1.2f}&"
+        f"lon={seeingWeather.location.longitude.degrees:1.2f}&tz=utc&apikey=icon-data"
+    )
 
+    with mock.patch.object(seeingWeather, "getSeeingData") as getSeeingData:
+        seeingWeather.pollSeeingData()
 
-def test_pollSeeingData_2(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/assets")
-    function.apiKey = "test"
-    function.b = "test"
-    function.app.isOnline = False
-    function.running = True
-    function.pollSeeingData()
-
-
-def test_pollSeeingData_3(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/assets")
-    function.apiKey = "test"
-    function.b = "test"
-    function.app.isOnline = True
-    function.pollSeeingData()
-
-
-def test_pollSeeingData_4(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/assets")
-    function.apiKey = "test"
-    function.b = "test"
-    function.app.isOnline = True
-    with mock.patch.object(function, "loadingFileNeeded", return_value=False):
-        function.pollSeeingData()
-
-
-def test_pollSeeingData_5(function):
-    function.app.mwGlob["dataDir"] = Path("tests/work/assets")
-    function.apiKey = "test"
-    function.b = "test"
-    function.app.isOnline = True
-    with (
-        mock.patch.object(function, "loadingFileNeeded", return_value=True),
-        mock.patch.object(function, "getSeeingData"),
-    ):
-        function.pollSeeingData()
-
-
-def test_sendStatus_3(function):
-    function.running = True
-    with mock.patch.object(function, "processSeeingData") as process:
-        function.sendStatus(True)
-        process.assert_called_once()
-    assert function.running
+    getSeeingData.assert_called_once_with(url=expectedUrl)

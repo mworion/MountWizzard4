@@ -122,6 +122,15 @@ def test_initConfig_setsWidgetsFromConfig(function, config, expected):
     assert [getattr(function.ui, key).isChecked() for key in CONFIG_KEYS] == expected
 
 
+def test_initConfig_connectsTimebaseChangeOnlyOnce(function):
+    function.timebaseConnected = False
+    with mock.patch.dict(function.app.config, {"WindowMain": {}}):
+        function.initConfig()
+        function.initConfig()
+
+    assert function.timebaseConnected is True
+
+
 def test_initConfig_updatesGuiOnTimebaseChange(function):
     with mock.patch.dict(function.app.config, {"WindowMain": {}}):
         function.initConfig()

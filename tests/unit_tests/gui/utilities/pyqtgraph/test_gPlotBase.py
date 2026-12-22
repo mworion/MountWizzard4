@@ -6,7 +6,6 @@ import numpy as np
 import pyqtgraph as pg
 import pytest
 from mw4.gui.utilities.pyqtgraph.gPlotBase import PlotBase
-from PySide6.QtWidgets import QApplication
 from unittest import mock
 
 
@@ -15,193 +14,215 @@ def module(qapp):
     yield
 
 
-def test_PlotBase():
-    PlotBase()
+def test_plotBaseInitializesConfiguredPlot():
+    plot = PlotBase()
+
+    assert len(plot.p) == 1
+    assert plot.p[0].getViewBox().state["mouseMode"] == pg.ViewBox.RectMode
+    assert not plot.p[0].getViewBox().menuEnabled()
+    assert plot.pen is not None
+    assert plot.brush is not None
 
 
-def test_LabelItemInitializesSizeHint():
+def test_labelItemInitializesSizeHint():
     labelItem = pg.LabelItem()
+
     assert pg.QtCore.Qt.SizeHint.PreferredSize in labelItem._sizeHint
 
 
-def test_PlotBase_colorChange():
-    p = PlotBase()
-    p.addBarItem()
-    p.colorChange()
+def test_colorChangeUpdatesPlotAndColorBarAxes():
+    plot = PlotBase()
+    plot.addBarItem()
+
+    plot.colorChange()
+
+    for plotItem in [plot.p[0], plot.barItem]:
+        for side in ("left", "top", "right", "bottom"):
+            axis = plotItem.getAxis(side)
+            assert axis.pen() == plot.pen
+            assert axis.textPen() == plot.pen
+    assert plot.backgroundBrush().color().alpha() == 0
 
 
-def test_PlotBase_setupItems():
-    p = PlotBase()
-    p.setupItems()
+@pytest.mark.parametrize("useExplicitPlot", [False, True])
+def test_addBarItemAddsHiddenColorBarToRequestedLayout(useExplicitPlot):
+    plot = PlotBase()
+    plotItem = plot.p[0] if useExplicitPlot else None
+
+    plot.addBarItem(interactive=True, plotItem=plotItem)
+
+    assert plot.barItem is not None
+    assert not plot.barItem.isVisible()
+    assert plot.barItem.interactive
+    assert plot.p[0].layout.itemAt(2, 5) is plot.barItem
 
 
-def test_PlotBase_addBarItem_1():
-    p = PlotBase()
-    p.addBarItem()
+def test_toPolarConvertsCardinalAzimuths():
+    x, y = PlotBase.toPolar([0, 90, 180, 270], [0, 0, 0, 0])
+
+    np.testing.assert_allclose(x, [0, 90, 0, -90], atol=1e-12)
+    np.testing.assert_allclose(y, [90, 0, -90, 0], atol=1e-12)
 
 
-def test_PlotBase_addBarItem_2():
-    p = PlotBase()
-    p.addBarItem(plotItem=p.p[0])
-
-
-def test_toPolar():
-    p = PlotBase()
-    az = [0, 90, 180, 270]
-    alt = [0, 0, 0, 0]
-    x, y = p.toPolar(az, alt)
-    assert len(x) == 4
-    assert len(y) == 4
-    assert round(x[0], 0) == 0
-    assert round(x[1], 0) == 90
-    assert round(x[2], 0) == 0
-    assert round(x[3], 0) == -90
-    assert round(y[0], 0) == 90
-    assert round(y[1], 0) == 0
-    assert round(y[2], 0) == -90
-    assert round(y[3], 0) == 0
-
-
-def test_findItemByName():
-    p = PlotBase()
+def test_findItemByNameReturnsMatchingItemOrNone():
+    plot = PlotBase()
     item = pg.TextItem()
-    item.nameStr = "test"
-    p.p[0].addItem(item)
-    assert item == p.findItemByName(p.p[0], "test")
+    item.nameStr = "target"
+    plot.p[0].addItem(item)
+
+    assert plot.findItemByName(plot.p[0], "target") is item
+    assert plot.findItemByName(plot.p[0], "missing") is None
 
 
-def test_PlotBase_drawHorizon_0():
-    p = PlotBase()
-    p.horizon = pg.PlotDataItem()
-    p.p.append(p.horizon)
-    p.drawHorizon([], plotItem=p.p[0])
+@pytest.mark.parametrize("polar", [False, True])
+def test_drawHorizonReplacesExistingOverlay(polar):
+    plot = PlotBase()
+    plotItem = plot.p[0]
+    plotItem.addItem(pg.PlotDataItem())
+
+    plot.drawHorizon([(10, 0), (20, 90), (30, 180)], polar=polar)
+    firstOverlay = plot.findItemByName(plotItem, "horizon")
+
+    plot.drawHorizon([(15, 0), (25, 90)], polar=polar)
+    overlays = [item for item in plotItem.items if getattr(item, "nameStr", None) == "horizon"]
+
+    assert firstOverlay is not None
+    assert firstOverlay not in plotItem.items
+    assert len(overlays) == 1
+    assert overlays[0].zValue() == -5
 
 
-def test_PlotBase_drawHorizon_1():
-    p = PlotBase()
-    p.horizon = pg.PlotDataItem()
-    p.p.append(p.horizon)
-    p.drawHorizon([])
+@pytest.mark.parametrize(
+    ("horizonPoints", "hasItems"),
+    [([], True), ([(10, 0), (20, 90)], False)],
+)
+def test_drawHorizonSkipsEmptyOrUninitializedPlot(horizonPoints, hasItems):
+    plot = PlotBase()
+    if hasItems:
+        plot.p[0].addItem(pg.PlotDataItem())
+
+    plot.drawHorizon(horizonPoints)
+
+    assert plot.findItemByName(plot.p[0], "horizon") is None
 
 
-def test_PlotBase_drawHorizon_2():
-    p = PlotBase()
-    p.horizon = pg.PlotDataItem()
-    p.p.append(p.horizon)
-    p.drawHorizon([(0, 0)])
+def test_drawHorizonUsesTheProvidedPlotItem():
+    plot = PlotBase()
+    otherWidget = PlotBase()
+    otherPlot = otherWidget.p[0]
+    otherPlot.addItem(pg.PlotDataItem())
+
+    plot.drawHorizon([(10, 0), (20, 90)], plotItem=otherPlot)
+
+    assert plot.findItemByName(plot.p[0], "horizon") is None
+    assert plot.findItemByName(otherPlot, "horizon") is not None
 
 
-def test_PlotBase_drawHorizon_3():
-    p = PlotBase()
-    p.horizon = pg.PlotDataItem()
-    p.p.append(p.horizon)
-    p.p[0].addItem(pg.PlotDataItem())
-    p.drawHorizon([(0, 0), (1, 1)])
+def test_addIsoBasicAddsNamedIsocurvesAndProcessesEvents():
+    plot = PlotBase()
+    values = np.arange(100, dtype=float).reshape(10, 10)
+
+    with mock.patch("mw4.gui.utilities.pyqtgraph.gPlotBase.QApplication.processEvents") as events:
+        plot.addIsoBasic(plot.p[0], values, levels=3)
+
+    items = [item for item in plot.p[0].items if isinstance(item, pg.IsocurveItem)]
+    assert len(items) == 3
+    assert all(item.nameStr == "iso" for item in items)
+    assert all(item.zValue() == 10 for item in items)
+    assert events.call_count == 3
 
 
-def test_PlotBase_drawHorizon_4():
-    p = PlotBase()
-    p.horizon = pg.PlotDataItem()
-    p.p.append(p.horizon)
-    p.p[0].addItem(pg.PlotDataItem())
-    p.drawHorizon([(0, 0), (1, 1)], polar=True)
+@pytest.mark.parametrize(
+    ("rangeX", "rangeY", "expectedShape"),
+    [
+        (None, None, (90, 360)),
+        (np.array([0, 180, 360]), np.array([0, 45, 90]), (3, 3)),
+        (np.array([0, 1, 2]), np.array([0, 1]), (2, 3)),
+    ],
+)
+def test_addIsoItemInterpolatesAndForwardsGrid(rangeX, rangeY, expectedShape):
+    plot = PlotBase()
+    x = np.array([0, 2, 0, 2])
+    y = np.array([0, 0, 1, 1])
+    z = np.array([0, 2, 1, 3])
+
+    with mock.patch.object(plot, "addIsoBasic") as addIsoBasic:
+        plot.addIsoItem(x, y, z, rangeX=rangeX, rangeY=rangeY, levels=4)
+
+    addIsoBasic.assert_called_once()
+    args, kwargs = addIsoBasic.call_args
+    assert args[0] is plot.p[0]
+    assert args[1].shape == expectedShape
+    assert np.isfinite(args[1]).all()
+    assert args[2] == 4
+    assert kwargs == {}
 
 
-def test_PlotBase_drawHorizon_5():
-    """drawHorizon must check plotItem.items, not always self.p[0].items."""
-    p = PlotBase()
-    p2 = PlotBase()
-    target = p2.p[0]
-    target.addItem(pg.PlotDataItem())  # target has items; p.p[0] has none
-    p.drawHorizon([(0, 0), (1, 1)], plotItem=target)
+def test_addIsoItemHorizonMirrorsPointsAndUsesAbsoluteErrors():
+    plot = PlotBase()
+    azimuth = np.array([10, 20])
+    altitude = np.array([30, 40])
+    errors = np.array([-2, 3])
+    target = pg.PlotItem()
+
+    with mock.patch.object(plot, "addIsoItem") as addIsoItem:
+        plot.addIsoItemHorizon(azimuth, altitude, errors, plotItem=target, levels=5)
+
+    args, kwargs = addIsoItem.call_args
+    np.testing.assert_array_equal(args[0], [-350, -340, 10, 20, 370, 380])
+    np.testing.assert_array_equal(args[1], [30, 40, 30, 40, 30, 40])
+    np.testing.assert_array_equal(args[2], [2, 3, 2, 3, 2, 3])
+    assert kwargs == {"plotItem": target, "levels": 5}
 
 
-def test_addIsoBasic_1():
-    p = PlotBase()
-    np.random.uniform(low=10, high=350, size=(50,))
-    np.random.uniform(low=15, high=85, size=(50,))
-    err = np.random.uniform(low=5, high=15, size=(50,))
-    with mock.patch.object(QApplication, "processEvents"):
-        p.addIsoBasic(p.p[0], err, levels=1)
+def test_addIsoItemUsesProvidedPlotItem():
+    plot = PlotBase()
+    target = pg.PlotItem()
 
-
-def test_addIsoBasic_nameStr():
-    """nameStr must be set on the IsocurveItem (pd), not on the pg module."""
-    p = PlotBase()
-    err = np.random.uniform(low=5, high=15, size=(10, 10))
-    with mock.patch.object(QApplication, "processEvents"):
-        p.addIsoBasic(p.p[0], err, levels=1)
-    item = p.findItemByName(p.p[0], "iso")
-    assert item is not None
-    assert not hasattr(pg, "nameStr")
-
-
-def test_addIsoItem_1():
-    p = PlotBase()
-    az = np.random.uniform(low=10, high=350, size=(50,))
-    alt = np.random.uniform(low=15, high=85, size=(50,))
-    err = np.random.uniform(low=5, high=15, size=(50,))
-    with mock.patch.object(p, "addIsoBasic"):
-        p.addIsoItem(az, alt, err)
-
-
-def test_addIsoItem_2():
-    p = PlotBase()
-    az = np.random.uniform(low=10, high=350, size=(50,))
-    alt = np.random.uniform(low=15, high=85, size=(50,))
-    err = np.random.uniform(low=5, high=15, size=(50,))
-    with mock.patch.object(p, "addIsoBasic") as m:
-        p.addIsoItem(
-            az,
-            alt,
-            err,
-            plotItem=p.p[0],
-            rangeX=np.linspace(0, 360, 36),
-            rangeY=np.linspace(0, 90, 9),
+    with mock.patch.object(plot, "addIsoBasic") as addIsoBasic:
+        plot.addIsoItem(
+            np.array([0, 2, 0, 2]),
+            np.array([0, 0, 1, 1]),
+            np.array([0, 2, 1, 3]),
+            plotItem=target,
+            rangeX=np.array([0, 1, 2]),
+            rangeY=np.array([0, 1]),
         )
-        m.assert_called_once()
+
+    assert addIsoBasic.call_args.args[0] is target
 
 
-def test_PlotBase_setGrid_0():
-    p = PlotBase()
-    p.setGrid(np.array([0, 1, 2]), plotItem=p.p[0])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("useExplicitPlot", [False, True])
+def test_setGridAddsRingsLabelsAndCardinalDirections(reverse, useExplicitPlot):
+    plot = PlotBase()
+    plotItem = plot.p[0] if not useExplicitPlot else pg.PlotItem()
+
+    plot.setGrid(np.array([0, 30]), plotItem=plotItem if useExplicitPlot else None, reverse=reverse)
+
+    ellipses = [
+        item for item in plotItem.items if isinstance(item, pg.QtWidgets.QGraphicsEllipseItem)
+    ]
+    labels = [item for item in plotItem.items if isinstance(item, pg.TextItem)]
+    expectedEllipseCount = 9 if reverse else 7
+    assert len(ellipses) == expectedEllipseCount
+    assert len(labels) == (7 if not reverse else 8) + 8
+    assert sum(item.toPlainText() in {"N", "E", "S", "W"} for item in labels) == 4
 
 
-def test_PlotBase_setGrid_1():
-    p = PlotBase()
-    p.setGrid(np.array([0, 1, 2]))
+@pytest.mark.parametrize("useExplicitPlot", [False, True])
+def test_plotLocAddsThreeMarkersAtLatitude(useExplicitPlot):
+    plot = PlotBase()
+    plotItem = plot.p[0] if not useExplicitPlot else pg.PlotItem()
 
+    plot.plotLoc(47, plotItem=plotItem if useExplicitPlot else None)
 
-def test_PlotBase_setGrid_2():
-    p = PlotBase()
-    p.setGrid(np.array([0, 1, 2]), reverse=True)
-
-
-def test_plotLoc_1():
-    p = PlotBase()
-    p.plotLoc(47)
-
-
-def test_plotLoc_2():
-    p = PlotBase()
-    p.plotLoc(47, plotItem=p.p[0])
-
-
-def test_addIsoItemHorizon_1():
-    p = PlotBase()
-    az = np.random.uniform(low=10, high=350, size=(50,))
-    alt = np.random.uniform(low=15, high=85, size=(50,))
-    err = np.random.uniform(low=5, high=15, size=(50,))
-    with mock.patch.object(p, "addIsoItem") as m:
-        p.addIsoItemHorizon(az, alt, err)
-        assert m.called
-
-
-def test_addIsoItemHorizon_2():
-    p = PlotBase()
-    az = np.random.uniform(low=10, high=350, size=(50,))
-    alt = np.random.uniform(low=15, high=85, size=(50,))
-    err = np.random.uniform(low=5, high=15, size=(50,))
-    with mock.patch.object(p, "addIsoItem") as m:
-        p.addIsoItemHorizon(az, alt, err, plotItem=p.p[0], levels=5)
-        assert m.called
+    markers = [
+        item for item in plotItem.items if isinstance(item, pg.QtWidgets.QGraphicsEllipseItem)
+    ]
+    assert len(markers) == 3
+    assert all(item.pos().x() == 0 and item.pos().y() == 43 for item in markers)
+    if useExplicitPlot:
+        assert not any(
+            isinstance(item, pg.QtWidgets.QGraphicsEllipseItem) for item in plot.p[0].items
+        )

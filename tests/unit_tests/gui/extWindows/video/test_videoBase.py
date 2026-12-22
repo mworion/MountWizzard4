@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import cv2
-import mw4.gui.extWindows.video.videoBase
 import numpy as np
 import pytest
+from mw4.gui.extWindows.video import videoBase
 from mw4.gui.extWindows.video.videoBase import VideoWindowBase
 from mw4.gui.utilities.nativeQt.qtInputDialog import MWInputDialog
 from mw4.gui.utilities.qtMain import MWidget
 from PySide6.QtGui import QCloseEvent, QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QSizePolicy
 from unittest import mock
 
 
@@ -20,221 +20,377 @@ def function(qapp, makeApp):
     QApplication.processEvents()
 
 
-def test_closeEvent_1(function):
-    with mock.patch.object(function, "stopVideo"), mock.patch.object(MWidget, "closeEvent"):
-        function.closeEvent(QCloseEvent)
+def test_closeEvent_stopsVideoAndClosesBase(function):
+    event = QCloseEvent()
+    with (
+        mock.patch.object(function, "stopVideo") as stopVideo,
+        mock.patch.object(MWidget, "closeEvent") as closeEvent,
+    ):
+        function.closeEvent(event)
+
+    stopVideo.assert_called_once()
+    closeEvent.assert_called_once_with(event)
 
 
-def test_colorChange(function):
-    function.colorChange()
+def test_colorChange_appliesCurrentStyle(function):
+    with mock.patch.object(function, "setStyleSheet") as setStyle:
+        function.colorChange()
+    setStyle.assert_called_once_with(function.mw4Style)
 
 
-def test_showWindow_1(function):
-    with mock.patch.object(function, "show"):
+def test_showWindow_connectsControlsAndApplicationSignals(function):
+    with (
+        mock.patch.object(function, "show") as show,
+        mock.patch.object(function, "checkAuth") as checkAuth,
+    ):
         function.showWindow()
 
+    show.assert_called_once()
+    checkAuth.assert_called_once()
+    assert function.ui.videoStop.property("run") == "true"
+    with mock.patch.object(function, "startVideo") as startVideo:
+        function.ui.videoStart.click()
+    startVideo.assert_called_once()
 
-def test_sendImage_1(function):
-    function.capture = cv2.VideoCapture()
-    function.running = False
-    with mock.patch.object(cv2, "cvtColor", return_value=np.ones((10, 10, 1))):
-        function.sendImage()
+    with mock.patch.object(function, "stopVideo") as stopVideo:
+        function.ui.videoStop.click()
+        function.ui.videoSource.setCurrentIndex(1)
+    assert stopVideo.call_count == 2
+
+    with mock.patch.object(function, "restartVideo") as restartVideo:
+        function.ui.frameRate.setCurrentIndex(1)
+    restartVideo.assert_called_once()
+
+    with mock.patch.object(function, "authPopup") as authPopup:
+        function.ui.authPopup.click()
+    authPopup.assert_called_once()
+
+    with mock.patch.object(function, "colorChange") as colorChange:
+        function.app.signals.ui.colorChange.emit()
+    colorChange.assert_called_once()
+
+    with mock.patch.object(function, "count") as count:
+        function.app.timeMgr.update0_1s.emit()
+    count.assert_called_once()
 
 
-def test_sendImage_2(function):
-    function.capture = cv2.VideoCapture()
-    function.running = False
+@pytest.mark.parametrize("running", [False, True])
+def test_sendImage_convertsFrameAndEmitsOnlyWhileRunning(function, running):
+    frame = np.arange(12, dtype=np.uint8).reshape((2, 2, 3))
+    image = QImage(2, 2, QImage.Format.Format_RGB32)
+    function.capture = mock.Mock()
+    function.capture.retrieve.return_value = (True, frame)
+    function.running = running
     received = []
 
-    def record(*args):
-        received.append(args)
+    def recordImage(receivedImage):
+        received.append(receivedImage)
 
-    function.msg.connect(record)
+    function.pixmapReady.connect(recordImage)
     try:
-        with mock.patch.object(
-            cv2, "cvtColor", return_value=np.ones((10, 10, 1)), side_effect=cv2.error
+        with (
+            mock.patch.object(videoBase.cv2, "cvtColor", return_value=frame) as convert,
+            mock.patch.object(
+                videoBase.qimage2ndarray, "array2qimage", return_value=image
+            ) as arrayToImage,
         ):
             function.sendImage()
     finally:
-        function.msg.disconnect(record)
-    assert received[-1][2] == "Compatibility"
-    assert isinstance(received[-1][3], str)
+        function.pixmapReady.disconnect(recordImage)
+
+    function.capture.retrieve.assert_called_once()
+    convert.assert_called_once_with(frame, cv2.COLOR_BGR2RGB)
+    arrayToImage.assert_called_once()
+    if running:
+        assert len(received) == 1
+        assert received[0] == image
+    else:
+        assert received == []
 
 
-def test_sendImage_3(function):
-    function.capture = cv2.VideoCapture()
-    function.running = True
-    with mock.patch.object(cv2, "cvtColor", return_value=np.ones((10, 10, 1))):
-        function.sendImage()
+def test_sendImage_emitsCompatibilityMessageWhenConversionFails(function):
+    function.capture = mock.Mock()
+    function.capture.retrieve.return_value = (True, np.zeros((1, 1, 3), dtype=np.uint8))
+    messages = []
+
+    def callback(*args):
+        messages.append(args)
+
+    function.msg.connect(callback)
+    try:
+        with mock.patch.object(videoBase.cv2, "cvtColor", side_effect=cv2.error("unsupported")):
+            function.sendImage()
+    finally:
+        function.msg.disconnect(callback)
+
+    assert len(messages) == 1
+    assert messages[0][:3] == (2, "Video", "Compatibility")
+    assert "unsupported" in messages[0][3]
 
 
-def test_count(function):
+def test_count_incrementsRunningCounter(function):
     function.runningCounter = 0
     function.count()
     assert function.runningCounter == 1
 
 
-def test_workerVideoStream_0(function):
-    capture = mock.MagicMock()
-    capture.isOpened.return_value = True
-    capture.open.side_effect = cv2.error
+@pytest.mark.parametrize(
+    ("error", "messageType"),
+    [
+        (cv2.error("camera failure"), "Camera error"),
+        (OSError("camera failure"), "Camera error"),
+        (AttributeError("camera failure"), "Camera error"),
+        (RuntimeError("camera failure"), "Camera error"),
+    ],
+)
+def test_runnerVideo_reportsOpenFailuresAndStops(function, error, messageType):
+    capture = mock.Mock()
+    capture.open.side_effect = error
     function.capture = capture
     function.running = True
-    function.runnerVideo("test", 1)
-    assert not function.running
+    messages = []
+
+    def callback(*args):
+        messages.append(args)
+
+    function.msg.connect(callback)
+    try:
+        function.runnerVideo("camera", 2)
+    finally:
+        function.msg.disconnect(callback)
+
+    assert function.running is False
+    capture.open.assert_called_once_with("camera")
+    capture.release.assert_not_called()
+    assert messages[0][:3] == (2, "Video", messageType)
 
 
-def test_workerVideoStream_1(function):
-    capture = mock.MagicMock()
-    capture.isOpened.return_value = True
-    capture.open.side_effect = OSError
-    function.capture = capture
-    function.running = True
-    function.runnerVideo("test", 1)
-    assert not function.running
-
-
-def test_workerVideoStream_2(function):
-    capture = mock.MagicMock()
+def test_runnerVideo_reportsUnavailableSourceAndStops(function):
+    capture = mock.Mock()
     capture.isOpened.return_value = False
     function.capture = capture
     function.running = True
-    function.runnerVideo("test", 1)
-    assert not function.running
+    messages = []
+
+    def callback(*args):
+        messages.append(args)
+
+    function.msg.connect(callback)
+    try:
+        function.runnerVideo("camera", 2)
+    finally:
+        function.msg.disconnect(callback)
+
+    assert function.running is False
+    capture.open.assert_called_once_with("camera")
+    capture.release.assert_not_called()
+    assert messages == [(2, "Video", "Camera", "camera not available")]
 
 
-def test_workerVideoStream_3(function):
-    capture = mock.MagicMock()
+def test_runnerVideo_grabsFramesAtConfiguredRateAndReleasesCapture(function):
+    capture = mock.Mock()
     capture.isOpened.return_value = True
-    capture.grab.return_value = False
-    function.running = True
-    function.capture = capture
-    with mock.patch.object(function, "sendImage"):
-        function.runnerVideo("test", 1)
+    grabCount = 0
 
-
-def test_workerVideoStream_4(function):
-    def grabSideEffect():
-        function.running = False
-        return True
-
-    capture = mock.MagicMock()
-    capture.isOpened.return_value = True
-    capture.grab.side_effect = grabSideEffect
-    function.running = True
-    function.capture = capture
-    with mock.patch.object(function, "sendImage"):
-        function.runnerVideo("test", 1)
-
-
-def test_startVideoStream_1(function):
-    function.user = "1"
-    function.password = "1"
-    function.ui.videoURL.setText("")
-    with mock.patch.object(function.threadPool, "start"):
-        function.startVideo()
-
-
-def test_startVideoStream_2(function):
-    function.user = ""
-    function.password = ""
-    function.ui.videoURL.setText("test")
-    with mock.patch.object(function.threadPool, "start"):
-        function.startVideo()
-        function.workerVideo.release()
-
-
-def test_stopVideoStream_1(function):
-    function.stopVideo()
-
-
-def test_restartVideo(function):
-    with (
-        mock.patch.object(function, "stopVideo") as mockStop,
-        mock.patch.object(function, "startVideo") as mockStart,
-        mock.patch.object(
-            mw4.gui.extWindows.video.videoBase.QTimer,
-            "singleShot",
-            staticmethod(lambda ms, cb: cb()),
-        ),
-    ):
-        function.restartVideo()
-    mockStop.assert_called_once()
-    mockStart.assert_called_once()
-
-
-def test_receivedImage_1(function):
-    image = QImage(100, 100, QImage.Format.Format_RGB32)
-    function.running = False
-    function.receivedImage(image)
-
-
-def test_receivedImage_2(function):
-    image = QImage(100, 100, QImage.Format.Format_RGB32)
-    function.running = True
-    function.receivedImage(image)
-
-
-def test_receivedImage_clearsOnNone(function):
-    function.running = True
-    with mock.patch.object(function.ui.video, "clear") as clear:
-        function.receivedImage(None)
-    clear.assert_called_once()
-
-
-def test_receivedImage_is_registered_qobject_slot(function):
-    methodSignatures = [
-        bytes(function.metaObject().method(index).methodSignature())
-        for index in range(function.metaObject().methodCount())
-    ]
-    assert any(signature.startswith(b"receivedImage(") for signature in methodSignatures)
-
-
-def test_checkAuth(function):
-    function.checkAuth()
-
-
-def test_authPopup_1(function):
-    function.user = "test"
-    function.password = "test"
-    with (
-        mock.patch.object(function, "checkAuth"),
-        mock.patch.object(function, "restartVideo"),
-        mock.patch.object(MWInputDialog, "getText", return_value=("test", False)),
-    ):
-        function.authPopup()
-        assert function.user == "test"
-        assert function.password == "test"
-
-
-def test_authPopup_2(function):
-    function.user = "test"
-    function.password = "test"
-    with (
-        mock.patch.object(function, "checkAuth"),
-        mock.patch.object(function, "restartVideo"),
-        mock.patch.object(MWInputDialog, "getText", return_value=("test1", True)),
-    ):
-        function.authPopup()
-        assert function.user == "test1"
-        assert function.password == "test1"
-
-
-def test_workerVideoStream_5(function):
-    state = {"calls": 0}
-
-    def grabSideEffect():
-        state["calls"] += 1
-        function.runningCounter = 1
-        if state["calls"] > 1:
+    def grabFrame():
+        nonlocal grabCount
+        grabCount += 1
+        function.count()
+        if grabCount == 3:
             function.running = False
         return True
 
-    capture = mock.MagicMock()
-    capture.isOpened.return_value = True
-    capture.grab.side_effect = grabSideEffect
-    function.running = True
+    capture.grab.side_effect = grabFrame
     function.capture = capture
+    function.running = True
+    function.runningCounter = 15
     with mock.patch.object(function, "sendImage") as sendImage:
-        function.runnerVideo("test", 2)
-        sendImage.assert_not_called()
+        function.runnerVideo("camera", 2)
+
+    capture.open.assert_called_once_with("camera")
+    assert function.runningCounter == 3
+    assert grabCount == 3
+    sendImage.assert_called_once()
+    capture.release.assert_called_once()
+
+
+def test_runnerVideo_stopsWhenFrameGrabFails(function):
+    capture = mock.Mock()
+    capture.isOpened.return_value = True
+    capture.grab.return_value = False
+    function.capture = capture
+    function.running = True
+
+    with mock.patch.object(function, "sendImage") as sendImage:
+        function.runnerVideo("camera", 2)
+
+    sendImage.assert_not_called()
+    capture.release.assert_called_once()
+    assert function.running is True
+
+
+@pytest.mark.parametrize(
+    ("url", "user", "password", "sourceIndex", "frameRateIndex", "expectedSource", "rate"),
+    [
+        ("camera", "user", "pass", 0, 1, "rtsp://user:pass@camera", 5),
+        ("http://camera", "", "", 3, 4, "http://camera", 50),
+        ("", "", "", 1, 0, "http://", 2),
+    ],
+)
+def test_startVideo_startsSelectedSource(
+    function, url, user, password, sourceIndex, frameRateIndex, expectedSource, rate
+):
+    function.ui.videoURL.setText(url)
+    function.ui.videoSource.setCurrentIndex(sourceIndex)
+    function.ui.frameRate.setCurrentIndex(frameRateIndex)
+    function.user = user
+    function.password = password
+    function.workerVideo = None
+    capture = mock.Mock()
+    worker = object()
+    with (
+        mock.patch.object(videoBase.cv2, "VideoCapture", return_value=capture) as videoCapture,
+        mock.patch.object(videoBase, "startWorker", return_value=worker) as startWorker,
+    ):
+        function.startVideo()
+
+    videoCapture.assert_called_once_with()
+    capture.setExceptionMode.assert_called_once_with(True)
+    startWorker.assert_called_once_with(
+        None, function.threadPool, function.runnerVideo, expectedSource, rate
+    )
+    assert function.capture is capture
+    assert function.workerVideo is worker
+    assert function.running is True
+    assert function.ui.videoStart.property("run") == "true"
+    assert function.ui.videoStop.property("run") == "false"
+
+
+def test_startVideo_withoutUrlAndDefaultSourceDoesNothing(function):
+    function.ui.videoURL.setText("")
+    function.ui.videoSource.setCurrentIndex(0)
+    with (
+        mock.patch.object(videoBase.cv2, "VideoCapture") as videoCapture,
+        mock.patch.object(videoBase, "startWorker") as startWorker,
+    ):
+        function.startVideo()
+
+    videoCapture.assert_not_called()
+    startWorker.assert_not_called()
+
+
+def test_stopVideo_stopsAndEmitsClearSignal(function):
+    function.running = True
+    received = []
+
+    def callback(image):
+        received.append(image)
+
+    function.pixmapReady.connect(callback)
+    with mock.patch.object(videoBase, "changeStyleDynamic") as changeStyle:
+        function.stopVideo()
+    function.pixmapReady.disconnect(callback)
+
+    assert function.running is False
+    assert received == [None]
+    assert changeStyle.call_args_list == [
+        mock.call(function.ui.videoStart, "run", "false"),
+        mock.call(function.ui.videoStop, "run", "true"),
+    ]
+
+
+def test_restartVideo_stopsBeforeSchedulingRestart(function):
+    calls = []
+    with (
+        mock.patch.object(function, "stopVideo") as stopVideo,
+        mock.patch.object(function, "startVideo") as startVideo,
+        mock.patch.object(
+            videoBase.QTimer,
+            "singleShot",
+            side_effect=lambda delay, callback: calls.append((delay, callback)),
+        ) as singleShot,
+    ):
+        function.restartVideo()
+
+    stopVideo.assert_called_once()
+    singleShot.assert_called_once()
+    assert calls[0][0] == 1000
+    calls[0][1]()
+    startVideo.assert_called_once()
+
+
+@pytest.mark.parametrize(("imageIsNone", "running"), [(True, True), (False, False)])
+def test_receivedImage_clearsViewWhenNoDisplayableImage(function, imageIsNone, running):
+    image = None if imageIsNone else QImage(10, 10, QImage.Format.Format_RGB32)
+    function.running = running
+    with mock.patch.object(function.ui.video, "clear") as clear:
+        function.receivedImage(image)
+    clear.assert_called_once()
+
+
+def test_receivedImage_displaysImageWhileRunning(function):
+    image = QImage(10, 10, QImage.Format.Format_RGB32)
+    function.running = True
+    with (
+        mock.patch.object(function.ui.video, "width", return_value=100),
+        mock.patch.object(function.ui.video, "height", return_value=80),
+        mock.patch.object(function.ui.video, "setSizePolicy") as setSizePolicy,
+        mock.patch.object(function.ui.video, "setPixmap") as setPixmap,
+    ):
+        function.receivedImage(image)
+
+    setSizePolicy.assert_called_once_with(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+    pixmap = setPixmap.call_args.args[0]
+    assert not pixmap.isNull()
+    assert pixmap.width() == 100
+    assert pixmap.height() == 80
+
+
+def test_receivedImage_isRegisteredQtSlot(function):
+    signatures = [
+        bytes(function.metaObject().method(index).methodSignature())
+        for index in range(function.metaObject().methodCount())
+    ]
+    assert any(signature.startswith(b"receivedImage(") for signature in signatures)
+
+
+@pytest.mark.parametrize(
+    ("user", "password", "expected"), [("", "", False), ("user", "pass", True)]
+)
+def test_checkAuth_setsAuthenticationStyle(function, user, password, expected):
+    function.user = user
+    function.password = password
+    with mock.patch.object(videoBase, "changeStyleDynamic") as changeStyle:
+        function.checkAuth()
+    changeStyle.assert_called_once_with(function.ui.authPopup, "run", expected)
+
+
+@pytest.mark.parametrize(
+    ("responses", "expectedUser", "expectedPassword", "restart"),
+    [
+        ([("newUser", False), ("newPass", True)], "oldUser", "oldPass", False),
+        ([("newUser", True), ("newPass", False)], "oldUser", "oldPass", False),
+        ([("newUser", True), ("newPass", True)], "newUser", "newPass", True),
+    ],
+)
+def test_authPopup_updatesCredentialsOnlyWhenBothDialogsAccepted(
+    function, responses, expectedUser, expectedPassword, restart
+):
+    function.user = "oldUser"
+    function.password = "oldPass"
+    with (
+        mock.patch.object(MWInputDialog, "getText", side_effect=responses) as getText,
+        mock.patch.object(function, "checkAuth") as checkAuth,
+        mock.patch.object(function, "restartVideo") as restartVideo,
+    ):
+        function.authPopup()
+
+    assert getText.call_count == 2
+    assert function.user == expectedUser
+    assert function.password == expectedPassword
+    if restart:
+        checkAuth.assert_called_once()
+        restartVideo.assert_called_once()
+    else:
+        checkAuth.assert_not_called()
+        restartVideo.assert_not_called()

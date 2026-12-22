@@ -21,12 +21,12 @@ def function(makeApp):
 #
 
 
-def test_webInterfaceStat_1(function):
+def test_webInterfaceStat_variantA(function):
     function.webInterfaceStat = False
     assert not function.webInterfaceStat
 
 
-def test_webInterfaceStat_2(function):
+def test_webInterfaceStat_variantB(function):
     function.webInterfaceStat = True
     assert function.webInterfaceStat
 
@@ -123,18 +123,18 @@ def test_Setting_UTCExpire(function):
     assert function.UTCExpire == 67
 
 
-def test_Setting_gpsSynced_1(function):
+def test_Setting_gpsSynced_variantA(function):
     function.gpsSynced = True
     assert function.gpsSynced
 
 
-def test_Setting_addressLanMAC_1(function):
+def test_Setting_addressLanMAC_variantA(function):
     value = "00:00:00:00:00:00"
     function.addressLanMAC = "00:00:00:00:00:00"
     assert function.addressLanMAC == value
 
 
-def test_Setting_addressWirelessMAC_1(function):
+def test_Setting_addressWirelessMAC_variantA(function):
     value = "00:00:00:00:00:00"
     function.addressWirelessMAC = "00:00:00:00:00:00"
     assert function.addressWirelessMAC == value
@@ -209,7 +209,7 @@ def test_Setting_parse_ok(function):
     assert suc
 
 
-def test_Setting_parse_ok_1(function):
+def test_Setting_parse_ok_variantA(function):
     response = [
         "15",
         "1",
@@ -240,7 +240,7 @@ def test_Setting_parse_ok_1(function):
     assert suc
 
 
-def test_Setting_parse_ok_2(function, makeApp):
+def test_Setting_parse_ok_variantB(function, makeApp):
     mount = makeApp().mount
     mount.firmware.vString = Version("2.16.00")
     sett = Setting(mount)
@@ -921,7 +921,7 @@ def test_Setting_setSlewRate_not_ok4(function, makeApp):
         assert not suc
 
 
-def test_setSlewSpeedMax_1(function, makeApp):
+def test_setSlewSpeedMax_variantA(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -930,7 +930,7 @@ def test_setSlewSpeedMax_1(function, makeApp):
         assert suc
 
 
-def test_setSlewSpeedMax_2(function, makeApp):
+def test_setSlewSpeedMax_variantB(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -939,7 +939,7 @@ def test_setSlewSpeedMax_2(function, makeApp):
         assert not suc
 
 
-def test_setSlewSpeedHigh_1(function, makeApp):
+def test_setSlewSpeedHigh_variantA(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -948,7 +948,7 @@ def test_setSlewSpeedHigh_1(function, makeApp):
         assert suc
 
 
-def test_setSlewSpeedHigh_2(function, makeApp):
+def test_setSlewSpeedHigh_variantB(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -957,7 +957,7 @@ def test_setSlewSpeedHigh_2(function, makeApp):
         assert not suc
 
 
-def test_setSlewSpeedMed_1(function, makeApp):
+def test_setSlewSpeedMed_variantA(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -966,7 +966,7 @@ def test_setSlewSpeedMed_1(function, makeApp):
         assert suc
 
 
-def test_setSlewSpeedMed_2(function, makeApp):
+def test_setSlewSpeedMed_variantB(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -975,7 +975,7 @@ def test_setSlewSpeedMed_2(function, makeApp):
         assert not suc
 
 
-def test_setSlewSpeedLow_1(function, makeApp):
+def test_setSlewSpeedLow_variantA(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -984,7 +984,7 @@ def test_setSlewSpeedLow_1(function, makeApp):
         assert suc
 
 
-def test_setSlewSpeedLow_2(function, makeApp):
+def test_setSlewSpeedLow_variantB(function, makeApp):
     setting = Setting(makeApp().mount)
     response = []
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
@@ -1027,7 +1027,7 @@ def test_ObsSite_setUnattendedFlip_not_ok1(function, makeApp):
 #
 
 
-def test_setDirectWeatherUpdateType_3(function, makeApp):
+def test_setDirectWeatherUpdateType_variantC(function, makeApp):
     setting = Setting(makeApp().mount)
 
     response = ["1"]
@@ -1037,7 +1037,7 @@ def test_setDirectWeatherUpdateType_3(function, makeApp):
         assert suc
 
 
-def test_setDirectWeatherUpdateType_4(function, makeApp):
+def test_setDirectWeatherUpdateType_variantD(function, makeApp):
     setting = Setting(makeApp().mount)
 
     response = ["1"]
@@ -1047,7 +1047,7 @@ def test_setDirectWeatherUpdateType_4(function, makeApp):
         assert not suc
 
 
-def test_setDirectWeatherUpdateType_5(function, makeApp):
+def test_setDirectWeatherUpdateType_variantE(function, makeApp):
     setting = Setting(makeApp().mount)
 
     response = ["1"]

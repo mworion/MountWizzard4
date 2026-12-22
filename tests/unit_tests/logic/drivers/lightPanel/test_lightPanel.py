@@ -22,43 +22,43 @@ def test_properties(function):
     assert function.deviceName == "test"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig
 
 
-def test_lightOn_2(function):
+def test_lightOn_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightOn", return_value=False):
         function.lightOn()
 
 
-def test_lightOn_3(function):
+def test_lightOn_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightOn", return_value=True):
         function.lightOn()
 
 
-def test_lightOff_2(function):
+def test_lightOff_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightOff", return_value=False):
         function.lightOff()
 
 
-def test_lightOff_3(function):
+def test_lightOff_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightOff", return_value=True):
         function.lightOff()
 
 
-def test_lightIntensity_2(function):
+def test_lightIntensity_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightIntensity", return_value=False):
         function.lightIntensity(0)
 
 
-def test_lightIntensity_3(function):
+def test_lightIntensity_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "lightIntensity", return_value=True):
         function.lightIntensity(0)

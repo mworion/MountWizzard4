@@ -28,11 +28,11 @@ def test_saveConfigFile(function):
     function.saveConfigFile()
 
 
-def test_setDefaultPath_1(function):
+def test_setDefaultPath_variantA(function):
     function.setDefaultAppPath()
 
 
-def test_solve_1(function):
+def test_solve_variantA(function):
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(0, "")),
         mock.patch.object(function.parent, "prepareResult"),
@@ -41,7 +41,7 @@ def test_solve_1(function):
         assert res["success"]
 
 
-def test_solve_2(function):
+def test_solve_variantB(function):
     function.searchRadius = 180
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(0, "")),
@@ -71,7 +71,7 @@ def test_solveBlindMode(function) -> None:
         assert "blind" in call_args
 
 
-def test_checkAvailabilityProgram_1(function):
+def test_checkAvailabilityProgram_variantA(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Linux"),
@@ -80,7 +80,7 @@ def test_checkAvailabilityProgram_1(function):
         assert suc
 
 
-def test_checkAvailabilityProgram_2(function):
+def test_checkAvailabilityProgram_variantB(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Darwin"),
@@ -89,7 +89,7 @@ def test_checkAvailabilityProgram_2(function):
         assert suc
 
 
-def test_checkAvailabilityProgram_3(function):
+def test_checkAvailabilityProgram_variantC(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Windows"),
@@ -98,7 +98,7 @@ def test_checkAvailabilityProgram_3(function):
         assert suc
 
 
-def test_checkAvailabilityProgram_4(function):
+def test_checkAvailabilityProgram_variantD(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("test"),
@@ -107,13 +107,13 @@ def test_checkAvailabilityProgram_4(function):
         assert not suc
 
 
-def test_checkAvailabilityIndex_1(function):
+def test_checkAvailabilityIndex_variantA(function):
     with mock.patch.object(Path, "glob", return_value=[]):
         suc = function.checkAvailabilityIndex(Path("test"))
         assert not suc
 
 
-def test_checkAvailabilityIndex_2(function):
+def test_checkAvailabilityIndex_variantB(function):
     with mock.patch.object(Path, "glob", return_value=["test"]):
         suc = function.checkAvailabilityIndex(Path("test"))
         assert suc

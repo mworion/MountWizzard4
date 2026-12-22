@@ -26,7 +26,7 @@ def test_signals(function):
     FileHandlerSignals()
 
 
-def test_debayerImage_1(function):
+def test_debayerImage_variantA(function):
     function.w = 100
     function.h = 100
     function.image = np.random.rand(100, 100)
@@ -35,7 +35,7 @@ def test_debayerImage_1(function):
     assert function.image.shape == (100, 100)
 
 
-def test_debayerImage_2(function):
+def test_debayerImage_variantB(function):
     function.w = 100
     function.h = 100
     function.image = np.random.rand(100, 100)
@@ -44,7 +44,7 @@ def test_debayerImage_2(function):
     assert function.image.shape == (100, 100)
 
 
-def test_debayerImage_3(function):
+def test_debayerImage_variantC(function):
     function.w = 100
     function.h = 100
     function.image = np.random.rand(100, 100)
@@ -53,7 +53,7 @@ def test_debayerImage_3(function):
     assert function.image.shape == (100, 100)
 
 
-def test_debayerImage_4(function):
+def test_debayerImage_variantD(function):
     function.w = 100
     function.h = 100
     function.image = np.random.rand(100, 100)
@@ -62,7 +62,7 @@ def test_debayerImage_4(function):
     assert function.image.shape == (100, 100)
 
 
-def test_debayerImage_5(function):
+def test_debayerImage_variantE(function):
     function.w = 100
     function.h = 100
     function.image = np.random.rand(100, 100)
@@ -71,7 +71,7 @@ def test_debayerImage_5(function):
     assert function.image.shape == (100, 100)
 
 
-def test_cleanImageFormat_1(function):
+def test_cleanImageFormat_variantA(function):
     function.image = np.random.rand(100, 100) + 1
     function.flipV = False
     function.flipH = True
@@ -79,34 +79,34 @@ def test_cleanImageFormat_1(function):
     assert function.image.dtype == np.dtype("uint8")
 
 
-def test_checkValidImageFormat_1(function):
+def test_checkValidImageFormat_variantA(function):
     function.image = None
     suc = function.checkValidImageFormat()
     assert not suc
 
 
-def test_checkValidImageFormat_2(function):
+def test_checkValidImageFormat_variantB(function):
     function.image = np.random.rand(100, 100)
     function.header = None
     suc = function.checkValidImageFormat()
     assert not suc
 
 
-def test_checkValidImageFormat_3(function):
+def test_checkValidImageFormat_variantC(function):
     function.image = np.random.rand(100, 100)
     function.header = {}
     suc = function.checkValidImageFormat()
     assert not suc
 
 
-def test_checkValidImageFormat_4(function):
+def test_checkValidImageFormat_variantD(function):
     function.image = np.random.rand(100, 100)
     function.header = {"NAXIS": 2}
     suc = function.checkValidImageFormat()
     assert suc
 
 
-def test_loadFITS_1(function):
+def test_loadFITS_variantA(function):
     class Data:
         data = np.random.rand(100, 100)
         header = None
@@ -122,7 +122,7 @@ def test_loadFITS_1(function):
         function.loadFITS()
 
 
-def test_loadFITS_2(function):
+def test_loadFITS_variantB(function):
     class Data:
         data = None
         header = None
@@ -163,7 +163,7 @@ def test_loadXSIF(function):
         function.loadXISF()
 
 
-def test_workerLoadImage_1(function):
+def test_workerLoadImage_variantA(function):
     imageFileName = Path("tests/work/image/m51.fit")
     with (
         mock.patch.object(function, "loadFITS"),
@@ -172,7 +172,7 @@ def test_workerLoadImage_1(function):
         function.runnerLoadImage(imageFileName)
 
 
-def test_workerLoadImage_2(function):
+def test_workerLoadImage_variantB(function):
     imageFileName = Path("tests/work/image/m51.xisf")
     with (
         mock.patch.object(function, "loadXISF"),
@@ -181,7 +181,7 @@ def test_workerLoadImage_2(function):
         function.runnerLoadImage(imageFileName)
 
 
-def test_workerLoadImage_3(function):
+def test_workerLoadImage_variantC(function):
     function.header = {
         "BAYERPAT": "RGGB  ",
         "CTYPE1": "DEF",
@@ -201,12 +201,12 @@ def test_workerLoadImage_3(function):
         function.runnerLoadImage(imageFileName)
 
 
-def test_loadImage_1(function):
+def test_loadImage_variantA(function):
     with mock.patch.object(function.threadPool, "start"):
         function.loadImage()
 
 
-def test_loadImage_2(function):
+def test_loadImage_variantB(function):
     imageFileName = Path("tests/work/image/m51.fit")
     shutil.copy("tests/testData/m51.fit", "tests/work/image/m51.fit")
     with mock.patch.object(function.threadPool, "start"):
@@ -214,7 +214,7 @@ def test_loadImage_2(function):
         function.workerLoadImage.release()
 
 
-def test_cleanImageFormat_2(function):
+def test_cleanImageFormat_variantB(function):
     function.image = np.random.rand(100, 100) + 1
     function.flipV = True
     function.flipH = False
@@ -222,7 +222,7 @@ def test_cleanImageFormat_2(function):
     assert function.image.dtype == np.dtype("uint8")
 
 
-def test_workerLoadImage_4(function):
+def test_workerLoadImage_variantD(function):
     function.header = {
         "CTYPE1": "DEF",
         "CTYPE2": "DEF",

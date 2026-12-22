@@ -31,7 +31,7 @@ from unittest import mock
 obsSite.location = wgs84.latlon(latitude_degrees=0, longitude_degrees=0, elevation_m=0)
 
 
-def test_writeRetrofitData_1():
+def test_writeRetrofitData_variantA():
     class Parent:
         host = None
 
@@ -41,7 +41,7 @@ def test_writeRetrofitData_1():
     assert val == []
 
 
-def test_writeRetrofitData_2():
+def test_writeRetrofitData_variantB():
     class Parent:
         host = None
 
@@ -60,7 +60,7 @@ def test_writeRetrofitData_2():
     assert "modelPolarError" in val[0]
 
 
-def test_writeRetrofitData_3():
+def test_writeRetrofitData_variantC():
     class Parent:
         host = None
 
@@ -79,7 +79,7 @@ def test_writeRetrofitData_3():
     assert val[0]["errorRA"].degrees == Angle(degrees=1234.5).degrees
 
 
-def test_convertFloatToAngle_1():
+def test_convertFloatToAngle_variantA():
     [
         {
             "altitude": Angle(degrees=44.556745182012854),
@@ -139,7 +139,7 @@ def test_convertFloatToAngle_1():
     assert isinstance(alignModel[0]["imagePath"], Path)
 
 
-def test_convertAngleToFloat_1():
+def test_convertAngleToFloat_variantA():
     ts = load.timescale()
     target = [
         {
@@ -212,20 +212,20 @@ def test_loadAndSave_keepsAllValues():
         assert after["raJNowM"].hours == pytest.approx(before["raJNowM"])
 
 
-def test_saveModelFile_1(tmp_path):
+def test_saveModelFile_variantA(tmp_path):
     modelPath = tmp_path / "test.model"
     saveModelFile(modelPath, [{"a": 1}])
     assert json.loads(modelPath.read_text()) == [{"a": 1}]
 
 
-def test_loadModelsFromFile_1():
+def test_loadModelsFromFile_variantA():
     modelFilesPath = [Path()]
     model, msg = loadModelsFromFile(modelFilesPath)
     assert model == {}
     assert msg == "File . does not exist"
 
 
-def test_loadModelsFromFile_2():
+def test_loadModelsFromFile_variantB():
     shutil.copy("tests/testData/test.model", "tests/work/model/test.model")
     modelFilesPath = [Path("tests/work/model/test.model")]
     model, msg = loadModelsFromFile(modelFilesPath)
@@ -235,7 +235,7 @@ def test_loadModelsFromFile_2():
     assert msg == "Model data loaded"
 
 
-def test_loadModelsFromFile_3():
+def test_loadModelsFromFile_variantC():
     shutil.copy("tests/testData/astrometry.cfg", "tests/work/model/test.model")
     modelFilesPath = [Path("tests/work/model/test.model")]
     model, msg = loadModelsFromFile(modelFilesPath)
@@ -243,7 +243,7 @@ def test_loadModelsFromFile_3():
     assert msg == "Cannot load model json file: test.model"
 
 
-def test_loadModelsFromFile_4():
+def test_loadModelsFromFile_variantD():
     shutil.copy("tests/testData/test.model", "tests/work/model/test.model")
     shutil.copy("tests/testData/test1.model", "tests/work/model/test1.model")
     modelFilesPath = [
@@ -256,13 +256,13 @@ def test_loadModelsFromFile_4():
     assert isinstance(model["point-000"].mount.raJNowM, Angle)
 
 
-def test_findKeysFromSourceInDest_1():
+def test_findKeysFromSourceInDest_variantA():
     val1, val2 = findKeysSourceInDest({}, {})
     assert val1 == []
     assert val2 == []
 
 
-def test_findKeysFromSourceInDest_2():
+def test_findKeysFromSourceInDest_variantB():
     source = {1: {"ha": 1, "dec": 2}, 2: {"ha": 4, "dec": 3}}
     dest = {1: {"ha": 2, "dec": 1}, 2: {"ha": 3, "dec": 4}}
     val1, val2 = findKeysSourceInDest(source, dest)
@@ -271,7 +271,7 @@ def test_findKeysFromSourceInDest_2():
     assert 2 in val2
 
 
-def test_findKeysFromSourceInDest_3():
+def test_findKeysFromSourceInDest_variantC():
     source = {1: {"ha": 1, "dec": 2}, 2: {"ha": 3, "dec": 4}}
     dest = {1: {"ha": 2, "dec": 1}, 2: {"ha": 3, "dec": 4}}
     val1, val2 = findKeysSourceInDest(source, dest)
@@ -279,7 +279,7 @@ def test_findKeysFromSourceInDest_3():
     assert 1 in val2
 
 
-def test_findKeysFromSourceInDest_4():
+def test_findKeysFromSourceInDest_variantD():
     source = {1: {"ha": 0, "dec": 0}, 2: {"ha": 0.001, "dec": 0}}
     dest = {1: {"ha": 0, "dec": 0}}
     val1, val2 = findKeysSourceInDest(source, dest)
@@ -287,7 +287,7 @@ def test_findKeysFromSourceInDest_4():
     assert val2 == [2]
 
 
-def test_generateFileModelData_1():
+def test_generateFileModelData_variantA():
     model = [
         {
             "errorIndex": 1,
@@ -305,7 +305,7 @@ def test_generateFileModelData_1():
     assert val != {}
 
 
-def test_generateMountModelData_1():
+def test_generateMountModelData_variantA():
     class ModelStar:
         number = 1
         coord = Star(ra_hours=10, dec_degrees=20)
@@ -318,20 +318,20 @@ def test_generateMountModelData_1():
     assert val != {}
 
 
-def test_compareFile_1():
+def test_compareFile_variantA():
     with mock.patch.object(json, "load", side_effect=json.JSONDecodeError("test", "test", 0)):
         val1, val2 = compareFile(Path("tests/testData/test.model"), {})
         assert val1 == []
         assert val2 == []
 
 
-def test_compareFile_2():
+def test_compareFile_variantB():
     valIn, valOut = compareFile(Path("tests/testData/test.model"), {})
     assert len(valIn) == 0
     assert len(valOut) == 58
 
 
-def test_findFittingModel_1():
+def test_findFittingModel_variantA():
     mountData = {i: {} for i in range(5)}
     with mock.patch.object(
         mw4.logic.controllers.model.modelRunSupport,
@@ -365,24 +365,24 @@ def runFindFittingModel(mountCount, pointsIn, pointsOut):
         return findFittingModel({}, Path("tests/testData"))
 
 
-def test_findFittingModel_2():
+def test_findFittingModel_variantB():
     filePath, pointsOut = runFindFittingModel(5, [1], [4])
     assert pointsOut == [4]
     assert filePath == Path()
 
 
-def test_findFittingModel_3():
+def test_findFittingModel_variantC():
     filePath, pointsOut = runFindFittingModel(5, [1, 2, 3, 4, 5], [6])
     assert pointsOut == [6]
     assert filePath == Path("tests/testData/test.model")
 
 
-def test_findFittingModel_4():
+def test_findFittingModel_variantD():
     filePath, pointsOut = runFindFittingModel(8, [1, 2, 3, 4], [])
     assert pointsOut == []
     assert filePath == Path()
 
 
-def test_findFittingModel_5():
+def test_findFittingModel_variantE():
     filePath, _ = runFindFittingModel(4, [1, 2, 3], [])
     assert filePath == Path("tests/testData/test.model")

@@ -26,13 +26,13 @@ def function(makeApp):
     yield func
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with mock.patch.object(function, "getAndStoreDeviceProp") as m:
         function.pollData()
         m.assert_called_once_with("Position", "ABS_FOCUS_POSITION.FOCUS_ABSOLUTE_POSITION")
 
 
-def test_move_1(function):
+def test_move_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.move(position=100)
@@ -41,7 +41,7 @@ def test_move_1(function):
     assert item.kwargs == {"Position": 100}
 
 
-def test_halt_1(function):
+def test_halt_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.halt()
@@ -49,7 +49,7 @@ def test_halt_1(function):
     assert item.valueProp == "Halt"
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -59,7 +59,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

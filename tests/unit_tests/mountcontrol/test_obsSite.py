@@ -31,17 +31,17 @@ class Parent:
 #
 
 
-def test_setLoaderAndTimescale_1():
+def test_setLoaderAndTimescale_variantA():
     obsSite = ObsSite(parent=Parent())
     obsSite.setLoaderAndTimescale()
 
 
-def test_setLoaderAndTimescale_2():
+def test_setLoaderAndTimescale_variantB():
     obsSite = ObsSite(parent=Parent())
     obsSite.setLoaderAndTimescale()
 
 
-def test_setLoaderAndTimescale_3():
+def test_setLoaderAndTimescale_variantC():
     obsSite = ObsSite(parent=Parent())
     with (
         mock.patch.object(Path, "is_file", return_value=True),
@@ -61,7 +61,7 @@ def test_Data_with_ts():
     assert isinstance(obsSite.ts, Timescale)
 
 
-def test_Site_location_1():
+def test_Site_location_variantA():
     obsSite = ObsSite(parent=Parent())
 
     elev = "999.9"
@@ -77,7 +77,7 @@ def test_Site_location_1():
     assert math.isclose(obsSite.location.elevation.m, 999.9, abs_tol=1e-6)
 
 
-def test_Site_location_2():
+def test_Site_location_variantB():
     obsSite = ObsSite(parent=Parent())
 
     elev = "999.9"
@@ -93,7 +93,7 @@ def test_Site_location_2():
     assert math.isclose(obsSite.location.elevation.m, 999.9, abs_tol=1e-6)
 
 
-def test_Site_location_3():
+def test_Site_location_variantC():
     obsSite = ObsSite(parent=Parent())
 
     elev = 100
@@ -109,7 +109,7 @@ def test_Site_location_3():
     assert math.isclose(obsSite.location.elevation.m, 100, abs_tol=1e-6)
 
 
-def test_Site_location_4():
+def test_Site_location_variantD():
     obsSite = ObsSite(parent=Parent())
 
     lon = "+160*30:45.5"
@@ -119,7 +119,7 @@ def test_Site_location_4():
     assert obsSite._location.longitude.degrees == 0
 
 
-def test_Site_location_5():
+def test_Site_location_variantE():
     obsSite = ObsSite(parent=Parent())
 
     lat = "+45*30:45.5"
@@ -143,7 +143,7 @@ def test_Site_raTarget():
     assert obsSite.raJNowTarget.hours == 12
 
 
-def test_Site_haJNow_2():
+def test_Site_haJNow_variantB():
     obsSite = ObsSite(parent=Parent())
 
     obsSite.timeSidereal = Angle(hours=12)
@@ -151,7 +151,7 @@ def test_Site_haJNow_2():
     assert obsSite.haJNow.hours == 0
 
 
-def test_Site_haJNowTarget_2():
+def test_Site_haJNowTarget_variantB():
     obsSite = ObsSite(parent=Parent())
 
     obsSite.timeSidereal = Angle(hours=12)
@@ -207,25 +207,25 @@ def test_Site_azTarget():
     assert obsSite.AzTarget.degrees == 0
 
 
-def test_angularPosRATarget_1():
+def test_angularPosRATarget_variantA():
     obsSite = ObsSite(parent=Parent())
     obsSite.angularPosRATarget = 12
     assert obsSite.angularPosRATarget.degrees == 12
 
 
-def test_angularPosRATarget_2():
+def test_angularPosRATarget_variantB():
     obsSite = ObsSite(parent=Parent())
     obsSite.angularPosRATarget = Angle(degrees=12)
     assert obsSite.angularPosRATarget.degrees == 12
 
 
-def test_angularPosDECTarget_1():
+def test_angularPosDECTarget_variantA():
     obsSite = ObsSite(parent=Parent())
     obsSite.angularPosDECTarget = 12
     assert obsSite.angularPosDECTarget.degrees == 12
 
 
-def test_angularPosDECTarget_2():
+def test_angularPosDECTarget_variantB():
     obsSite = ObsSite(parent=Parent())
     obsSite.angularPosDECTarget = Angle(degrees=12)
     assert obsSite.angularPosDECTarget.degrees == 12
@@ -291,21 +291,21 @@ def test_status_isFollowingSatellite():
     assert obsSite.isFollowingSatellite is False
 
 
-def test_Site_statusText_2():
+def test_Site_statusText_variantB():
     obsSite = ObsSite(parent=Parent())
 
     obsSite.status = 1
     assert obsSite.statusText() == "stopped after STOP"
 
 
-def test_Site_statusText_3():
+def test_Site_statusText_variantC():
     obsSite = ObsSite(parent=Parent())
 
     obsSite.status = 2
     assert obsSite.statusText() == "slewing park position"
 
 
-def test_statusSatText_1():
+def test_statusSatText_variantA():
     obsSite = ObsSite(parent=Parent())
     obsSite.statusSat = "V"
     assert obsSite.statusSatText() == "slewing to transit"

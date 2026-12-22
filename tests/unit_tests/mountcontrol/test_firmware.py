@@ -25,21 +25,21 @@ def test_Firmware_ok(mountContext):
     assert fw._vString == Version("3.0")
 
 
-def test_Firmware_checkNewer_2(mountContext):
+def test_Firmware_checkNewer_variantB(mountContext):
     fw = Firmware(parent=mountContext)
     fw.vString = "2.99.99"
     suc = fw.checkNewer("3")
     assert not suc
 
 
-def test_Firmware_checkNewer_3(mountContext):
+def test_Firmware_checkNewer_variantC(mountContext):
     fw = Firmware(parent=mountContext)
     fw.vString = "2.99.99"
     suc = fw.checkNewer("2.99.98")
     assert suc
 
 
-def test_isHW2024_1(mountContext):
+def test_isHW2024_variantA(mountContext):
     fw = Firmware(parent=mountContext)
     fw.hardware = "Q-TYPE2024"
     suc = fw.isHW2024()
@@ -48,7 +48,7 @@ def test_isHW2024_1(mountContext):
     assert not suc
 
 
-def test_isHW2012_1(mountContext):
+def test_isHW2012_variantA(mountContext):
     fw = Firmware(parent=mountContext)
     fw.hardware = "Q-TYPE2012"
     suc = fw.isHW2012()
@@ -71,7 +71,7 @@ def test_Firmware_parse_empty(mountContext):
     assert not suc
 
 
-def test_Firmware_parse_chunks_4(mountContext):
+def test_Firmware_parse_chunks_variantD(mountContext):
     fw = Firmware(parent=mountContext)
     # connection returns 4 chunks but parse expects 5
     response = ["Mar 19 2018", "2.15.14", "10micron GM1000HPS", "15:56:53"]
@@ -79,7 +79,7 @@ def test_Firmware_parse_chunks_4(mountContext):
     assert not suc
 
 
-def test_Firmware_parse_chunks_5(mountContext):
+def test_Firmware_parse_chunks_variantE(mountContext):
     fw = Firmware(parent=mountContext)
     response = [
         "Mar 19 2018",
@@ -97,7 +97,7 @@ def test_Firmware_parse_chunks_5(mountContext):
     assert fw.hardware == "Q-TYPE2012"
 
 
-def test_Firmware_parse_chunks_6(mountContext):
+def test_Firmware_parse_chunks_variantF(mountContext):
     fw = Firmware(parent=mountContext)
     # connection returns 6 chunks but parse expects 5
     response = [

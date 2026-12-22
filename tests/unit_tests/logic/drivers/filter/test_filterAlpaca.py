@@ -26,41 +26,41 @@ def function(makeApp):
     yield func
 
 
-def test_getInitialConfig_1(function):
+def test_getInitialConfig_variantA(function):
     with mock.patch.object(function, "getDeviceProp", return_value=None):
         function.getInitialConfig()
 
 
-def test_getInitialConfig_2(function):
+def test_getInitialConfig_variantB(function):
     with mock.patch.object(function, "getDeviceProp", return_value=["test", "test1"]):
         function.getInitialConfig()
         assert function.data["FILTER_NAME.FILTER_SLOT_NAME_0"] == "test"
         assert function.data["FILTER_NAME.FILTER_SLOT_NAME_1"] == "test1"
 
 
-def test_getInitialConfig_3(function):
+def test_getInitialConfig_variantC(function):
     with mock.patch.object(function, "getDeviceProp", return_value=["test", None]):
         function.getInitialConfig()
         assert function.data["FILTER_NAME.FILTER_SLOT_NAME_0"] == "test"
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with mock.patch.object(function, "getDeviceProp", return_value=-1):
         function.pollData()
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     with mock.patch.object(function, "getDeviceProp", return_value=None):
         function.pollData()
 
 
-def test_pollData_3(function):
+def test_pollData_variantC(function):
     with mock.patch.object(function, "getDeviceProp", return_value=1):
         function.pollData()
         assert function.data["FILTER_SLOT.FILTER_SLOT_VALUE"] == 1
 
 
-def test_sendFilterNumber_1(function):
+def test_sendFilterNumber_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.sendFilterNumber(filterNumber=2)
@@ -70,7 +70,7 @@ def test_sendFilterNumber_1(function):
     assert item.value == 2
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -80,7 +80,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

@@ -53,23 +53,23 @@ def resetSatellites(function: SatSearch) -> None:
     yield
 
 
-def test_satSearchSignals_1(qapp: object) -> None:
+def test_satSearchSignals_variantA(qapp: object) -> None:
     signals = SatSearchSignals()
     assert signals.setSatListItem is not None
     assert signals.setSatListRowHidden is not None
     assert signals.setSatGroupTitle is not None
 
 
-def test_initConfig_1(function: SatSearch) -> None:
+def test_initConfig_variantA(function: SatSearch) -> None:
     with mock.patch.object(function.ui.satSourceList, "setCurrentIndex"):
         function.initConfig()
 
 
-def test_storeConfig_1(function: SatSearch) -> None:
+def test_storeConfig_variantA(function: SatSearch) -> None:
     function.storeConfig()
 
 
-def test_prepareSatTable_1(function: SatSearch) -> None:
+def test_prepareSatTable_variantA(function: SatSearch) -> None:
     function.prepareSatTable()
 
 
@@ -218,7 +218,7 @@ def test_updateTitleRunning_toggles_style(function: SatSearch) -> None:
         mockSetTitle.assert_called_once_with("Test Title")
 
 
-def test_updateListSats_1(function: SatSearch) -> None:
+def test_updateListSats_variantA(function: SatSearch) -> None:
     param = [1, 2, 3, 4]
     ts = function.app.dReg.mount.instance.obsSite.ts.now()
     isUp = [ts]
@@ -227,7 +227,7 @@ def test_updateListSats_1(function: SatSearch) -> None:
         assert mock_signal.emit.called
 
 
-def test_updateListSats_2(function: SatSearch) -> None:
+def test_updateListSats_variantB(function: SatSearch) -> None:
     param = [1, 2, 3, 4]
     with mock.patch.object(function.signals, "setSatListItem") as mock_signal:
         function.updateListSats(0, param, [], False)
@@ -252,21 +252,21 @@ def test_runnerCalcSatList_handles_exception(function: SatSearch) -> None:
         assert "test_sat" in mock_warning.call_args[0][1]
 
 
-def test_updateListSats_3(function: SatSearch) -> None:
+def test_updateListSats_variantC(function: SatSearch) -> None:
     param = [1, 2, 3, 4]
     with mock.patch.object(function.signals, "setSatListItem") as mock_signal:
         function.updateListSats(0, param, [], False, 5.5, 2)
         assert mock_signal.emit.called
 
 
-def test_updateListSats_5(function: SatSearch) -> None:
+def test_updateListSats_variantE(function: SatSearch) -> None:
     param = [1, 2, 3, 4]
     with mock.patch.object(function.signals, "setSatListItem") as mock_signal:
         function.updateListSats(0, param, [], False, 5.5, None)
         assert mock_signal.emit.call_count == 4
 
 
-def test_updateListSats_4(function: SatSearch) -> None:
+def test_updateListSats_variantD(function: SatSearch) -> None:
     param = [1, 2, 3, 4]
     ts = function.app.dReg.mount.instance.obsSite.ts.now()
     with mock.patch.object(function.signals, "setSatListItem") as mock_signal:
@@ -274,7 +274,7 @@ def test_updateListSats_4(function: SatSearch) -> None:
         assert mock_signal.emit.called
 
 
-def test_satOkSGP4_1(function: SatSearch) -> None:
+def test_satOkSGP4_variantA(function: SatSearch) -> None:
     tle = [
         "STARLINK-1914",
         "1 47180U 20088BL  21303.19708368  .16584525  12000-4  30219-2 0  9999",
@@ -287,7 +287,7 @@ def test_satOkSGP4_1(function: SatSearch) -> None:
     assert not suc
 
 
-def test_satOkSGP4_2(function: SatSearch) -> None:
+def test_satOkSGP4_variantB(function: SatSearch) -> None:
     tle = [
         "CALSPHERE 1",
         "1 00900U 64063C   21307.74429300  .00000461  00000-0  48370-3 0  9996",
@@ -300,7 +300,7 @@ def test_satOkSGP4_2(function: SatSearch) -> None:
     assert suc
 
 
-def test_calcSat_1(function: SatSearch) -> None:
+def test_calcSat_variantA(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -324,7 +324,7 @@ def test_calcSat_1(function: SatSearch) -> None:
         assert len(result) == 2
 
 
-def test_calcSat_2(function: SatSearch) -> None:
+def test_calcSat_variantB(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -349,7 +349,7 @@ def test_calcSat_2(function: SatSearch) -> None:
         assert result[0] is True
 
 
-def test_calcSat_3(function: SatSearch) -> None:
+def test_calcSat_variantC(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -370,13 +370,13 @@ def test_calcSat_3(function: SatSearch) -> None:
         assert result == (False, 5)
 
 
-def test_runnerCalcSatList_1(function: SatSearch) -> None:
+def test_runnerCalcSatList_variantA(function: SatSearch) -> None:
     function.calcGeneration = 1
     with mock.patch.object(function.signals, "setSatGroupTitle"):
         function.runnerCalcSatList([], 1, False, 5, 30)
 
 
-def test_runnerCalcSatList_2(function: SatSearch) -> None:
+def test_runnerCalcSatList_variantB(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -392,7 +392,7 @@ def test_runnerCalcSatList_2(function: SatSearch) -> None:
         function.runnerCalcSatList(snapshot, 1, False, 5, 30)
 
 
-def test_runnerCalcSatList_3(function: SatSearch) -> None:
+def test_runnerCalcSatList_variantC(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -410,7 +410,7 @@ def test_runnerCalcSatList_3(function: SatSearch) -> None:
         function.runnerCalcSatList(snapshot, 1, False, 5, 30)
 
 
-def test_runnerCalcSatList_4(function: SatSearch) -> None:
+def test_runnerCalcSatList_variantD(function: SatSearch) -> None:
     """Test runnerCalcSatList with hidden row."""
     tle = [
         "NOAA 8",
@@ -500,7 +500,7 @@ def test_calcSatList_mutex_locked(function: SatSearch) -> None:
             function.workerCalcSatList = None
 
 
-def test_fillSatListName_1(function: SatSearch) -> None:
+def test_fillSatListName_variantA(function: SatSearch) -> None:
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",

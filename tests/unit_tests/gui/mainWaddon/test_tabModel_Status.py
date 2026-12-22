@@ -35,44 +35,44 @@ def test_updateAlignGui_numberStars(function):
     assert function.ui.numberStars1.text() == " 1"
 
 
-def test_updateAlignGui_altitudeError_1(function):
+def test_updateAlignGui_altitudeError_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.altitudeError.text() == "  0.0"
 
 
-def test_updateAlignGui_errorRMS_1(function):
+def test_updateAlignGui_errorRMS_variantA(function):
     function.app.mount.model.errorRMS = 1
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.errorRMS.text() == "  1.0"
     assert function.ui.errorRMS1.text() == "  1.0"
 
 
-def test_updateAlignGui_azimuthError_1(function):
+def test_updateAlignGui_azimuthError_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.azimuthError.text() == "  0.0"
 
 
-def test_updateAlignGui_terms_1(function):
+def test_updateAlignGui_terms_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.terms.text() == " 1"
 
 
-def test_updateAlignGui_orthoError_1(function):
+def test_updateAlignGui_orthoError_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.orthoError.text() == "    0"
 
 
-def test_updateAlignGui_positionAngle_1(function):
+def test_updateAlignGui_positionAngle_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.positionAngle.text() == "  0.0"
 
 
-def test_updateAlignGui_polarError_1(function):
+def test_updateAlignGui_polarError_variantA(function):
     function.updateAlignGUI(function.app.mount.model)
     assert function.ui.polarError.text() == "    0"
 
 
-def test_updateTurnKnobsGUI_1(function):
+def test_updateTurnKnobsGUI_variantA(function):
     class Test:
         azimuthTurns = None
         altitudeTurns = None
@@ -82,7 +82,7 @@ def test_updateTurnKnobsGUI_1(function):
     assert function.ui.azimuthTurns.text() == "-"
 
 
-def test_updateTurnKnobsGUI_2(function):
+def test_updateTurnKnobsGUI_variantB(function):
     class Test:
         azimuthTurns = -1
         altitudeTurns = -1
@@ -92,7 +92,7 @@ def test_updateTurnKnobsGUI_2(function):
     assert function.ui.azimuthTurns.text() == "1.0 revs right"
 
 
-def test_updateTurnKnobsGUI_3(function):
+def test_updateTurnKnobsGUI_variantC(function):
     class Test:
         azimuthTurns = 1
         altitudeTurns = 1

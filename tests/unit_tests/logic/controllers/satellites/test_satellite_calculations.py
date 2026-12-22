@@ -49,7 +49,7 @@ def test_findSunlit(function):
     assert val
 
 
-def test_findSatUp_1(function):
+def test_findSatUp_variantA(function):
     class SAT:
         @staticmethod
         def find_events(x, y, z, altitude_degrees):
@@ -60,7 +60,7 @@ def test_findSatUp_1(function):
     assert len(val) == 0
 
 
-def test_findSatUp_2(function):
+def test_findSatUp_variantB(function):
     class SAT:
         @staticmethod
         def find_events(x, y, z, altitude_degrees):
@@ -72,7 +72,7 @@ def test_findSatUp_2(function):
     assert val[0] == 7
 
 
-def test_checkTwilight_1(function):
+def test_checkTwilight_variantA(function):
     ephemeris = function.ephemeris
     loc = wgs84.latlon(latitude_degrees=49, longitude_degrees=-11)
     function.mount.obsSite.ts.tt_jd(2459215.5)
@@ -80,7 +80,7 @@ def test_checkTwilight_1(function):
     assert val == 4
 
 
-def test_checkTwilight_2(function):
+def test_checkTwilight_variantB(function):
     ephemeris = function.ephemeris
     loc = wgs84.latlon(latitude_degrees=49, longitude_degrees=-11)
     tEv = function.mount.obsSite.ts.tt_jd(2459215.5)
@@ -104,7 +104,7 @@ def test_findRangeRate(function):
     assert round(val[3], 3) == 0.079
 
 
-def test_calcSatSunPhase_1(function):
+def test_calcSatSunPhase_variantA(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -118,7 +118,7 @@ def test_calcSatSunPhase_1(function):
     assert round(val.degrees, 3) == 129.843
 
 
-def test_calcAppMag_1(function):
+def test_calcAppMag_variantA(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -151,7 +151,7 @@ def test_calcSatelliteMeridianTransit(function):
     calcSatelliteMeridianTransit(satellite, loc, 0)
 
 
-def test_calcPassEvents_1(function):
+def test_calcPassEvents_variantA(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -165,7 +165,7 @@ def test_calcPassEvents_1(function):
     assert isinstance(e, np.ndarray)
 
 
-def test_calcPassEvents_2(function):
+def test_calcPassEvents_variantB(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -179,7 +179,7 @@ def test_calcPassEvents_2(function):
     assert isinstance(e, np.ndarray)
 
 
-def test_collectAllOrbits_1(function):
+def test_collectAllOrbits_variantA(function):
     ts = function.mount.obsSite.ts
 
     now = ts.tt_jd(2459215.4)
@@ -200,7 +200,7 @@ def test_collectAllOrbits_1(function):
         assert len(satOrbits) == 3
 
 
-def test_collectAllOrbits_2(function):
+def test_collectAllOrbits_variantB(function):
     ts = function.mount.obsSite.ts
 
     now = ts.tt_jd(2459215.4)
@@ -221,7 +221,7 @@ def test_collectAllOrbits_2(function):
         assert len(satOrbits) == 2
 
 
-def test_collectAllOrbits_3(function):
+def test_collectAllOrbits_variantC(function):
     ts = function.mount.obsSite.ts
 
     now = ts.tt_jd(2459216.1)
@@ -243,7 +243,7 @@ def test_collectAllOrbits_3(function):
         assert len(satOrbits) == 1
 
 
-def test_collectAllOrbits_4(function):
+def test_collectAllOrbits_variantD(function):
     ts = function.mount.obsSite.ts
 
     now = ts.tt_jd(2459217.1)
@@ -264,7 +264,7 @@ def test_collectAllOrbits_4(function):
     assert len(satOrbits) == 0
 
 
-def test_extractCorrectOrbits_1(function):
+def test_extractCorrectOrbits_variantA(function):
     ts = function.mount.obsSite.ts
     t0 = ts.tt_jd(2459215.5)
 
@@ -276,7 +276,7 @@ def test_extractCorrectOrbits_1(function):
     assert len(satOrbits) == 1
 
 
-def test_extractCorrectOrbits_2(function):
+def test_extractCorrectOrbits_variantB(function):
     ts = function.mount.obsSite.ts
 
     t0 = ts.tt_jd(2459215.5)
@@ -290,7 +290,7 @@ def test_extractCorrectOrbits_2(function):
     assert len(satOrbits) == 0
 
 
-def test_extractCorrectOrbits_3(function):
+def test_extractCorrectOrbits_variantC(function):
     """Test synthetic orbit creation with correct keys and values."""
     ts = function.mount.obsSite.ts
     t0 = ts.tt_jd(2459215.5)
@@ -309,7 +309,7 @@ def test_extractCorrectOrbits_3(function):
     assert satOrbits[0]["settle"] == t0 + 1.0
 
 
-def test_extractCorrectOrbits_4(function):
+def test_extractCorrectOrbits_variantD(function):
     """Test removal of incomplete orbit at end of list."""
     ts = function.mount.obsSite.ts
 
@@ -330,7 +330,7 @@ def test_extractCorrectOrbits_4(function):
         assert "settle" in satOrbits[0]
 
 
-def test_sortFlipEvents_0(function):
+def test_sortFlipEvents_variantZ(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = []
@@ -340,7 +340,7 @@ def test_sortFlipEvents_0(function):
     assert "flip" not in satOrbit
 
 
-def test_sortFlipEvents_1(function):
+def test_sortFlipEvents_variantA(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -350,7 +350,7 @@ def test_sortFlipEvents_1(function):
     assert "flip" in satOrbit
 
 
-def test_sortFlipEvents_2(function):
+def test_sortFlipEvents_variantB(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -359,7 +359,7 @@ def test_sortFlipEvents_2(function):
     satOrbit = sortFlipEvents(satOrbit, t0, t1, t2)
 
 
-def test_sortFlipEvents_3(function):
+def test_sortFlipEvents_variantC(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -369,7 +369,7 @@ def test_sortFlipEvents_3(function):
     assert "flipLate" in satOrbit
 
 
-def test_sortFlipEvents_4(function):
+def test_sortFlipEvents_variantD(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -379,7 +379,7 @@ def test_sortFlipEvents_4(function):
     assert "flipEarly" in satOrbit
 
 
-def test_sortFlipEvents_5(function):
+def test_sortFlipEvents_variantE(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -389,7 +389,7 @@ def test_sortFlipEvents_5(function):
     assert "flipEarly" in satOrbit
 
 
-def test_sortFlipEvents_6(function):
+def test_sortFlipEvents_variantF(function):
     ts = function.mount.obsSite.ts
     satOrbit = {"rise": ts.tt_jd(2459215.5), "settle": ts.tt_jd(2459215.7)}
     t0 = [ts.tt_jd(2459215.5)]
@@ -399,7 +399,7 @@ def test_sortFlipEvents_6(function):
     assert "flipLate" in satOrbit
 
 
-def test_addMeridianTransit_1(function):
+def test_addMeridianTransit_variantA(function):
     location = wgs84.latlon(latitude_degrees=48, longitude_degrees=11, elevation_m=500)
     tle = [
         "NOAA 8",
@@ -417,7 +417,7 @@ def test_addMeridianTransit_1(function):
     addMeridianTransit(satellite, satOrbits, location, setting)
 
 
-def test_addMeridianTransit_2(function):
+def test_addMeridianTransit_variantB(function):
     location = wgs84.latlon(latitude_degrees=48, longitude_degrees=11, elevation_m=500)
     tle = [
         "NOAA 8",
@@ -436,7 +436,7 @@ def test_addMeridianTransit_2(function):
     addMeridianTransit(satellite, satOrbits, location, setting)
 
 
-def test_calcSatPasses_1(function):
+def test_calcSatPasses_variantA(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",
@@ -471,7 +471,7 @@ def test_calcSatPasses_1(function):
         calcSatPasses(satellite, obsSite, setting)
 
 
-def test_collectAllOrbits_5(function):
+def test_collectAllOrbits_variantE(function):
     ts = function.mount.obsSite.ts
     now = ts.tt_jd(2459215.4)
     times = [ts.tt_jd(2459215.5), ts.tt_jd(2459215.6)]

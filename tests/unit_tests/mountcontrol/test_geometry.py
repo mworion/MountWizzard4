@@ -18,7 +18,7 @@ def function(makeApp):
     yield m
 
 
-def test_properties_1(function):
+def test_properties_variantA(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offVert = 0.0
     function.geometry.offNorth = 0.0
@@ -28,7 +28,7 @@ def test_properties_1(function):
     assert round(function.geometry.offEastGEM, 3) == 0.1
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offVertGEM = 0.0
     function.geometry.offNorthGEM = 0.0
@@ -38,21 +38,21 @@ def test_properties_2(function):
     assert round(function.geometry.offEast, 3) == 0.1
 
 
-def test_properties_3(function):
+def test_properties_variantC(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offGEM = 0.10
     val = function.geometry.offPlateOTA
     assert val == 0.1 - function.geometry.offGemPlate
 
 
-def test_properties_4(function):
+def test_properties_variantD(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offPlateOTA = 0.10
     val = function.geometry.offGEM
     assert val == 0.1 + function.geometry.offGemPlate
 
 
-def test_properties_5(function):
+def test_properties_variantE(function):
     function.obsSite.location = None
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offNorthGEM = 0.0
@@ -61,25 +61,25 @@ def test_properties_5(function):
     function.geometry.offVert = 0.0
 
 
-def test_initializeGeometry_1(function):
+def test_initializeGeometry_variantA(function):
     with mock.patch.object(function.geometry.log, "warning") as mockWarning:
         function.geometry.initializeGeometry("")
         mockWarning.assert_called_once()
 
 
-def test_initializeGeometry_2(function):
+def test_initializeGeometry_variantB(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
 
 
-def test_transformRotX_1(function):
+def test_transformRotX_variantA(function):
     function.geometry.transformRotX(90)
 
 
-def test_transformRotY_1(function):
+def test_transformRotY_variantA(function):
     function.geometry.transformRotY(90)
 
 
-def test_transformRotZ_1(function):
+def test_transformRotZ_variantA(function):
     function.geometry.transformRotZ(90)
 
 
@@ -87,7 +87,7 @@ def test_transformTranslate(function):
     function.geometry.transformTranslate([1, 2, 3])
 
 
-def test_geometry_1(function):
+def test_geometry_variantA(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offNorth = 0.1
     function.geometry.offEast = 0.2
@@ -245,7 +245,7 @@ def test_geometry_1(function):
         assert inter[2] == pytest.approx(r[4], abs=0.001)
 
 
-def test_geometry_2(function):
+def test_geometry_variantB(function):
     function.geometry.initializeGeometry("10micron GM2000HPS")
     function.geometry.offNorth = 0.1
     function.geometry.offEast = 0.2
@@ -403,7 +403,7 @@ def test_geometry_2(function):
         assert inter[2] == pytest.approx(r[4], abs=0.001)
 
 
-def test_geometry_3(function):
+def test_geometry_variantC(function):
     function.geometry.initializeGeometry("10micron GM3000HPS")
     function.geometry.offNorth = 0.1
     function.geometry.offEast = 0.2
@@ -561,7 +561,7 @@ def test_geometry_3(function):
         assert inter[2] == pytest.approx(r[4], abs=0.001)
 
 
-def test_geometry_4(function):
+def test_geometry_variantD(function):
     function.geometry.initializeGeometry("10micron GM4000HPS")
     function.geometry.offNorth = 0.1
     function.geometry.offEast = 0.2
@@ -719,7 +719,7 @@ def test_geometry_4(function):
         assert inter[2] == pytest.approx(r[4], abs=0.001)
 
 
-def test_geometry_8(function):
+def test_geometry_variantH(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offNorth = 0
     function.geometry.offEast = 0
@@ -739,7 +739,7 @@ def test_geometry_8(function):
     assert PD is not None
 
 
-def test_geometry_9(function):
+def test_geometry_variantI(function):
     function.geometry.initializeGeometry("10micron GM1000HPS")
     function.geometry.offNorth = 0.1
     function.geometry.offEast = 0.2
@@ -835,7 +835,7 @@ def test_init_creates_settingDome_config(makeApp):
     assert m.domeConfig is app.config["SettingDome"]
 
 
-def test_loadParametersFromConfig_1(function):
+def test_loadParametersFromConfig_variantA(function):
     function.geometry.parent.app.config["SettingDome"]["use10micronDef"] = True
     function.geometry.loadParametersFromConfig()
     assert function.geometry.offNorth == function.geometry.cfg["northOffset"]
@@ -843,7 +843,7 @@ def test_loadParametersFromConfig_1(function):
     assert function.geometry.offVert == function.geometry.cfg["verticalOffset"]
 
 
-def test_loadParametersFromConfig_2(function):
+def test_loadParametersFromConfig_variantB(function):
     function.geometry.parent.app.config["SettingDome"]["use10micronDef"] = False
     function.geometry.loadParametersFromConfig()
     assert function.geometry.offNorthGEM == function.geometry.cfg["northOffset"]
@@ -858,12 +858,12 @@ def test_updateDomeSettings_signal_connected(function):
     assert function.geometry.offGEM == 999.0
 
 
-def test_domeParam_1(function):
+def test_domeParam_variantA(function):
     function.geometry.cfg.pop("radius", None)
     assert function.geometry.domeParam("radius") == 1.5
 
 
-def test_domeParam_2(function):
+def test_domeParam_variantB(function):
     function.geometry.cfg["radius"] = 2.5
     assert function.geometry.domeParam("radius") == 2.5
     function.geometry.cfg["radius"] = 1.5

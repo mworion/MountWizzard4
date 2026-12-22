@@ -31,7 +31,7 @@ def function(makeApp):
     yield func
 
 
-def test_getInitialConfig_1(function):
+def test_getInitialConfig_variantA(function):
     with mock.patch.object(function, "getAndStoreDeviceProp"):
         function.getInitialConfig()
 

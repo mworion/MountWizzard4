@@ -23,52 +23,52 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(1000)
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     function.storeConfig()
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_variantA(function):
     function.setupIcons()
 
 
-def test_prepareCometTable_1(function):
+def test_prepareCometTable_variantA(function):
     function.prepareCometTable()
 
 
-def test_generateName_1(function):
+def test_generateName_variantA(function):
     val = function.generateName({})
     assert val == ""
 
 
-def test_generateName_2(function):
+def test_generateName_variantB(function):
     mp = {"Designation_and_name": "test"}
     val = function.generateName(mp)
     assert val == "test"
 
 
-def test_generateName_3(function):
+def test_generateName_variantC(function):
     mp = {"Name": "test", "Number": "123", "Principal_desig": "base"}
     val = function.generateName(mp)
     assert val == "base - test 123"
 
 
-def test_generateName_4(function):
+def test_generateName_variantD(function):
     mp = {"Principal_desig": "base"}
     val = function.generateName(mp)
     assert val == "base"
 
 
-def test_generateName_5(function):
+def test_generateName_variantE(function):
     mp = {"Name": "test", "Number": "123"}
     val = function.generateName(mp)
     assert val == "test 123"
 
 
-def test_processCometSource_1(function):
+def test_processCometSource_variantA(function):
     function.comets.dest = "tests/testData/mpc_comet_test.json"
     with (
         mock.patch.object(
@@ -80,7 +80,7 @@ def test_processCometSource_1(function):
         assert function.comets.objects == {}
 
 
-def test_processCometSource_2(function):
+def test_processCometSource_variantB(function):
     function.comets.dest = "tests/testData/mpc_comet_test.json"
     with (
         mock.patch.object(json, "load", return_value={"test": "test"}),
@@ -90,7 +90,7 @@ def test_processCometSource_2(function):
         assert function.comets.objects == {}
 
 
-def test_processCometSource_3(function):
+def test_processCometSource_variantC(function):
     function.comets.dest = "tests/testData/mpc_comet_test.json"
     with (
         mock.patch.object(json, "load", return_value={"test": "test"}),
@@ -100,7 +100,7 @@ def test_processCometSource_3(function):
         assert function.comets.objects == {"albert": "test"}
 
 
-def test_filterListComets_1(function):
+def test_filterListComets_variantA(function):
     function.ui.listComets.clear()
     function.ui.listComets.setRowCount(0)
     function.ui.listComets.setColumnCount(9)
@@ -118,7 +118,7 @@ def test_filterListComets_1(function):
     assert not function.ui.listComets.isRowHidden(0)
 
 
-def test_fillCometListNames_1(function):
+def test_fillCometListNames_variantA(function):
     function.ui.listComets.clear()
     function.comets.objects = {
         "test": {
@@ -150,7 +150,7 @@ def test_fillCometListNames_1(function):
     assert table.updatesEnabled()
 
 
-def test_fillCometListNames_2(function):
+def test_fillCometListNames_variantB(function):
     function.comets.objects = {"a": {}, "b": {}}
     function.fillCometListName()
     table = function.ui.listComets

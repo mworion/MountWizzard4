@@ -23,52 +23,52 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(10000)
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     function.storeConfig()
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_variantA(function):
     function.setupIcons()
 
 
-def test_prepareAsteroidTable_1(function):
+def test_prepareAsteroidTable_variantA(function):
     function.prepareAsteroidTable()
 
 
-def test_generateName_1(function):
+def test_generateName_variantA(function):
     val = function.generateName({})
     assert val == ""
 
 
-def test_generateName_2(function):
+def test_generateName_variantB(function):
     mp = {"Designation_and_name": "test"}
     val = function.generateName(mp)
     assert val == "test"
 
 
-def test_generateName_3(function):
+def test_generateName_variantC(function):
     mp = {"Name": "test", "Number": "123", "Principal_desig": "base"}
     val = function.generateName(mp)
     assert val == "base - test 123"
 
 
-def test_generateName_4(function):
+def test_generateName_variantD(function):
     mp = {"Principal_desig": "base"}
     val = function.generateName(mp)
     assert val == "base"
 
 
-def test_generateName_5(function):
+def test_generateName_variantE(function):
     mp = {"Name": "test", "Number": "123"}
     val = function.generateName(mp)
     assert val == "test 123"
 
 
-def test_processAsteroidSource_1(function):
+def test_processAsteroidSource_variantA(function):
     function.asteroids.dest = "tests/testData/mpc_asteroid_test.json"
     with (
         mock.patch.object(
@@ -80,7 +80,7 @@ def test_processAsteroidSource_1(function):
         assert function.asteroids.objects == {}
 
 
-def test_processAsteroidSource_2(function):
+def test_processAsteroidSource_variantB(function):
     function.asteroids.dest = "tests/testData/mpc_asteroid_test.json"
     with (
         mock.patch.object(json, "load", return_value={"test": "test"}),
@@ -90,7 +90,7 @@ def test_processAsteroidSource_2(function):
         assert function.asteroids.objects == {}
 
 
-def test_processAsteroidSource_3(function):
+def test_processAsteroidSource_variantC(function):
     function.asteroids.dest = "tests/testData/mpc_asteroid_test.json"
     with (
         mock.patch.object(json, "load", return_value={"test": "test"}),
@@ -100,7 +100,7 @@ def test_processAsteroidSource_3(function):
         assert function.asteroids.objects == {"albert": "test"}
 
 
-def test_filterListAsteroids_1(function):
+def test_filterListAsteroids_variantA(function):
     function.ui.listAsteroids.clear()
     function.ui.listAsteroids.setRowCount(0)
     function.ui.listAsteroids.setColumnCount(9)
@@ -118,7 +118,7 @@ def test_filterListAsteroids_1(function):
     assert not function.ui.listAsteroids.isRowHidden(0)
 
 
-def test_fillAsteroidListNames_1(function):
+def test_fillAsteroidListNames_variantA(function):
     function.ui.listAsteroids.clear()
     function.asteroids.objects = {
         "test": {
@@ -162,7 +162,7 @@ def test_fillAsteroidListNames_1(function):
     assert table.updatesEnabled()
 
 
-def test_fillAsteroidListNames_2(function):
+def test_fillAsteroidListNames_variantB(function):
     function.asteroids.objects = {"a": {}, "b": {}}
     function.fillAsteroidListName()
     table = function.ui.listAsteroids

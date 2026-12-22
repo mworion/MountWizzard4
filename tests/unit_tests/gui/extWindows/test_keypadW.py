@@ -32,6 +32,7 @@ def test_init_connects_mountConnected_to_startKeypad(keypad_window):
     ):
         keypad_window.app.dReg.mount.signals.mountIsUp.emit(True)
         mock_start_worker.assert_called()
+    mock_start_worker.assert_called()
 
 
 # Tests for initConfig method

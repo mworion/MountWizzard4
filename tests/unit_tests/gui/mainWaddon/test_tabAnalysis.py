@@ -45,19 +45,19 @@ def test_setAnalysisOperationMode_enables_default_mode(function):
     assert not function.ui.cancelAnalysis.isEnabled()
 
 
-def test_setAnalysisOperationMode_handles_mode_4(function):
+def test_setAnalysisOperationMode_handles_mode_variantD(function):
     function.setAnalysisOperationMode(4)
     assert function.ui.cancelAnalysis.isEnabled()
     assert not function.ui.runHysteresis.isEnabled()
 
 
-def test_setAnalysisOperationMode_handles_mode_5(function):
+def test_setAnalysisOperationMode_handles_mode_variantE(function):
     function.setAnalysisOperationMode(5)
     assert not function.ui.runFlexure.isEnabled()
     assert function.ui.cancelAnalysis.isEnabled()
 
 
-def test_setAnalysisOperationMode_handles_mode_6(function):
+def test_setAnalysisOperationMode_handles_mode_variantF(function):
     function.setAnalysisOperationMode(6)
     assert not function.ui.analysisGroup.isEnabled()
     assert not function.ui.cancelAnalysis.isEnabled()

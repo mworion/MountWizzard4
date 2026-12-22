@@ -20,27 +20,27 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_showEnable_1(function):
+def test_showEnable_variantA(function):
     function.parentWindow.entityModel["buildPoints"] = {"entity": Qt3DCore.QEntity()}
     function.showEnable()
 
 
-def test_clear_1(function):
+def test_clear_variantA(function):
     function.parentWindow.entityModel = {}
     function.clear()
 
 
-def test_clear_2(function):
+def test_clear_variantB(function):
     function.parentWindow.entityModel["buildPoints"] = {"entity": Qt3DCore.QEntity()}
     function.clear()
 
 
-def test_updatePositions_1(function):
+def test_updatePositions_variantA(function):
     function.app.dReg.d["mount"].instance.obsSite.haJNow = None
     function.updatePositions()
 
 
-def test_updatePositions_2(function):
+def test_updatePositions_variantB(function):
     function.app.dReg.d["mount"].instance.obsSite.haJNow = Angle(hours=10)
     function.app.dReg.d["mount"].instance.obsSite.timeSidereal = "10:10:10"
 
@@ -52,7 +52,7 @@ def test_updatePositions_2(function):
         function.updatePositions()
 
 
-def test_updatePositions_3(function):
+def test_updatePositions_variantC(function):
     function.app.dReg.d["mount"].instance.obsSite.haJNow = Angle(hours=10)
     function.app.dReg.d["mount"].instance.obsSite.timeSidereal = "10:10:10"
     function.parentWindow.entityModel["buildPoints"] = {"entity": Qt3DCore.QEntity()}
@@ -71,7 +71,7 @@ def test_updatePositions_3(function):
         function.updatePositions()
 
 
-def test_createLine_1(function):
+def test_createLine_variantA(function):
     val = function.createLine(Qt3DCore.QEntity(), 1, 1, 1)
     assert isinstance(val[0], Qt3DCore.QEntity)
     assert isinstance(val[2], Qt3DCore.QEntity)
@@ -81,19 +81,19 @@ def test_createLine_1(function):
     assert isinstance(val[5], Qt3DCore.QTransform)
 
 
-def test_createPoint_1(function):
+def test_createPoint_variantA(function):
     val = function.createPoint(Qt3DCore.QEntity(), 1, 1, False)
     assert isinstance(val[0][0], Qt3DCore.QEntity)
     assert isinstance(val[0][2], Qt3DCore.QTransform)
 
 
-def test_createPoint_2(function):
+def test_createPoint_variantB(function):
     val = function.createPoint(Qt3DCore.QEntity(), 1, 1, False)
     assert isinstance(val[0][0], Qt3DCore.QEntity)
     assert isinstance(val[0][2], Qt3DCore.QTransform)
 
 
-def test_createAnnotation_1(function):
+def test_createAnnotation_variantA(function):
     e = Qt3DCore.QEntity()
     with mock.patch.object(Qt3DExtras.QExtrudedTextMesh, "setText"):
         val = function.createAnnotation(e, 45, 45, "test", True)
@@ -105,7 +105,7 @@ def test_createAnnotation_1(function):
         assert isinstance(val[7], Qt3DCore.QTransform)
 
 
-def test_createAnnotation_2(function):
+def test_createAnnotation_variantB(function):
     e = Qt3DCore.QEntity()
     with mock.patch.object(Qt3DExtras.QExtrudedTextMesh, "setText"):
         val = function.createAnnotation(e, 45, 45, "test", False)
@@ -117,7 +117,7 @@ def test_createAnnotation_2(function):
         assert isinstance(val[7], Qt3DCore.QTransform)
 
 
-def test_createAnnotation_3(function):
+def test_createAnnotation_variantC(function):
     e = Qt3DCore.QEntity()
     with mock.patch.object(Qt3DExtras.QExtrudedTextMesh, "setText"):
         val = function.createAnnotation(e, 45, 45, "test", True, faceIn=True)
@@ -129,7 +129,7 @@ def test_createAnnotation_3(function):
         assert isinstance(val[7], Qt3DCore.QTransform)
 
 
-def test_loopCreate_1(function):
+def test_loopCreate_variantA(function):
     function.app.buildPoint.buildP = [(0, 0, 1), (10, 10, 1)]
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.parentWindow.entityModel["buildPoints"] = {"entity": Qt3DCore.QEntity()}
@@ -148,7 +148,7 @@ def test_loopCreate_1(function):
     assert len(function.app.buildPoint.buildP) == 2
 
 
-def test_loopCreate_2(function):
+def test_loopCreate_variantB(function):
     function.app.buildPoint.buildP = [(0, 0, 1), (10, 10, 1)]
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.parentWindow.entityModel["buildPoints"] = {"entity": Qt3DCore.QEntity()}
@@ -166,20 +166,20 @@ def test_loopCreate_2(function):
     assert len(function.app.buildPoint.buildP) == 2
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     function.app.buildPoint.buildP = []
     suc = function.create()
     assert not suc
 
 
-def test_create_2(function):
+def test_create_variantB(function):
     function.app.buildPoint.buildP = [(0, 0, 1), (10, 10, 1)]
     function.parentWindow.entityModel.clear()
     suc = function.create()
     assert not suc
 
 
-def test_create_3(function):
+def test_create_variantC(function):
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.app.buildPoint.buildP = [(0, 0, 1), (10, 10, 1)]
     with (
@@ -192,12 +192,12 @@ def test_create_3(function):
         assert suc
 
 
-def test_showEnable_2(function):
+def test_showEnable_variantB(function):
     function.parentWindow.entityModel = {}
     function.showEnable()
 
 
-def test_updatePositions_4(function):
+def test_updatePositions_variantD(function):
     function.app.dReg.d["mount"].instance.obsSite.haJNow = Angle(hours=10)
     function.parentWindow.entityModel = {}
     with mock.patch.object(

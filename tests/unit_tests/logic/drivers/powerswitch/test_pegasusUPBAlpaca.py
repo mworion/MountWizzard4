@@ -26,7 +26,7 @@ def function(makeApp):
     yield func
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with (
         mock.patch.object(function, "getDeviceProp", return_value=15),
         mock.patch.object(function, "callDeviceMethod", return_value=True),
@@ -35,7 +35,7 @@ def test_pollData_1(function):
         function.pollData()
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     with (
         mock.patch.object(function, "getDeviceProp", return_value=21),
         mock.patch.object(function, "callDeviceMethod", return_value=1.0),
@@ -44,18 +44,18 @@ def test_pollData_2(function):
         function.pollData()
 
 
-def test_togglePowerPort_1(function):
+def test_togglePowerPort_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.togglePowerPort("1")
     assert not function.commandQueue.empty()
 
 
-def test_toggleHubUSB_1(function):
+def test_toggleHubUSB_variantA(function):
     function.toggleHubUSB()
 
 
-def test_togglePortUSB_1(function):
+def test_togglePortUSB_variantA(function):
     with mock.patch.object(function, "getDeviceProp", return_value=15):
         while not function.commandQueue.empty():
             function.commandQueue.get_nowait()
@@ -63,7 +63,7 @@ def test_togglePortUSB_1(function):
         assert function.commandQueue.empty()
 
 
-def test_togglePortUSB_2(function):
+def test_togglePortUSB_variantB(function):
     with mock.patch.object(function, "getDeviceProp", return_value=21):
         while not function.commandQueue.empty():
             function.commandQueue.get_nowait()
@@ -71,7 +71,7 @@ def test_togglePortUSB_2(function):
         assert not function.commandQueue.empty()
 
 
-def test_sendDew_1(function):
+def test_sendDew_variantA(function):
     with mock.patch.object(function, "getDeviceProp", return_value=15):
         while not function.commandQueue.empty():
             function.commandQueue.get_nowait()
@@ -79,7 +79,7 @@ def test_sendDew_1(function):
         assert function.commandQueue.empty()
 
 
-def test_sendDew_2(function):
+def test_sendDew_variantB(function):
     with mock.patch.object(function, "getDeviceProp", return_value=21):
         while not function.commandQueue.empty():
             function.commandQueue.get_nowait()
@@ -87,15 +87,15 @@ def test_sendDew_2(function):
         assert not function.commandQueue.empty()
 
 
-def test_sendAdjustableOutput_1(function):
+def test_sendAdjustableOutput_variantA(function):
     function.sendAdjustableOutput(1)
 
 
-def test_reboot_1(function):
+def test_reboot_variantA(function):
     function.reboot()
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -105,7 +105,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

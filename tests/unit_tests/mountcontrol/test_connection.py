@@ -47,12 +47,12 @@ class TestAnalyseCommand:
 class TestCommandValidation:
     """Tests for rejecting unknown commands."""
 
-    def test_communicate_invalid_command_1(self):
+    def test_communicate_unknown_command_rejected(self):
         conn = Connection(makeParent())
         suc, _msg, _num = conn.communicate(":test#")
         assert not suc
 
-    def test_communicate_invalid_command_2(self):
+    def test_communicate_mixed_unknown_command_rejected(self):
         conn = Connection(makeParent())
         suc, _msg, _num = conn.communicate(":AP#:test#")
         assert not suc

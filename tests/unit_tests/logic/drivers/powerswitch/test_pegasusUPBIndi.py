@@ -25,7 +25,7 @@ def test_checkDriverInfo_absent(function):
     assert function.modelVersion == 0
 
 
-def test_checkDriverInfo_upb_model_changes_to_1(function):
+def test_checkDriverInfo_upb_model_changes_to_variantA(function):
     function.modelVersion = 2
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -36,7 +36,7 @@ def test_checkDriverInfo_upb_model_changes_to_1(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkDriverInfo_upb_model_already_1(function):
+def test_checkDriverInfo_upb_model_already_variantA(function):
     function.modelVersion = 1
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -47,7 +47,7 @@ def test_checkDriverInfo_upb_model_already_1(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkDriverInfo_non_upb_changes_to_2(function):
+def test_checkDriverInfo_non_upb_changes_to_variantB(function):
     function.modelVersion = 1
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -58,7 +58,7 @@ def test_checkDriverInfo_non_upb_changes_to_2(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkDriverInfo_non_upb_already_2(function):
+def test_checkDriverInfo_non_upb_already_variantB(function):
     function.modelVersion = 2
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -84,7 +84,7 @@ def test_checkFirmwareInfo_absent(function):
     assert function.modelVersion == 0
 
 
-def test_checkFirmwareInfo_old_firmware_changes_to_1(function):
+def test_checkFirmwareInfo_old_firmware_changes_to_variantA(function):
     function.modelVersion = 2
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -95,7 +95,7 @@ def test_checkFirmwareInfo_old_firmware_changes_to_1(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkFirmwareInfo_old_firmware_already_1(function):
+def test_checkFirmwareInfo_old_firmware_already_variantA(function):
     function.modelVersion = 1
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -106,7 +106,7 @@ def test_checkFirmwareInfo_old_firmware_already_1(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkFirmwareInfo_new_firmware_changes_to_2(function):
+def test_checkFirmwareInfo_new_firmware_changes_to_variantB(function):
     function.modelVersion = 1
     slot = mock.MagicMock()
     function.signals.version.connect(slot)
@@ -117,7 +117,7 @@ def test_checkFirmwareInfo_new_firmware_changes_to_2(function):
     function.signals.version.disconnect(slot)
 
 
-def test_checkFirmwareInfo_new_firmware_already_2(function):
+def test_checkFirmwareInfo_new_firmware_already_variantB(function):
     function.modelVersion = 2
     slot = mock.MagicMock()
     function.signals.version.connect(slot)

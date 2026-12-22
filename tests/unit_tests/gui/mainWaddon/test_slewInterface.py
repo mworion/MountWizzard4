@@ -18,7 +18,7 @@ def function(qapp, makeApp):
     yield func
 
 
-def test_slewSelectedTargetWithDome_2(function):
+def test_slewSelectedTargetWithDome_variantB(function):
     function.app.mount.obsSite.AltTarget = Angle(degrees=10)
     function.app.mount.obsSite.AzTarget = Angle(degrees=10)
     function.app.dReg.d["dome"].stat = False
@@ -27,7 +27,7 @@ def test_slewSelectedTargetWithDome_2(function):
         assert suc
 
 
-def test_slewSelectedTargetWithDome_3(function):
+def test_slewSelectedTargetWithDome_variantC(function):
     function.app.mount.obsSite.AltTarget = Angle(degrees=10)
     function.app.mount.obsSite.AzTarget = Angle(degrees=10)
     function.app.dReg.d["dome"].stat = False
@@ -36,7 +36,7 @@ def test_slewSelectedTargetWithDome_3(function):
         assert not suc
 
 
-def test_slewSelectedTargetWithDome_4(function):
+def test_slewSelectedTargetWithDome_variantD(function):
     function.app.mount.obsSite.AltTarget = Angle(degrees=10)
     function.app.mount.obsSite.AzTarget = Angle(degrees=10)
     function.app.dReg.d["dome"].stat = True
@@ -48,7 +48,7 @@ def test_slewSelectedTargetWithDome_4(function):
         assert not suc
 
 
-def test_slewTargetAltAz_1(function):
+def test_slewTargetAltAz_variantA(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetAltAz", return_value=False),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=False),
@@ -57,7 +57,7 @@ def test_slewTargetAltAz_1(function):
         assert not suc
 
 
-def test_slewTargetAltAz_2(function):
+def test_slewTargetAltAz_variantB(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetAltAz", return_value=False),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),
@@ -66,7 +66,7 @@ def test_slewTargetAltAz_2(function):
         assert not suc
 
 
-def test_slewTargetAltAz_3(function):
+def test_slewTargetAltAz_variantC(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetAltAz", return_value=True),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),
@@ -75,7 +75,7 @@ def test_slewTargetAltAz_3(function):
         assert suc
 
 
-def test_slewTargetRaDec_1(function):
+def test_slewTargetRaDec_variantA(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetRaDec", return_value=False),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=False),
@@ -84,7 +84,7 @@ def test_slewTargetRaDec_1(function):
         assert not suc
 
 
-def test_slewTargetRaDec_2(function):
+def test_slewTargetRaDec_variantB(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetRaDec", return_value=False),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),
@@ -93,7 +93,7 @@ def test_slewTargetRaDec_2(function):
         assert not suc
 
 
-def test_slewTargetRaDec_3(function):
+def test_slewTargetRaDec_variantC(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetRaDec", return_value=True),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),
@@ -102,7 +102,7 @@ def test_slewTargetRaDec_3(function):
         assert suc
 
 
-def test_slewTargetRaDec_4(function):
+def test_slewTargetRaDec_variantD(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetRaDec", return_value=True),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),
@@ -111,7 +111,7 @@ def test_slewTargetRaDec_4(function):
         assert suc
 
 
-def test_slewTargetRaDec_5(function):
+def test_slewTargetRaDec_variantE(function):
     with (
         mock.patch.object(function.app.mount.obsSite, "setTargetRaDec", return_value=True),
         mock.patch.object(function, "slewSelectedTargetWithDome", return_value=True),

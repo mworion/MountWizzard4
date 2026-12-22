@@ -23,33 +23,33 @@ def prepareFunctionState(function):
     function.app.data.horizonP = None
 
 
-def test_showEnable_1(function):
+def test_showEnable_variantA(function):
     function.parentWindow.entityModel["horizonRoot"] = {"entity": Qt3DCore.QEntity()}
     function.showEnable()
 
 
-def test_clear_1(function):
+def test_clear_variantA(function):
     function.parentWindow.entityModel = {}
     function.clear()
 
 
-def test_clear_2(function):
+def test_clear_variantB(function):
     function.parentWindow.entityModel["horizonRoot"] = {"entity": Qt3DCore.QEntity()}
     function.clear()
 
 
-def test_createWall_1(function):
+def test_createWall_variantA(function):
     val = function.createWall(Qt3DCore.QEntity(), 0, 0)
     assert isinstance(val, Qt3DCore.QEntity)
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.app.data.horizonP = None
     function.create()
 
 
-def test_create_2(function):
+def test_create_variantB(function):
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.app.data.horizonP = [(0, 0), (10, 10)]
     with (
@@ -60,7 +60,7 @@ def test_create_2(function):
         function.create()
 
 
-def test_create_3(function):
+def test_create_variantC(function):
     function.parentWindow.entityModel["ref_fusion"] = {"entity": Qt3DCore.QEntity()}
     function.parentWindow.entityModel["horizonRoot"] = {"entity": Qt3DCore.QEntity()}
     horizonPoints = [
@@ -79,6 +79,6 @@ def test_create_3(function):
     assert "horizonRoot" in function.parentWindow.entityModel
 
 
-def test_showEnable_2(function):
+def test_showEnable_variantB(function):
     function.parentWindow.entityModel = {}
     function.showEnable()

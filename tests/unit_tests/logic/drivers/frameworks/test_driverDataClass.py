@@ -7,21 +7,21 @@ data = {}
 app = DriverData(data)
 
 
-def test_storeAscomProperty_1():
+def test_storeAscomProperty_variantA():
     app.data = {"YES": 0}
 
     app.storePropertyToData(None, "YES")
     assert "YES" not in app.data
 
 
-def test_storeAscomProperty_2():
+def test_storeAscomProperty_variantB():
     app.data = {"NO": 0}
 
     app.storePropertyToData(None, "YES")
     assert "YES" in app.data
 
 
-def test_storeAscomProperty_3():
+def test_storeAscomProperty_variantC():
     app.data = {"YES": 0, "NO": 0}
 
     app.storePropertyToData(10, "YES")
@@ -29,14 +29,14 @@ def test_storeAscomProperty_3():
     assert "NO" in app.data
 
 
-def test_storeAscomProperty_4():
+def test_storeAscomProperty_variantD():
     app.data = {}
 
     app.storePropertyToData(10, "YES")
     assert "YES" in app.data
 
 
-def test_storeAscomProperty_5():
+def test_storeAscomProperty_variantE():
     app.data = {"NO": 0}
 
     app.storePropertyToData(None, "YES")

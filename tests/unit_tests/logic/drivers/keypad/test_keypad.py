@@ -105,7 +105,7 @@ def test_dispatch_empty_expanded_message(keypad):
         # Should return early without calling any handlers
 
 
-def test_dispatch_type_1_text_row(keypad):
+def test_dispatch_type_variantA_text_row(keypad):
     """Test dispatch with message type 1 (text display)."""
     with (
         mock.patch.object(keypad, "expand7to8", return_value=[1, 1]),
@@ -115,7 +115,7 @@ def test_dispatch_type_1_text_row(keypad):
         mock_disp.assert_called_once()
 
 
-def test_dispatch_type_2_draw_pixel(keypad):
+def test_dispatch_type_variantB_draw_pixel(keypad):
     """Test dispatch with message type 2 (draw pixel)."""
     with (
         mock.patch.object(keypad, "expand7to8", return_value=[2, 1]),
@@ -125,7 +125,7 @@ def test_dispatch_type_2_draw_pixel(keypad):
         mock_draw.assert_called_once()
 
 
-def test_dispatch_type_3_delete_pixel(keypad):
+def test_dispatch_type_variantC_delete_pixel(keypad):
     """Test dispatch with message type 3 (delete pixel)."""
     with (
         mock.patch.object(keypad, "expand7to8", return_value=[3, 1]),
@@ -135,35 +135,35 @@ def test_dispatch_type_3_delete_pixel(keypad):
         mock_delete.assert_called_once()
 
 
-def test_dispatch_type_4_ignored(keypad):
+def test_dispatch_type_variantD_ignored(keypad):
     """Test dispatch with message type 4 (ignored)."""
     with mock.patch.object(keypad, "expand7to8", return_value=[4, 1]):
         keypad.dispatch([4, 1])
         # Type 4 is not handled, should pass silently
 
 
-def test_dispatch_type_5_cursor_position(keypad):
+def test_dispatch_type_variantE_cursor_position(keypad):
     """Test dispatch with message type 5 (cursor position)."""
     with mock.patch.object(keypad, "expand7to8", return_value=[5, 1, 1]):
         keypad.dispatch([5, 1, 1])
         # Verify no exception raised
 
 
-def test_dispatch_type_6_clear_cursor(keypad):
+def test_dispatch_type_variantF_clear_cursor(keypad):
     """Test dispatch with message type 6 (clear cursor)."""
     with mock.patch.object(keypad, "expand7to8", return_value=[6]):
         keypad.dispatch([6])
         # Verify no exception raised
 
 
-def test_dispatch_type_11_no_operation(keypad):
+def test_dispatch_type_variantK_no_operation(keypad):
     """Test dispatch with message type 11 (no operation)."""
     with mock.patch.object(keypad, "expand7to8", return_value=[11, 1]):
         keypad.dispatch([11, 1])
         # Type 11 is not handled, should pass silently
 
 
-def test_dispatch_type_12_no_operation(keypad):
+def test_dispatch_type_variantL_no_operation(keypad):
     """Test dispatch with message type 12 (no operation)."""
     with mock.patch.object(keypad, "expand7to8", return_value=[12, 1]):
         keypad.dispatch([12, 1])
@@ -173,7 +173,7 @@ def test_dispatch_type_12_no_operation(keypad):
 # Tests for checkDispatch method
 
 
-def test_checkDispatch_with_valid_message_type_0(keypad):
+def test_checkDispatch_with_valid_message_type_variantZ(keypad):
     """Test checkDispatch with message type 0 calls dispatch."""
     with mock.patch.object(keypad, "dispatch") as mock_disp:
         keypad.checkDispatch([0, 100, 110, 120])
@@ -383,7 +383,7 @@ def test_keyUp_invalid_key_code(keypad):
 # Tests for keyPressed method
 
 
-def test_keyPressed_key_above_255_ignored(keypad):
+def test_keyPressed_key_above_variantX_ignored(keypad):
     """Test keyPressed ignores keys above 255."""
     with mock.patch.object(keypad, "send") as mock_send:
         keypad.keyPressed(1000)

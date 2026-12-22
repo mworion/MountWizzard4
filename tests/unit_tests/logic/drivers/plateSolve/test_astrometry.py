@@ -26,19 +26,19 @@ def function(tmp_path_factory, makeApp):
     yield func
 
 
-def test_setDefaultPath_1(function):
+def test_setDefaultPath_variantA(function):
     with patchPlatform("Darwin"):
         function.config.appPath = function.setDefaultAppPath()
         assert function.config.appPath == "/Applications/KStars.app/Contents/MacOS/astrometry/bin"
 
 
-def test_setDefaultPath_2(function):
+def test_setDefaultPath_variantB(function):
     with patchPlatform("Linux"):
         function.config.appPath = function.setDefaultAppPath()
         assert function.config.appPath == "/usr/bin"
 
 
-def test_setDefaultPath_3(function):
+def test_setDefaultPath_variantC(function):
     with patchPlatform("Windows"):
         function.config.appPath = function.setDefaultAppPath()
         assert function.config.appPath == ""
@@ -48,7 +48,7 @@ def test_saveConfigFile(function):
     function.saveConfigFile()
 
 
-def test_solve_1(function):
+def test_solve_variantA(function):
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(False, "")),
         mock.patch.object(function.parent, "prepareResult"),
@@ -57,7 +57,7 @@ def test_solve_1(function):
         assert not res["success"]
 
 
-def test_solve_2(function):
+def test_solve_variantB(function):
     function.config.appPath = "test/Astrometry.app"
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(True, "")),
@@ -72,7 +72,7 @@ def test_solve_2(function):
         assert res["success"]
 
 
-def test_checkAvailabilityProgram_1(function):
+def test_checkAvailabilityProgram_variantA(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Linux"),
@@ -81,7 +81,7 @@ def test_checkAvailabilityProgram_1(function):
         assert suc
 
 
-def test_checkAvailabilityProgram_2(function):
+def test_checkAvailabilityProgram_variantB(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Darwin"),
@@ -90,7 +90,7 @@ def test_checkAvailabilityProgram_2(function):
         assert suc
 
 
-def test_checkAvailabilityProgram_3(function):
+def test_checkAvailabilityProgram_variantC(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("Windows"),
@@ -99,7 +99,7 @@ def test_checkAvailabilityProgram_3(function):
         assert not suc
 
 
-def test_checkAvailabilityProgram_4(function):
+def test_checkAvailabilityProgram_variantD(function):
     with (
         mock.patch.object(Path, "is_file", return_value=True),
         patchPlatform("test"),
@@ -108,19 +108,19 @@ def test_checkAvailabilityProgram_4(function):
         assert not suc
 
 
-def test_checkAvailabilityIndex_1(function):
+def test_checkAvailabilityIndex_variantA(function):
     with mock.patch.object(Path, "glob", return_value=[]):
         suc = function.checkAvailabilityIndex(Path("test"))
         assert not suc
 
 
-def test_checkAvailabilityIndex_2(function):
+def test_checkAvailabilityIndex_variantB(function):
     with mock.patch.object(Path, "glob", return_value=["test"]):
         suc = function.checkAvailabilityIndex(Path("test"))
         assert suc
 
 
-def test_solve_3(function):
+def test_solve_variantC(function):
     function.config.appPath = "/usr/bin"
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(True, "")) as runBin,

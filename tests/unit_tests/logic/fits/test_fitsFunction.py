@@ -31,7 +31,7 @@ def function() -> None:
     pass
 
 
-def test_getImageHeader_1() -> None:
+def test_getImageHeader_variantA() -> None:
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     with mock.patch.object(fits, "open", return_value=hdu):
@@ -39,14 +39,14 @@ def test_getImageHeader_1() -> None:
         assert header == hdu[0].header
 
 
-def test_getCoordinatesFromHeader_0() -> None:
+def test_getCoordinatesFromHeader_variantZ() -> None:
     header = {}
     ra, dec = getCoordinatesFromHeader(header=header)
     assert ra.hours == Angle(hours=0).hours
     assert dec.degrees == Angle(degrees=0).degrees
 
 
-def test_getCoordinatesFromHeader_1() -> None:
+def test_getCoordinatesFromHeader_variantA() -> None:
     header = {
         "RA": 180,
         "DEC": 45,
@@ -56,7 +56,7 @@ def test_getCoordinatesFromHeader_1() -> None:
     assert dec.degrees == 45.0
 
 
-def test_getCoordinatesFromHeader_2() -> None:
+def test_getCoordinatesFromHeader_variantB() -> None:
     header = {
         "OBJCTRA": "12 00 00",
         "OBJCTDEC": "+45 00 00",
@@ -66,7 +66,7 @@ def test_getCoordinatesFromHeader_2() -> None:
     assert dec.degrees == 45.0
 
 
-def test_getCoordinatesFromHeader_3() -> None:
+def test_getCoordinatesFromHeader_variantC() -> None:
     header = {
         "RA": 180,
         "DEC": 45,
@@ -78,7 +78,7 @@ def test_getCoordinatesFromHeader_3() -> None:
     assert dec.degrees == 45.0
 
 
-def test_getSQMFromHeader_0() -> None:
+def test_getSQMFromHeader_variantZ() -> None:
     header = {
         "test": "17.0",
     }
@@ -86,7 +86,7 @@ def test_getSQMFromHeader_0() -> None:
     assert sqm == 0
 
 
-def test_getSQMFromHeader_1() -> None:
+def test_getSQMFromHeader_variantA() -> None:
     header = {
         "SQM": "17.0",
     }
@@ -94,7 +94,7 @@ def test_getSQMFromHeader_1() -> None:
     assert sqm == 17.0
 
 
-def test_getSQMFromHeader_2() -> None:
+def test_getSQMFromHeader_variantB() -> None:
     header = {
         "SKY-QLTY": "17.0",
     }
@@ -102,7 +102,7 @@ def test_getSQMFromHeader_2() -> None:
     assert sqm == 17.0
 
 
-def test_getSQMFromHeader_3() -> None:
+def test_getSQMFromHeader_variantC() -> None:
     header = {
         "MPSAS": "17.0",
     }
@@ -110,7 +110,7 @@ def test_getSQMFromHeader_3() -> None:
     assert sqm == 17.0
 
 
-def test_getSQMFromHeader_4() -> None:
+def test_getSQMFromHeader_variantD() -> None:
     header = {
         "MPSAS": "15.0",
         "SKY-QLTY": "16.0",
@@ -120,7 +120,7 @@ def test_getSQMFromHeader_4() -> None:
     assert sqm == 17.0
 
 
-def test_getExposureFromHeader_0() -> None:
+def test_getExposureFromHeader_variantZ() -> None:
     header = {
         "test": "17.0",
     }
@@ -128,7 +128,7 @@ def test_getExposureFromHeader_0() -> None:
     assert exposure == 0
 
 
-def test_getExposureFromHeader_1() -> None:
+def test_getExposureFromHeader_variantA() -> None:
     header = {
         "EXPOSURE": "17.0",
     }
@@ -136,7 +136,7 @@ def test_getExposureFromHeader_1() -> None:
     assert exposure == 17.0
 
 
-def test_getExposureFromHeader_2() -> None:
+def test_getExposureFromHeader_variantB() -> None:
     header = {
         "EXPTIME": "17.0",
     }
@@ -144,7 +144,7 @@ def test_getExposureFromHeader_2() -> None:
     assert exposure == 17.0
 
 
-def test_getExposureFromHeader_3() -> None:
+def test_getExposureFromHeader_variantC() -> None:
     header = {
         "EXPTIME": "15.0",
         "EXPOSURE": "16.0",
@@ -153,7 +153,7 @@ def test_getExposureFromHeader_3() -> None:
     assert exposure == 16.0
 
 
-def test_getScaleFromHeader_1() -> None:
+def test_getScaleFromHeader_variantA() -> None:
     header = {
         "SCALE": "1.333",
     }
@@ -161,7 +161,7 @@ def test_getScaleFromHeader_1() -> None:
     assert scale == 1.333
 
 
-def test_getScaleFromHeader_2() -> None:
+def test_getScaleFromHeader_variantB() -> None:
     header = {
         "FOCALLEN": "570",
     }
@@ -169,7 +169,7 @@ def test_getScaleFromHeader_2() -> None:
     assert scale == 0
 
 
-def test_getScaleFromHeader_3() -> None:
+def test_getScaleFromHeader_variantC() -> None:
     header = {
         "FOCALLEN": "570",
         "XBINNING": "1",
@@ -178,7 +178,7 @@ def test_getScaleFromHeader_3() -> None:
     assert scale == 0
 
 
-def test_getScaleFromHeader_4() -> None:
+def test_getScaleFromHeader_variantD() -> None:
     header = {
         "FOCALLEN": "570",
         "XBINNING": "1",
@@ -188,7 +188,7 @@ def test_getScaleFromHeader_4() -> None:
     assert round(scale, 3) == 1.335
 
 
-def test_getScaleFromHeader_5() -> None:
+def test_getScaleFromHeader_variantE() -> None:
     header = {
         "FOCALLEN": "570",
         "XBINNING": "1",
@@ -198,13 +198,13 @@ def test_getScaleFromHeader_5() -> None:
     assert round(scale, 3) == 1.335
 
 
-def test_getScaleFromHeader_6() -> None:
+def test_getScaleFromHeader_variantF() -> None:
     header = {}
     scale = getScaleFromHeader(header=header)
     assert scale == 0
 
 
-def test_getScaleFromHeader_7() -> None:
+def test_getScaleFromHeader_variantG() -> None:
     header = {
         "FOCALLEN": "570",
         "XBINNING": "1",
@@ -215,7 +215,7 @@ def test_getScaleFromHeader_7() -> None:
     assert round(scale, 3) == 1.447
 
 
-def test_getHintFromImageFile_1() -> None:
+def test_getHintFromImageFile_variantA() -> None:
     with (
         mock.patch.object(mw4.logic.fits.fitsFunction, "getImageHeader"),
         mock.patch.object(
@@ -231,7 +231,7 @@ def test_getHintFromImageFile_1() -> None:
         assert scale == 1
 
 
-def test_getCoordinatesFromWCSHeader_1() -> None:
+def test_getCoordinatesFromWCSHeader_variantA() -> None:
     header = {
         "CRVAL1": 180,
         "CRVAL2": 45,
@@ -241,7 +241,7 @@ def test_getCoordinatesFromWCSHeader_1() -> None:
     assert dec.degrees == 45.0
 
 
-def test_calcAngleScaleFromWCSHeader_1() -> None:
+def test_calcAngleScaleFromWCSHeader_variantA() -> None:
     header = {
         "CD1_1": 0.0002777777777777778,
         "CD1_2": 0,
@@ -254,7 +254,7 @@ def test_calcAngleScaleFromWCSHeader_1() -> None:
     assert mirrored
 
 
-def test_calcAngleScaleFromWCSHeader_2() -> None:
+def test_calcAngleScaleFromWCSHeader_variantB() -> None:
     header = {
         "CD1_1": 0.0002777777777777778,
         "CD1_2": 0,
@@ -323,7 +323,7 @@ def test_writeHeaderPointing(makeApp) -> None:
     assert result["DEC"] == pytest.approx(-0.12045998771078002)
 
 
-def test_writeSolutionToHeader_1() -> None:
+def test_writeSolutionToHeader_variantA() -> None:
     hdu = fits.PrimaryHDU(data=np.array([]))
     header = hdu.header
     solution = {
@@ -342,7 +342,7 @@ def test_writeSolutionToHeader_1() -> None:
     assert result["MIRRORED"] is False
 
 
-def test_updateImageFileHeaderWithSolution_1() -> None:
+def test_updateImageFileHeaderWithSolution_variantA() -> None:
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     solution = {
@@ -362,7 +362,7 @@ def test_updateImageFileHeaderWithSolution_1() -> None:
     assert hdu[0].header["MIRRORED"] is False
 
 
-def test_getSolutionFromWCSHeader_1() -> None:
+def test_getSolutionFromWCSHeader_variantA() -> None:
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     header = hdu[0].header
@@ -380,7 +380,7 @@ def test_getSolutionFromWCSHeader_1() -> None:
     assert solution["errorRMS_S"] == 0
 
 
-def test_getSolutionFromWCSHeader_2() -> None:
+def test_getSolutionFromWCSHeader_variantB() -> None:
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     header = hdu[0].header

@@ -45,7 +45,7 @@ def mocked_processSolveQueue(monkeypatch, function):
     )
 
 
-def test_properties_1(function):
+def test_properties_variantA(function):
     function.framework = "test"
 
     function.host = ("localhost", 7624)
@@ -62,7 +62,7 @@ def test_properties_1(function):
     assert function.searchRadius == 20
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.framework = "astap"
 
     function.host = ("localhost", 7624)
@@ -79,7 +79,7 @@ def test_properties_2(function):
     assert function.searchRadius == 20
 
 
-def test_init_1(function):
+def test_init_variantA(function):
     assert "watney" in function.run
     assert "astrometry" in function.run
     assert "astap" in function.run
@@ -91,7 +91,7 @@ def makeProcess() -> mock.MagicMock:
     return proc
 
 
-def test_runSolverBin_1(function):
+def test_runSolverBin_variantA(function):
     mock_proc = makeProcess()
     mock_proc.returncode = 1
     mock_proc.communicate.return_value = (b"output", b"")
@@ -105,7 +105,7 @@ def test_runSolverBin_1(function):
     mock_proc.__exit__.assert_called_once()
 
 
-def test_runSolverBin_2(function):
+def test_runSolverBin_variantB(function):
     function.framework = "astap"
     mock_proc = makeProcess()
     mock_proc.communicate.side_effect = OSError("Test error")
@@ -116,7 +116,7 @@ def test_runSolverBin_2(function):
     assert function.process is None
 
 
-def test_runSolverBin_3(function):
+def test_runSolverBin_variantC(function):
     function.framework = "astap"
     mock_proc = makeProcess()
     mock_proc.communicate.side_effect = [
@@ -167,14 +167,14 @@ def test_runSolverBin_processSetWhileRunning(function):
     assert function.process is None
 
 
-def test_prepareResult_1(function):
+def test_prepareResult_variantA(function):
     result = function.prepareResult(
         False, "test", Path("tests/work/image/m51.fit"), Path("test"), False
     )
     assert not result["success"]
 
 
-def test_prepareResult_2(function):
+def test_prepareResult_variantB(function):
     with mock.patch.object(Path, "is_file", return_value=False):
         result = function.prepareResult(
             True, "test", Path("tests/work/image/m51.fit"), Path("test"), False
@@ -183,7 +183,7 @@ def test_prepareResult_2(function):
         assert result["message"] == "Solve failed, no WCS file"
 
 
-def test_prepareResult_3(function):
+def test_prepareResult_variantC(function):
     solve = {
         "raJ2000S": 1,
         "decJ2000S": 1,
@@ -220,7 +220,7 @@ def test_processSolveQueue_missingImage(function):
     assert result["imagePath"] == imagePath
 
 
-def test_processSolveQueue_2(function):
+def test_processSolveQueue_variantB(function):
     function.framework = "astap"
     function.run["astap"].timeout = function.run["astap"].config.timeout
     function.run["astap"].searchRadius = function.run["astap"].config.searchRadius
@@ -231,7 +231,7 @@ def test_processSolveQueue_2(function):
         function.processSolveQueue(Path("tests/work/image/m51.fit"), False)
 
 
-def test_workerSolveLoop_1(function, mocked_queueGet):
+def test_workerSolveLoop_variantA(function, mocked_queueGet):
     with function.solveQueue.mutex:
         function.solveQueue.queue.clear()
     function.solveLoopRunning = True
@@ -239,7 +239,7 @@ def test_workerSolveLoop_1(function, mocked_queueGet):
         function.runnerSolveLoop()
 
 
-def test_workerSolveLoop_2(function, mocked_processSolveQueue):
+def test_workerSolveLoop_variantB(function, mocked_processSolveQueue):
     function.solveLoopRunning = True
     function.solveQueue.put(("tests/work/image/m51.fit", False))
     with suppress(Exception):
@@ -257,7 +257,7 @@ def test_workerSolveLoop_empty_queue(function, monkeypatch):
     function.runnerSolveLoop()
 
 
-def test_startSolveLoop_1(function):
+def test_startSolveLoop_variantA(function):
     function.solveLoopRunning = False
     with mock.patch("mw4.logic.drivers.plateSolve.plateSolve.startWorker") as mockStart:
         function.startSolveLoop()
@@ -265,7 +265,7 @@ def test_startSolveLoop_1(function):
     mockStart.assert_called_once()
 
 
-def test_startSolveLoop_2(function):
+def test_startSolveLoop_variantB(function):
     function.solveLoopRunning = True
     with mock.patch("mw4.logic.drivers.plateSolve.plateSolve.startWorker") as mockStart:
         function.startSolveLoop()
@@ -273,19 +273,19 @@ def test_startSolveLoop_2(function):
     mockStart.assert_not_called()
 
 
-def test_checkAvailabilityProgram_1(function):
+def test_checkAvailabilityProgram_variantA(function):
     function.framework = "astap"
     with mock.patch.object(function.run["astap"], "checkAvailabilityProgram", return_value=True):
         assert function.checkAvailabilityProgram("astap")
 
 
-def test_checkAvailabilityIndex_1(function):
+def test_checkAvailabilityIndex_variantA(function):
     function.framework = "astap"
     with mock.patch.object(function.run["astap"], "checkAvailabilityIndex", return_value=True):
         assert function.checkAvailabilityIndex("astap")
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     function.framework = "astap"
     with (
         mock.patch.object(function, "checkAvailabilityProgram", return_value=True),
@@ -294,7 +294,7 @@ def test_startCommunication_1(function):
         function.startCommunication()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     function.framework = "astap"
     with (
         mock.patch.object(function, "checkAvailabilityProgram", return_value=False),
@@ -308,7 +308,7 @@ def test_stopCommunication(function):
     function.stopCommunication()
 
 
-def test_solve_1(function):
+def test_solve_variantA(function):
     function.framework = "astap"
     file = "tests/work/image/m51.fit"
     function.solve(imagePath=file)
@@ -332,7 +332,7 @@ def test_abort_with_process(function):
     assert fake.killed
 
 
-def test_prepareResult_4(function):
+def test_prepareResult_variantD(function):
     solve = {
         "raJ2000S": 1,
         "decJ2000S": 1,

@@ -27,7 +27,7 @@ def function(makeApp):
     yield func
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with mock.patch.object(function, "getAndStoreDeviceProp") as m:
         function.pollData()
         assert m.call_count == 2
@@ -36,14 +36,14 @@ def test_pollData_1(function):
         assert "MaxBrightness" in attrs
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     function.data["FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_VALUE"] = 100
     with mock.patch.object(function, "getAndStoreDeviceProp"):
         function.pollData()
     assert function.data["FLAT_LIGHT_CONTROL.FLAT_LIGHT_ON"] == 1
 
 
-def test_lightOn_1(function):
+def test_lightOn_variantA(function):
     function.app.dReg.d["lightPanel"].instance.data = {
         "FLAT_LIGHT_INTENSITY.FLAT_LIGHT_INTENSITY_MAX": 254
     }
@@ -55,7 +55,7 @@ def test_lightOn_1(function):
     assert item.kwargs == {"BrightnessVal": 127}
 
 
-def test_lightOff_1(function):
+def test_lightOff_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.lightOff()
@@ -63,7 +63,7 @@ def test_lightOff_1(function):
     assert item.valueProp == "CalibratorOff"
 
 
-def test_lightIntensity_1(function):
+def test_lightIntensity_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.lightIntensity(100.5)
@@ -72,7 +72,7 @@ def test_lightIntensity_1(function):
     assert item.kwargs == {"BrightnessVal": 100.5}
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -82,7 +82,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

@@ -167,7 +167,7 @@ def test_valueToAngle_ok4():
     assert value.degrees == 0
 
 
-def test_stringToAngle_1():
+def test_stringToAngle_variantA():
     parameter = "00:10:50.00"
     value = stringToAngle(parameter, preference="hours")
     assert value.hours == 0.18055555555555555
@@ -191,13 +191,13 @@ def test_valueToFloat_ok():
     assert value == 156
 
 
-def test_valueToFloat_not_ok_1():
+def test_valueToFloat_not_ok_variantA():
     parameter = "df"
     value = valueToFloat(parameter)
     assert value == 0
 
 
-def test_valueToFloat_not_ok_2():
+def test_valueToFloat_not_ok_variantB():
     parameter = "E"
     value = valueToFloat(parameter)
     assert value == 0
@@ -233,7 +233,7 @@ def test_topoToAltAz_ok6():
     assert math.isclose(az.degrees, 90, abs_tol=1e-5)
 
 
-def test_sexagesimalizeToInt_1():
+def test_sexagesimalizeToInt_variantA():
     output = sexagesimalizeToInt(45 / 60 + 59.99999 / 3600)
     assert output[0] == +1
     assert output[1] == 0
@@ -242,7 +242,7 @@ def test_sexagesimalizeToInt_1():
     assert output[4] == 0
 
 
-def test_sexagesimalizeToInt_2():
+def test_sexagesimalizeToInt_variantB():
     output = sexagesimalizeToInt(45 / 60 + 59.9 / 3600, 1)
     assert output[0] == +1
     assert output[1] == 0
@@ -251,7 +251,7 @@ def test_sexagesimalizeToInt_2():
     assert output[4] == 9
 
 
-def test_sexagesimalizeToInt_3():
+def test_sexagesimalizeToInt_variantC():
     output = sexagesimalizeToInt(45 / 60 + 59.9 / 3600, 2)
     assert output[0] == +1
     assert output[1] == 0
@@ -260,32 +260,32 @@ def test_sexagesimalizeToInt_3():
     assert output[4] == 90
 
 
-def test_stringToDegree_1():
+def test_stringToDegree_variantA():
     value = stringToDegree(100)
     assert value == 0
 
 
-def test_stringToDegree_2():
+def test_stringToDegree_variantB():
     value = stringToDegree("")
     assert value == 0
 
 
-def test_stringToDegree_3():
+def test_stringToDegree_variantC():
     value = stringToDegree("++")
     assert value == 0
 
 
-def test_stringToDegree_4():
+def test_stringToDegree_variantD():
     value = stringToDegree("--")
     assert value == 0
 
 
-def test_stringToDegree_5():
+def test_stringToDegree_variantE():
     value = stringToDegree("55:66:ff")
     assert value == 0
 
 
-def test_stringToDegree_6():
+def test_stringToDegree_variantF():
     value = stringToDegree("55:30")
     assert value == 55.5
 

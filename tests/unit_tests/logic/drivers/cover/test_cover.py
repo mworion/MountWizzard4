@@ -23,43 +23,43 @@ def test_properties(function):
     assert function.deviceName == "test"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig
 
 
-def test_closeCover_2(function):
+def test_closeCover_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "closeCover", return_value=False):
         function.closeCover()
 
 
-def test_closeCover_3(function):
+def test_closeCover_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "closeCover", return_value=True):
         function.closeCover()
 
 
-def test_openCover_2(function):
+def test_openCover_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "openCover", return_value=False):
         function.openCover()
 
 
-def test_openCover_3(function):
+def test_openCover_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "openCover", return_value=True):
         function.openCover()
 
 
-def test_haltCover_2(function):
+def test_haltCover_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "haltCover", return_value=False):
         function.haltCover()
 
 
-def test_haltCover_3(function):
+def test_haltCover_variantC(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "haltCover", return_value=True):
         function.haltCover()

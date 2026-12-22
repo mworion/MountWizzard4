@@ -21,43 +21,43 @@ from skyfield.api import Angle
 from unittest import mock
 
 
-def test_convertToDMS_1():
+def test_convertToDMS_variantA():
     parameter = Angle(degrees=60)
     value = convertToDMS(parameter)
     assert value == "+60:00:00"
 
 
-def test_convertToDMS_4():
+def test_convertToDMS_variantD():
     value = Angle(degrees=90.0)
     value = convertToDMS(value)
     assert value == "+90:00:00"
 
 
-def test_convertToDMS_5():
+def test_convertToDMS_variantE():
     value = Angle(degrees=-90.0)
     value = convertToDMS(value)
     assert value == "-90:00:00"
 
 
-def test_convertToHMS_1():
+def test_convertToHMS_variantA():
     parameter = Angle(hours=12)
     value = convertToHMS(parameter)
     assert value == "12:00:00"
 
 
-def test_convertToHMS_4():
+def test_convertToHMS_variantD():
     value = Angle(hours=12.0)
     value = convertToHMS(value)
     assert value == "12:00:00"
 
 
-def test_convertToHMS_5():
+def test_convertToHMS_variantE():
     value = Angle(hours=-12.0)
     value = convertToHMS(value)
     assert value == "12:00:00"
 
 
-def test_formatLatLonToAngle_1():
+def test_formatLatLonToAngle_variantA():
     values = [
         ["+12.5", "SN", 12.5],
         ["12.5", "SN", 12.5],
@@ -111,7 +111,7 @@ def test_formatLon():
         assert angle == 10
 
 
-def test_convertRaToAngle_1():
+def test_convertRaToAngle_variantA():
     values = [
         ["+12.5", 12.5],
         ["12,5", 12.5],
@@ -138,7 +138,7 @@ def test_convertRaToAngle_1():
         assert math.isclose(angle.degrees, value[1], abs_tol=0.000001)
 
 
-def test_convertDecToAngle_1():
+def test_convertDecToAngle_variantA():
     values = [
         ["+12.5", 12.5],
         ["12,5", 12.5],

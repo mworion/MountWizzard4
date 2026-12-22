@@ -64,12 +64,12 @@ def test_collectDataDevices_driverClassNone(function):
     assert "directWeather" in function.measuredDevices
 
 
-def test_clearData_1(function):
+def test_clearData_variantA(function):
     function.measuredDevices = {"directWeather": object(), "test": object()}
     function.clearData()
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     function.framework = "raw"
     function.run["raw"].deviceName = function.run["raw"].config.deviceName
     with (
@@ -81,7 +81,7 @@ def test_startCommunication_1(function):
         function.startCommunication()
 
 
-def test_stopCommunication_1(function):
+def test_stopCommunication_variantA(function):
     function.framework = "raw"
     function.run["raw"].deviceName = function.run["raw"].config.deviceName
     with (
@@ -91,25 +91,25 @@ def test_stopCommunication_1(function):
         function.stopCommunication()
 
 
-def test_checkStart_1(function):
+def test_checkStart_variantA(function):
     function.data = {"time": []}
     function.shorteningStart = False
     function.checkStart()
 
 
-def test_checkStart_2(function):
+def test_checkStart_variantB(function):
     function.data = {"time": []}
     function.shorteningStart = True
     function.checkStart()
 
 
-def test_checkStart_3(function):
+def test_checkStart_variantC(function):
     function.data = {"time": [2, 2, 2]}
     function.shorteningStart = True
     function.checkStart()
 
 
-def test_checkSize_1(function):
+def test_checkSize_variantA(function):
     function.data.clear()
     function.data["time"] = np.array([0, 0, 0, 0, 0, 0, 0, 0])
     function.data["directWeather-WEATHER_PARAMETERS.WEATHER_TEMPERATURE"] = np.array(
@@ -119,7 +119,7 @@ def test_checkSize_1(function):
     function.checkSize()
 
 
-def test_checkSize_2(function):
+def test_checkSize_variantB(function):
     function.data.clear()
     function.data["time"] = np.array([0, 0, 0, 0, 0, 0, 0, 0])
     function.data["directWeather-WEATHER_PARAMETERS.WEATHER_TEMPERATURE"] = np.array(
@@ -144,7 +144,7 @@ def test_measureTask_continuesAfterError(function):
     assert {len(series) for series in function.data.values()} == {1}
 
 
-def test_measureTask_2(function):
+def test_measureTask_variantB(function):
     data = {
         "WEATHER_PARAMETERS.WEATHER_TEMPERATURE": 0,
         "WEATHER_PARAMETERS.WEATHER_PRESSURE": 0,

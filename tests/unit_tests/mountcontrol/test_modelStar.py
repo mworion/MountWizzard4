@@ -14,34 +14,34 @@ def function(makeApp):
     yield modelStar
 
 
-def test_properties_4(function):
+def test_properties_variantD(function):
     function.coord = Star(ra_hours=12.5, dec_degrees=30.5)
     assert function.coord.dec.degrees == 30.5
     assert function.coord.ra.hours == 12.5
 
 
-def test_properties_5(function):
+def test_properties_variantE(function):
     function.number = 12.0
     assert function.number == 12
     function.errorRMS = 12.0
     assert function.errorRMS == 12
 
 
-def test_properties_6(function):
+def test_properties_variantF(function):
     function.alt = Angle(degrees=12.0)
     assert function.alt.degrees == 12
     function.az = Angle(degrees=12.0)
     assert function.az.degrees == 12
 
 
-def test_properties_7(function):
+def test_properties_variantG(function):
     function.errorAngle = Angle(degrees=12.0)
     assert function.errorAngle.degrees == 12
     function.errorAngle = Angle(degrees=12)
     assert function.errorAngle.degrees == 12
 
 
-def test_properties_8(function):
+def test_properties_variantH(function):
     function.errorAngle = Angle(degrees=90)
     function.errorRMS = 1
     assert round(function.errorRA().degrees, 2) == 1

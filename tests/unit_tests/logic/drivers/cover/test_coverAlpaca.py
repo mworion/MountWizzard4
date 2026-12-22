@@ -25,12 +25,12 @@ def function(makeApp):
     yield func
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with mock.patch.object(function, "getDeviceProp", return_value=None):
         function.pollData()
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     with (
         mock.patch.object(function, "getDeviceProp", return_value=1),
         mock.patch.object(function, "storePropertyToData") as m,
@@ -39,7 +39,7 @@ def test_pollData_2(function):
         m.assert_called_once_with("Closed", "Status.Cover")
 
 
-def test_closeCover_1(function):
+def test_closeCover_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.closeCover()
@@ -48,7 +48,7 @@ def test_closeCover_1(function):
     assert item.valueProp == "CloseCover"
 
 
-def test_openCover_1(function):
+def test_openCover_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.openCover()
@@ -57,7 +57,7 @@ def test_openCover_1(function):
     assert item.valueProp == "OpenCover"
 
 
-def test_haltCover_1(function):
+def test_haltCover_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.haltCover()
@@ -66,7 +66,7 @@ def test_haltCover_1(function):
     assert item.valueProp == "HaltCover"
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -76,7 +76,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

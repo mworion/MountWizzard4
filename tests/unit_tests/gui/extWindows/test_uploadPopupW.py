@@ -87,36 +87,36 @@ def test_pollDispatcherHelper(function):
     assert not function.pollStatusRunState
 
 
-def test_sendProgressStatus_0(function):
+def test_sendProgressStatus_variantZ(function):
     text = [""]
     function.sendProgressStatus(text)
 
 
-def test_sendProgressStatus_1(function):
+def test_sendProgressStatus_variantA(function):
     text = ["Uploading"]
     function.sendProgressStatus(text)
 
 
-def test_sendProgressStatus_2(function):
+def test_sendProgressStatus_variantB(function):
     text = ["Processing"]
     function.sendProgressStatus(text)
 
 
-def test_sendProgressStatus_3(function):
+def test_sendProgressStatus_variantC(function):
     text = ["Processing", "elements file."]
     with mock.patch.object(function, "sendProgressValue"):
         function.sendProgressStatus(text)
         assert not function.returnValues["successMount"]
 
 
-def test_sendProgressStatus_4(function):
+def test_sendProgressStatus_variantD(function):
     text = ["Processing", "file failed"]
     with mock.patch.object(function, "sendProgressValue"):
         function.sendProgressStatus(text)
         assert not function.returnValues["successMount"]
 
 
-def test_sendProgressStatus_5(function):
+def test_sendProgressStatus_variantE(function):
     text = ["Processing", "elements saved."]
     with mock.patch.object(function, "sendProgressValue"):
         function.sendProgressStatus(text)
@@ -124,7 +124,7 @@ def test_sendProgressStatus_5(function):
         assert not function.pollStatusRunState
 
 
-def test_sendProgressStatus_6(function):
+def test_sendProgressStatus_variantF(function):
     text = ["Processing", "data updated."]
     with mock.patch.object(function, "sendProgressValue"):
         function.sendProgressStatus(text)
@@ -132,24 +132,24 @@ def test_sendProgressStatus_6(function):
         assert not function.pollStatusRunState
 
 
-def test_sendProgressStatus_7(function):
+def test_sendProgressStatus_variantG(function):
     text = ["Processing", "90"]
     with mock.patch.object(function, "sendProgressValue"):
         function.sendProgressStatus(text)
 
 
-def test_sendProgressStatus_8(function):
+def test_sendProgressStatus_variantH(function):
     text = ["test"]
     function.sendProgressStatus(text)
 
 
-def test_generateURLStatus_1(function):
+def test_generateURLStatus_variantA(function):
     val = function.generateURLStatus()
     assert "http://" in val
     assert "/bin/uploadst" in val
 
 
-def test_getStatus_1(function):
+def test_getStatus_variantA(function):
     class Test:
         status_code = 202
         text = "test"
@@ -161,7 +161,7 @@ def test_getStatus_1(function):
         assert not function.returnValues["successMount"]
 
 
-def test_getStatus_2(function):
+def test_getStatus_variantB(function):
     class Test:
         status_code = 200
         text = "test"
@@ -174,7 +174,7 @@ def test_getStatus_2(function):
         assert not function.returnValues["successMount"]
 
 
-def test_pollStatus_1(function):
+def test_pollStatus_variantA(function):
     def getStatus():
         function.pollStatusRunState = False
 
@@ -188,14 +188,14 @@ def test_pollStatus_1(function):
     function.getStatus = temp
 
 
-def test_prepareFiles_1(function):
+def test_prepareFiles_variantA(function):
     function.dataTypes = ["comet"]
     with mock.patch("builtins.open", mock.mock_open(read_data=b"")):
         val = function.prepareFiles()
         assert val
 
 
-def test_prepareFiles_2(function):
+def test_prepareFiles_variantB(function):
     function.dataTypes = ["test"]
     with mock.patch("builtins.open", mock.mock_open(read_data=b"")):
         val = function.prepareFiles()
@@ -208,7 +208,7 @@ def test_generateURL(function):
     assert "/bin/upload" in val
 
 
-def test_deleteHostData_1(function):
+def test_deleteHostData_variantA(function):
     class Test:
         status_code = 200
 
@@ -219,7 +219,7 @@ def test_deleteHostData_1(function):
         assert kwargs.get("timeout") == 10  # SEC-4
 
 
-def test_deleteHostData_2(function):
+def test_deleteHostData_variantB(function):
     class Test:
         status_code = 204
 
@@ -230,7 +230,7 @@ def test_deleteHostData_2(function):
         assert kwargs.get("timeout") == 10  # SEC-4
 
 
-def test_deleteHostData_3(function):
+def test_deleteHostData_variantC(function):
     class Test:
         status_code = 400
 
@@ -241,7 +241,7 @@ def test_deleteHostData_3(function):
         assert kwargs.get("timeout") == 10  # SEC-4
 
 
-def test_deleteHostData_4(function):
+def test_deleteHostData_variantD(function):
     with (
         mock.patch.object(requests, "delete", side_effect=requests.RequestException("Error")),
         pytest.raises(requests.RequestException),
@@ -249,7 +249,7 @@ def test_deleteHostData_4(function):
         function.deleteHostData()
 
 
-def test_postHostData_1(function):
+def test_postHostData_variantA(function):
     class Test:
         status_code = 202
 
@@ -260,7 +260,7 @@ def test_postHostData_1(function):
         assert kwargs.get("timeout") == 10  # SEC-4
 
 
-def test_postHostData_2(function):
+def test_postHostData_variantB(function):
     class Test:
         status_code = 400
 
@@ -271,7 +271,7 @@ def test_postHostData_2(function):
         assert kwargs.get("timeout") == 10  # SEC-4
 
 
-def test_uploadFileWorker_1(function):
+def test_uploadFileWorker_variantA(function):
     with (
         mock.patch.object(function, "deleteHostData", return_value=False),
         mock.patch.object(function, "prepareFiles"),
@@ -281,7 +281,7 @@ def test_uploadFileWorker_1(function):
         assert not function.runnerUploadFile()
 
 
-def test_uploadFileWorker_2(function):
+def test_uploadFileWorker_variantB(function):
     with (
         mock.patch.object(function, "deleteHostData", return_value=True),
         mock.patch.object(function, "prepareFiles"),
@@ -291,7 +291,7 @@ def test_uploadFileWorker_2(function):
         assert not function.runnerUploadFile()
 
 
-def test_uploadFileWorker_3(function):
+def test_uploadFileWorker_variantC(function):
     with (
         mock.patch.object(function, "deleteHostData", return_value=True),
         mock.patch.object(function, "prepareFiles"),
@@ -301,14 +301,14 @@ def test_uploadFileWorker_3(function):
         assert function.runnerUploadFile()
 
 
-def test_finalizeUpload_1(function):
+def test_finalizeUpload_variantA(function):
     function.closing = True
     with mock.patch.object(function, "close") as mockClose:
         function.finalizeUpload()
     mockClose.assert_not_called()
 
 
-def test_finalizeUpload_2(function):
+def test_finalizeUpload_variantB(function):
     function.closing = False
     function.uploadFinished = True
     function.pollFinished = False
@@ -317,7 +317,7 @@ def test_finalizeUpload_2(function):
     mockClose.assert_not_called()
 
 
-def test_finishPollStatus_1(function, mocked_timer):
+def test_finishPollStatus_variantA(function, mocked_timer):
     function.closing = False
     function.uploadFinished = True
     function.pollFinished = False
@@ -329,7 +329,7 @@ def test_finishPollStatus_1(function, mocked_timer):
     mockClose.assert_called_once()
 
 
-def test_closePopup_1(function, mocked_timer):
+def test_closePopup_variantA(function, mocked_timer):
     function.closing = False
     function.uploadFinished = False
     function.pollFinished = True
@@ -340,7 +340,7 @@ def test_closePopup_1(function, mocked_timer):
     mockClose.assert_called_once()
 
 
-def test_closePopup_2(function, mocked_timer):
+def test_closePopup_variantB(function, mocked_timer):
     function.closing = False
     function.uploadFinished = False
     function.pollFinished = False
@@ -354,7 +354,7 @@ def test_closePopup_2(function, mocked_timer):
     assert worker.call_args.args[2] == function.runnerPollStatus
 
 
-def test_closePopup_3(function, mocked_timer):
+def test_closePopup_variantC(function, mocked_timer):
     function.closing = False
     function.uploadFinished = False
     function.pollFinished = True
@@ -367,7 +367,7 @@ def test_closePopup_3(function, mocked_timer):
     mockClose.assert_called_once()
 
 
-def test_exec_1(function):
+def test_exec_variantA(function):
     with (
         mock.patch.object(function, "showWindow"),
         mock.patch.object(function.threadPool, "start"),
@@ -382,7 +382,7 @@ def test_exec_1(function):
         mock_loop.exec.assert_called_once()
 
 
-def test_exec_2(function):
+def test_exec_variantB(function):
     with (
         mock.patch.object(function, "showWindow"),
         mock.patch.object(function.threadPool, "start"),
@@ -452,13 +452,13 @@ def test_upload_waitsForMountProcessing(function, qtbot, mountSuccess):
         qtbot.wait(600)
 
 
-def test_upload_1(function):
+def test_upload_variantA(function):
     with mock.patch.object(UploadPopup, "exec", return_value=True):
         result = UploadPopup.upload(function.parentW, "http://localhost", [], Path())
         assert result
 
 
-def test_upload_2(function):
+def test_upload_variantB(function):
     with mock.patch.object(UploadPopup, "exec", return_value=False):
         result = UploadPopup.upload(function.parentW, "http://localhost", [], Path())
         assert not result

@@ -51,13 +51,13 @@ def test_writeHeaderCSV(function):
     function.writeHeaderCSV()
 
 
-def test_writeCSV_1(function):
+def test_writeCSV_variantA(function):
     function.csvFilename = Path("tests/work/temp/test.csv")
     function.data = {}
     function.writeCSV()
 
 
-def test_writeCSV_2(function):
+def test_writeCSV_variantB(function):
     function.csvFilename = Path("tests/work/temp/test.csv")
     function.data = {"time": [1, 2]}
     function.writeCSV()

@@ -64,31 +64,31 @@ def test_topoToAltAz2(function):
     assert az is not None
 
 
-def test_addBuildP_1(function):
+def test_addBuildP_variantA(function):
     function.buildP = []
     function.addBuildP([10, 10, 1], 1)
     assert len(function.buildP) == 1
 
 
-def test_addBuildP_2(function):
+def test_addBuildP_variantB(function):
     function.buildP = [[10, 10, 1], [10, 10, 1]]
     function.addBuildP([10, 10, 1], position=1)
     assert len(function.buildP) == 3
 
 
-def test_addBuildP_3(function):
+def test_addBuildP_variantC(function):
     function.buildP = [[10, 10, 1], [10, 10, 1]]
     function.addBuildP([10, 10, 1], position=20)
     assert len(function.buildP) == 3
 
 
-def test_addBuildP_4(function):
+def test_addBuildP_variantD(function):
     function.buildP = [[10, 10, 1], [10, 10, 1]]
     function.addBuildP([10, 10, 1], position=-5)
     assert len(function.buildP) == 3
 
 
-def test_addBuildP_5(function):
+def test_addBuildP_variantE(function):
     function.buildP = [[10, 10, 1], [10, 10, 1]]
     function.app.mount.setting.horizonLimitHigh = 80
     function.app.mount.setting.horizonLimitLow = 5
@@ -96,7 +96,7 @@ def test_addBuildP_5(function):
     assert len(function.buildP) == 2
 
 
-def test_addBuildP_6(function):
+def test_addBuildP_variantF(function):
     function.buildP = [[10, 10, 1], [10, 10, 1]]
     function.app.mount.setting.horizonLimitHigh = 80
     function.app.mount.setting.horizonLimitLow = 5
@@ -104,7 +104,7 @@ def test_addBuildP_6(function):
     assert len(function.buildP) == 2
 
 
-def test_addBuildP_7(function):
+def test_addBuildP_variantG(function):
     function.app.mount.setting.horizonLimitLow = None
     function.app.mount.setting.horizonLimitHigh = None
     function.buildP = [[10, 10, 1], [10, 10, 1]]
@@ -161,37 +161,37 @@ def test_genGreaterCircle2(function):
         assert status == 0
 
 
-def test_checkFormat_1(function):
+def test_checkFormat_variantA(function):
     a = [(1, 1), (1, 1)]
     suc = function.checkFormat(a)
     assert not suc
 
 
-def test_checkFormat_2(function):
+def test_checkFormat_variantB(function):
     a = [[1, 1], [1]]
     suc = function.checkFormat(a)
     assert not suc
 
 
-def test_checkFormat_3(function):
+def test_checkFormat_variantC(function):
     a = [[1, 1], (1, 1)]
     suc = function.checkFormat(a)
     assert not suc
 
 
-def test_checkFormat_4(function):
+def test_checkFormat_variantD(function):
     a = "test"
     suc = function.checkFormat(a)
     assert not suc
 
 
-def test_checkFormat_5(function):
+def test_checkFormat_variantE(function):
     a = [[1, 1], [1, 1]]
     suc = function.checkFormat(a)
     assert suc
 
 
-def test_checkFormat_6(function):
+def test_checkFormat_variantF(function):
     a = [(1, 1), (1, 1, 1)]
     suc = function.checkFormat(a)
     assert not suc
@@ -211,7 +211,7 @@ def test_clearHorizonP(function):
     assert len(function.horizonP) == 0
 
 
-def test_setStatusBuildP_1(function):
+def test_setStatusBuildP_variantA(function):
     function.buildP = []
     function.addBuildP([10, 10, 1])
     function.addBuildP([10, 10, 1])
@@ -219,7 +219,7 @@ def test_setStatusBuildP_1(function):
     function.setStatusBuildP(-1, 1)
 
 
-def test_setStatusBuildP_2(function):
+def test_setStatusBuildP_variantB(function):
     function.buildP = []
     function.addBuildP([10, 10, 1])
     function.addBuildP([10, 10, 1])
@@ -227,7 +227,7 @@ def test_setStatusBuildP_2(function):
     function.setStatusBuildP(3, 1)
 
 
-def test_setStatusBuildP_3(function):
+def test_setStatusBuildP_variantC(function):
     function.buildP = []
     function.addBuildP([10, 10, 1])
     function.addBuildP([10, 10, 1])
@@ -236,7 +236,7 @@ def test_setStatusBuildP_3(function):
     assert function.buildP[1][2]
 
 
-def test_setStatusBuildP_4(function):
+def test_setStatusBuildP_variantD(function):
     function.buildP = []
     function.addBuildP([10, 10, 1])
     function.addBuildP([10, 10, 1])
@@ -272,7 +272,7 @@ def test_setStatusBuildPFailed(function):
     assert function.buildP[1][2] == 1
 
 
-def test_isCloseHorizonLine_1(function):
+def test_isCloseHorizonLine_variantA(function):
     point = (45, 45)
     margin = 5
     azI = range(0, 361, 1)
@@ -282,7 +282,7 @@ def test_isCloseHorizonLine_1(function):
     assert suc
 
 
-def test_isCloseHorizonLine_2(function):
+def test_isCloseHorizonLine_variantB(function):
     point = (45, 45)
     margin = 1
     azI = range(0, 361, 1)
@@ -292,7 +292,7 @@ def test_isCloseHorizonLine_2(function):
     assert not suc
 
 
-def test_isAboveHorizon_1(function):
+def test_isAboveHorizon_variantA(function):
     function.clearHorizonP()
     suc = function.isAboveHorizon([10, 50])
     assert suc
@@ -304,20 +304,20 @@ def test_isAboveHorizon_1(function):
     assert not suc
 
 
-def test_isAboveHorizon_2(function):
+def test_isAboveHorizon_variantB(function):
     function.horizonP = [[1, 2], [2, 3]]
     suc = function.isAboveHorizon([10, 50])
     assert suc
 
 
-def test_isCloseMeridian_2(function):
+def test_isCloseMeridian_variantB(function):
     function.app.mount.setting.meridianLimitSlew = 5
     function.app.mount.setting.meridianLimitTrack = 5
     suc = function.isCloseMeridian((90, 45))
     assert not suc
 
 
-def test_isCloseMeridian_3(function):
+def test_isCloseMeridian_variantC(function):
     function.app.mount.setting.meridianLimitSlew = 5
     function.app.mount.setting.meridianLimitTrack = 5
     suc = function.isCloseMeridian((45, 180))
@@ -352,21 +352,21 @@ def test_deleteBelowHorizon4(function):
     assert len(function.buildP) == 0
 
 
-def test_deleteCloseMeridian_1(function):
+def test_deleteCloseMeridian_variantA(function):
     function.deleteCloseMeridian()
 
 
-def test_deleteCloseHorizonLine_1(function):
+def test_deleteCloseHorizonLine_variantA(function):
     function.deleteCloseHorizonLine(0)
 
 
-def test_deleteCloseHorizonLine_2(function):
+def test_deleteCloseHorizonLine_variantB(function):
     function.buildP = [[10, 10, 1], [5, 40, 1], [-40, 60, 1]]
     function.horizonP = [[0, 10], [180, 40], [360, 60]]
     function.deleteCloseHorizonLine(0)
 
 
-def test_sortAz_1(function):
+def test_sortAz_variantA(function):
     function.buildP = [[10, 10, 1], [5, 40, 1], [350, 60, 1], [180, 20, 1]]
     function.sortAz()
     assert function.buildP[0] == [350, 60, 1]
@@ -409,7 +409,7 @@ def test_getSortedByDomeAz_connectionLost(function):
         assert function.getSortedByDomeAz([[10, 10, 1]], Event()) is None
 
 
-def test_sortAlt_1(function):
+def test_sortAlt_variantA(function):
     function.buildP = [[10, 10, 1], [5, 40, 1], [350, 60, 1], [180, 20, 1]]
     function.sortAlt()
     assert function.buildP[0] == [350, 60, 1]
@@ -418,7 +418,7 @@ def test_sortAlt_1(function):
     assert function.buildP[3] == [5, 40, 1]
 
 
-def test_sortActualPierside_1(function):
+def test_sortActualPierside_variantA(function):
     function.buildP = [[10, 10, 1], [5, 40, 1], [350, 60, 1], [180, 20, 1]]
     function.app.mount.obsSite.pierside = "W"
     function.sortActualPierside()
@@ -428,7 +428,7 @@ def test_sortActualPierside_1(function):
     assert function.buildP[3] == [180, 20, 1]
 
 
-def test_sortActualPierside_2(function):
+def test_sortActualPierside_variantB(function):
     function.buildP = [[10, 10, 1], [5, 40, 1], [350, 60, 1], [180, 20, 1]]
     function.app.mount.obsSite.pierside = "E"
     function.sortActualPierside()
@@ -499,7 +499,7 @@ def test_delHorizonP5(function):
     function.delHorizonP(154)
 
 
-def test_loadModel_2(function):
+def test_loadModel_variantB(function):
     with open("tests/work/config/test.model", "w") as outfile:
         outfile.writelines("[test, ]],[]}")
 
@@ -507,7 +507,7 @@ def test_loadModel_2(function):
     assert val == []
 
 
-def test_loadModel_4(function):
+def test_loadModel_variantD(function):
     values = [{"azimuth": 1, "altitude": 1}, {"azimuth": 2, "altitude": 2}]
     with open("tests/work/config/test.model", "w") as outfile:
         json.dump(values, outfile, indent=4)
@@ -516,7 +516,7 @@ def test_loadModel_4(function):
     assert val == [[1, 1], [2, 2]]
 
 
-def test_loadBPTS_2(function):
+def test_loadBPTS_variantB(function):
     with open("tests/work/config/test.bpts", "w") as outfile:
         outfile.writelines("[test, ]],[]}")
 
@@ -524,7 +524,7 @@ def test_loadBPTS_2(function):
     assert val == []
 
 
-def test_loadBPTS_4(function):
+def test_loadBPTS_variantD(function):
     values = [[1, 1], [2, 2]]
     with open("tests/work/config/test.bpts", "w") as outfile:
         json.dump(values, outfile, indent=4)
@@ -533,7 +533,7 @@ def test_loadBPTS_4(function):
     assert val == [[1, 1], [2, 2]]
 
 
-def test_loadCSV_1(function):
+def test_loadCSV_variantA(function):
     with open("tests/work/config/test.csv", "w") as outfile:
         outfile.writelines("[test, ]],[]}\n")
 
@@ -541,7 +541,7 @@ def test_loadCSV_1(function):
     assert val == []
 
 
-def test_loadCSV_2(function):
+def test_loadCSV_variantB(function):
     with open("tests/work/config/test.csv", "w") as outfile:
         outfile.writelines("1, 1\n")
         outfile.writelines("2, 2\n")
@@ -550,7 +550,7 @@ def test_loadCSV_2(function):
     assert val == [[1, 1], [2, 2]]
 
 
-def test_loadCSV_3(function):
+def test_loadCSV_variantC(function):
     with open("tests/work/config/test.csv", "w") as outfile:
         outfile.writelines("1; 1\n")
         outfile.writelines("2; 2\n")
@@ -559,13 +559,13 @@ def test_loadCSV_3(function):
     assert val == [[1, 1], [2, 2]]
 
 
-def test_loadBuildP_1(function):
+def test_loadBuildP_variantA(function):
     # path with not existent file given
     suc = function.loadBuildP(Path("test_file_not_there"))
     assert not suc
 
 
-def test_loadBuildP_3(function):
+def test_loadBuildP_variantC(function):
     # load file with Path
     function.buildPFile = ""
     fileName = "tests/work/config/test.bpts"
@@ -577,7 +577,7 @@ def test_loadBuildP_3(function):
     assert function.buildP == [[1, 1, function.UNPROCESSED], [2, 2, function.UNPROCESSED]]
 
 
-def test_loadBuildP_4(function):
+def test_loadBuildP_variantD(function):
     # load file with Path
     function.buildPFile = ""
     fileName = "tests/work/config/test.csv"
@@ -588,7 +588,7 @@ def test_loadBuildP_4(function):
     assert suc
 
 
-def test_loadBuildP_6(function):
+def test_loadBuildP_variantF(function):
     # load file with Path
     function.buildPFile = ""
     values = [{"azimuth": 1, "altitude": 1}, {"azimuth": 2, "altitude": 2}]
@@ -598,13 +598,13 @@ def test_loadBuildP_6(function):
     assert suc
 
 
-def test_saveBuildP_1(function):
+def test_saveBuildP_variantA(function):
     function.location = wgs84.latlon(latitude_degrees=48, longitude_degrees=11)
     function.genGreaterCircle(10, 10, 5)
     function.saveBuildP("")
 
 
-def test_saveBuildP_2(function):
+def test_saveBuildP_variantB(function):
     function.location = wgs84.latlon(latitude_degrees=48, longitude_degrees=11)
     fileName = "tests/work/config/save_test.bpts"
     function.genGreaterCircle(10, 10, 5)
@@ -612,14 +612,14 @@ def test_saveBuildP_2(function):
     assert os.path.isfile(fileName)
 
 
-def test_loadHorizonP_1(function):
+def test_loadHorizonP_variantA(function):
     # path with not existent file given
     fileName = Path("tests/work/config/test_load_horizon.hpts")
     suc = function.loadHorizonP(fileName)
     assert not suc
 
 
-def test_loadHorizonP_2(function):
+def test_loadHorizonP_variantB(function):
     # load file with Path
     fileName = Path("tests/work/config/test_horizon_2.hpts")
     values = [[1, 1], [2, 2]]
@@ -630,7 +630,7 @@ def test_loadHorizonP_2(function):
     assert function.horizonP == values
 
 
-def test_loadHorizonP_3(function):
+def test_loadHorizonP_variantC(function):
     # load file with Path
     fileName = Path("tests/work/config/test_horizon_2.csv")
     values = [[1.0, 1.0], [2.0, 2.0]]
@@ -642,7 +642,7 @@ def test_loadHorizonP_3(function):
     assert function.horizonP == values
 
 
-def test_saveHorizonP_1(function):
+def test_saveHorizonP_variantA(function):
     function._horizonP = [(0, 1), (0, 2)]
     function.saveHorizonP(fileName="test_horizon_1")
     fileName = "tests/work/config/" + "test_horizon_1" + ".hpts"
@@ -822,13 +822,13 @@ def test_genAlign5(function):
     assert len(function.buildP) == 0
 
 
-def test_generateCelestialEquator_1(function):
+def test_generateCelestialEquator_variantA(function):
     function.app.mount.obsSite.location = wgs84.latlon(latitude_degrees=48, longitude_degrees=11)
     value = function.generateCelestialEquator()
     assert len(value) == 1728
 
 
-def test_generateCelestialEquator_2(function):
+def test_generateCelestialEquator_variantB(function):
     temp = function.app.mount.obsSite.location
     function.app.mount.obsSite.location = None
     value = function.generateCelestialEquator()
@@ -836,7 +836,7 @@ def test_generateCelestialEquator_2(function):
     function.app.mount.obsSite.location = temp
 
 
-def test_generateDSOPath_1(function):
+def test_generateDSOPath_variantA(function):
     ra = skyfield.api.Angle(hours=0)
     dec = skyfield.api.Angle(degrees=0)
     loc = function.app.mount.obsSite.location
@@ -847,7 +847,7 @@ def test_generateDSOPath_1(function):
     assert candidates is None or len(candidates) >= 1
 
 
-def test_generateDSOPath_2(function):
+def test_generateDSOPath_variantB(function):
     ra = skyfield.api.Angle(hours=0)
     dec = skyfield.api.Angle(degrees=0)
     ts = function.app.mount.obsSite.ts
@@ -863,7 +863,7 @@ def test_generateDSOPath_2(function):
     assert candidates is None or len(candidates) >= 1
 
 
-def test_generateDSOPath_3(function):
+def test_generateDSOPath_variantC(function):
     ra = skyfield.api.Angle(hours=0)
     dec = skyfield.api.Angle(degrees=0)
     ts = function.app.mount.obsSite.ts
@@ -974,7 +974,7 @@ def test_generateDSOPath_rejects_targets_above_sample_limit(function):
     calcPath.assert_not_called()
 
 
-def test_generateGoldenSpiral_1(function):
+def test_generateGoldenSpiral_variantA(function):
     function.generateGoldenSpiral(200)
 
 
@@ -996,7 +996,7 @@ def test_ditherPoints_multiple_points(function):
     assert len(function.buildP) == 3
 
 
-def test_isCloseMeridian_1(function):
+def test_isCloseMeridian_variantA(function):
     """Test point exactly on meridian"""
     function.app.mount.setting.meridianLimitSlew = 5
     function.app.mount.setting.meridianLimitTrack = 5
@@ -1128,7 +1128,7 @@ def test_addHorizonP_boundary_position(function):
     assert function.horizonP[1] == [10, 10]
 
 
-def test_isAboveHorizon_edge_azimuth_360(function):
+def test_isAboveHorizon_edge_azimuth_variantX(function):
     """Test isAboveHorizon with azimuth 360"""
     function.clearHorizonP()
     suc = function.isAboveHorizon([10, 360])

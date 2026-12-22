@@ -4,7 +4,7 @@
 from mw4.base.operationStatus import OperationStatus
 
 
-def test_operationStatus_1():
+def test_operationStatus_variantA():
     assert OperationStatus.IDLE == 0
     assert OperationStatus.MODEL_BATCH == 1
     assert OperationStatus.SOLVE == 7

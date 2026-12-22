@@ -35,19 +35,19 @@ def test_properties(function) -> None:
     assert function.deviceName == "test"
 
 
-def test_properties_1(function) -> None:
+def test_properties_variantA(function) -> None:
     function.data = {"CCD_BINNING.HOR_BIN": 1}
     function.binning = 1
     assert function.binning == 1
 
 
-def test_properties_2(function) -> None:
+def test_properties_variantB(function) -> None:
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig
 
 
-def test_propSubFrame_0(function) -> None:
+def test_propSubFrame_variantZ(function) -> None:
     function.data = {
         "CCD_INFO.CCD_MAX_X": 1000,
         "CCD_INFO.CCD_MAX_Y": 1000,
@@ -60,7 +60,7 @@ def test_propSubFrame_0(function) -> None:
     assert function.height == 1000
 
 
-def test_propSubFrame_1(function) -> None:
+def test_propSubFrame_variantA(function) -> None:
     function.data = {
         "CCD_INFO.CCD_MAX_X": 1000,
         "CCD_INFO.CCD_MAX_Y": 1000,
@@ -73,7 +73,7 @@ def test_propSubFrame_1(function) -> None:
     assert function.height == 900
 
 
-def test_propSubFrame_2(function) -> None:
+def test_propSubFrame_variantB(function) -> None:
     function.data = {
         "CCD_INFO.CCD_MAX_X": 100,
         "CCD_INFO.CCD_MAX_Y": 1000,
@@ -86,7 +86,7 @@ def test_propSubFrame_2(function) -> None:
     assert function.height == 1000
 
 
-def test_propSubFrame_3(function) -> None:
+def test_propSubFrame_variantC(function) -> None:
     function.data = {
         "CCD_INFO.CCD_MAX_X": 1000,
         "CCD_INFO.CCD_MAX_Y": 100,
@@ -99,7 +99,7 @@ def test_propSubFrame_3(function) -> None:
     assert function.height == 100
 
 
-def test_propSubFrame_4(function) -> None:
+def test_propSubFrame_variantD(function) -> None:
     function.data = {
         "CCD_INFO.CCD_MAX_X": 1000,
         "CCD_INFO.CCD_MAX_Y": 1000,
@@ -112,7 +112,7 @@ def test_propSubFrame_4(function) -> None:
     assert function.height == 500
 
 
-def test_propSubFrame_5(function) -> None:
+def test_propSubFrame_variantE(function) -> None:
     function.binning = 2
     function.data = {
         "CCD_INFO.CCD_MAX_X": 1000,
@@ -126,7 +126,7 @@ def test_propSubFrame_5(function) -> None:
     assert function.height == 1000
 
 
-def test_propSubFrame_6(function) -> None:
+def test_propSubFrame_variantF(function) -> None:
     function.subFrame = 100
     assert function.subFrame == 100
 
@@ -136,26 +136,26 @@ def test_exposeFinished(function) -> None:
     assert not function.exposing
 
 
-def test_startCommunication_1(function) -> None:
+def test_startCommunication_variantA(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "startCommunication", return_value=True):
         function.startCommunication()
 
 
-def test_stopCommunication_1(function) -> None:
+def test_stopCommunication_variantA(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "stopCommunication", return_value=True):
         function.stopCommunication()
 
 
-def test_expose_2(function) -> None:
+def test_expose_variantB(function) -> None:
     function.exposing = True
     function.framework = "indi"
     suc = function.expose(imagePath="tests", exposureTime=1, binning=0)
     assert not suc
 
 
-def test_expose_3(function) -> None:
+def test_expose_variantC(function) -> None:
     function.exposing = False
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "expose", return_value=True):
@@ -163,14 +163,14 @@ def test_expose_3(function) -> None:
         assert suc
 
 
-def test_expose_4(function) -> None:
+def test_expose_variantD(function) -> None:
     function.exposing = False
     function.framework = ""
     suc = function.expose(imagePath="tests", exposureTime=1, binning=0)
     assert not suc
 
 
-def test_abort_1(function) -> None:
+def test_abort_variantA(function) -> None:
     function.framework = "indi"
     function.exposing = True
     with mock.patch.object(function.run["indi"], "abort", return_value=False):
@@ -178,7 +178,7 @@ def test_abort_1(function) -> None:
         assert not result
 
 
-def test_abort_2(function) -> None:
+def test_abort_variantB(function) -> None:
     function.framework = "indi"
     function.exposing = True
     with mock.patch.object(function.run["indi"], "abort", return_value=True):
@@ -186,43 +186,43 @@ def test_abort_2(function) -> None:
         assert not function.exposing
 
 
-def test_abort_3(function) -> None:
+def test_abort_variantC(function) -> None:
     function.framework = ""
     result = function.abort()
     assert not result
 
 
-def test_sendDownloadMode_2(function) -> None:
+def test_sendDownloadMode_variantB(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "sendDownloadMode", return_value=True):
         function.sendDownloadMode()
 
 
-def test_sendCoolerSwitch_2(function) -> None:
+def test_sendCoolerSwitch_variantB(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "sendCoolerSwitch", return_value=True):
         function.sendCoolerSwitch()
 
 
-def test_sendCoolerTemp_2(function) -> None:
+def test_sendCoolerTemp_variantB(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "sendCoolerTemp", return_value=True):
         function.sendCoolerTemp()
 
 
-def test_sendOffset_2(function) -> None:
+def test_sendOffset_variantB(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "sendOffset", return_value=True):
         function.sendOffset()
 
 
-def test_sendGain_2(function) -> None:
+def test_sendGain_variantB(function) -> None:
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "sendGain", return_value=True):
         function.sendGain()
 
 
-def test_writeImageFitsHeader_1(function) -> None:
+def test_writeImageFitsHeader_variantA(function) -> None:
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     with (

@@ -33,7 +33,7 @@ def resetDomeState(function):
         function.commandQueue.get_nowait()
 
 
-def test_getInitialConfig_1(function):
+def test_getInitialConfig_variantA(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp") as m,
         mock.patch.object(function, "getDeviceProp"),
@@ -43,7 +43,7 @@ def test_getInitialConfig_1(function):
         assert m.call_count == 6
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp"),
         mock.patch.object(function, "getDeviceProp", return_value=0),
@@ -52,7 +52,7 @@ def test_pollData_1(function):
         assert function.data.get("DOME_SHUTTER.SHUTTER_OPEN") is True
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp"),
         mock.patch.object(function, "getDeviceProp", return_value=1),
@@ -61,7 +61,7 @@ def test_pollData_2(function):
         assert function.data.get("DOME_SHUTTER.SHUTTER_CLOSED") is True
 
 
-def test_pollData_3(function):
+def test_pollData_variantC(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp"),
         mock.patch.object(function, "getDeviceProp", return_value=3),
@@ -71,7 +71,7 @@ def test_pollData_3(function):
         assert function.data.get("DOME_SHUTTER.SHUTTER_CLOSED") is None
 
 
-def test_pollData_4(function):
+def test_pollData_variantD(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp"),
         mock.patch.object(function, "getDeviceProp", return_value=None),
@@ -81,14 +81,14 @@ def test_pollData_4(function):
         assert function.data.get("DOME_SHUTTER.SHUTTER_CLOSED") is None
 
 
-def test_slewToAltAz_1(function):
+def test_slewToAltAz_variantA(function):
     function.data.pop("CanSetAzimuth", None)
     function.data.pop("CanSetAltitude", None)
     function.slewToAltAz(0, 0)
     assert function.commandQueue.empty()
 
 
-def test_slewToAltAz_2(function):
+def test_slewToAltAz_variantB(function):
     function.data["CanSetAzimuth"] = True
     function.data["CanSetAltitude"] = True
     while not function.commandQueue.empty():
@@ -97,7 +97,7 @@ def test_slewToAltAz_2(function):
     assert function.commandQueue.qsize() == 2
 
 
-def test_closeShutter_1(function):
+def test_closeShutter_variantA(function):
     function.data.pop("CanSetShutter", None)
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
@@ -105,7 +105,7 @@ def test_closeShutter_1(function):
     assert function.commandQueue.empty()
 
 
-def test_closeShutter_2(function):
+def test_closeShutter_variantB(function):
     function.data["CanSetShutter"] = True
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
@@ -113,7 +113,7 @@ def test_closeShutter_2(function):
     assert not function.commandQueue.empty()
 
 
-def test_openShutter_1(function):
+def test_openShutter_variantA(function):
     function.data.pop("CanSetShutter", None)
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
@@ -121,7 +121,7 @@ def test_openShutter_1(function):
     assert function.commandQueue.empty()
 
 
-def test_openShutter_2(function):
+def test_openShutter_variantB(function):
     function.data["CanSetShutter"] = True
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
@@ -129,15 +129,15 @@ def test_openShutter_2(function):
     assert not function.commandQueue.empty()
 
 
-def test_slewCW_1(function):
+def test_slewCW_variantA(function):
     function.slewCW()
 
 
-def test_slewCCW_1(function):
+def test_slewCCW_variantA(function):
     function.slewCCW()
 
 
-def test_abortSlew_1(function):
+def test_abortSlew_variantA(function):
     while not function.commandQueue.empty():
         function.commandQueue.get_nowait()
     function.abortSlew()
@@ -148,7 +148,7 @@ def test_domeAlpaca_deviceType(function):
     assert function.deviceType == "dome"
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -158,7 +158,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

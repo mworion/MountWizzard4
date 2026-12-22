@@ -23,19 +23,19 @@ def test_properties(function):
     assert function.deviceName == "test"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig
 
 
-def test_move_2(function):
+def test_move_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "move", return_value=True):
         function.move(1000)
 
 
-def test_halt_2(function):
+def test_halt_variantB(function):
     function.framework = "indi"
     with mock.patch.object(function.run["indi"], "halt", return_value=True):
         function.halt()

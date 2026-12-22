@@ -22,13 +22,13 @@ def function(qapp):
     QApplication.processEvents()
 
 
-def test_initialization_1(function):
+def test_initialization_variantA(function):
     """Test CustomTitleBar basic initialization."""
     assert function is not None
     assert isinstance(function, CustomTitleBar)
 
 
-def test_initialization_2(function):
+def test_initialization_variantB(function):
     """Test that title bar has all required buttons."""
     assert function.minButton is not None
     assert isinstance(function.minButton, QToolButton)
@@ -40,54 +40,54 @@ def test_initialization_2(function):
     assert isinstance(function.normButton, QToolButton)
 
 
-def test_initialization_3(function):
+def test_initialization_variantC(function):
     """Test that title label is initialized."""
     assert function.title is not None
     assert hasattr(function, "title")
 
 
-def test_button_properties_1(function):
+def test_button_properties_variantA(function):
     """Test minimum button fixed size."""
     size = function.minButton.size()
     assert size.width() == 16 or size.width() > 0
     assert size.height() == 16 or size.height() > 0
 
 
-def test_button_properties_2(function):
+def test_button_properties_variantB(function):
     """Test maximum button fixed size."""
     size = function.maxButton.size()
     assert size.width() == 16 or size.width() > 0
     assert size.height() == 16 or size.height() > 0
 
 
-def test_button_properties_3(function):
+def test_button_properties_variantC(function):
     """Test close button fixed size."""
     size = function.closeButton.size()
     assert size.width() == 16 or size.width() > 0
     assert size.height() == 16 or size.height() > 0
 
 
-def test_button_properties_4(function):
+def test_button_properties_variantD(function):
     """Test minimize button focus policy."""
     assert function.minButton.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_button_properties_5(function):
+def test_button_properties_variantE(function):
     """Test maximize button focus policy."""
     assert function.maxButton.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_button_properties_6(function):
+def test_button_properties_variantF(function):
     """Test close button focus policy."""
     assert function.closeButton.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_button_properties_7(function):
+def test_button_properties_variantG(function):
     """Test restore button focus policy."""
     assert function.normButton.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_normalize_button_visibility_1():
+def test_normalize_button_visibility_variantA():
     """Test normalize button is initially set to invisible."""
     parent = QWidget()
     titleBar = CustomTitleBar(parent)
@@ -95,7 +95,7 @@ def test_normalize_button_visibility_1():
     assert hasattr(titleBar.normButton, "show")
 
 
-def test_maximize_button_visibility_1():
+def test_maximize_button_visibility_variantA():
     """Test maximize button is initially set to visible."""
     parent = QWidget()
     titleBar = CustomTitleBar(parent)
@@ -103,25 +103,25 @@ def test_maximize_button_visibility_1():
     assert hasattr(titleBar.maxButton, "show")
 
 
-def test_button_connections_1(function):
+def test_button_connections_variantA(function):
     """Test minimum button is clickable."""
     with mock.patch.object(function.window(), "showMinimized"):
         QTest.mouseClick(function.minButton, Qt.MouseButton.LeftButton)
 
 
-def test_button_connections_2(function):
+def test_button_connections_variantB(function):
     """Test maximize button is clickable."""
     with mock.patch.object(function.window(), "showMaximized"):
         QTest.mouseClick(function.maxButton, Qt.MouseButton.LeftButton)
 
 
-def test_button_connections_3(function):
+def test_button_connections_variantC(function):
     """Test close button is clickable."""
     with mock.patch.object(function.window(), "close"):
         QTest.mouseClick(function.closeButton, Qt.MouseButton.LeftButton)
 
 
-def test_window_state_changed_1():
+def test_window_state_changed_variantA():
     """Test window state change to maximized."""
     parent = QWidget()
     parent.show()
@@ -133,7 +133,7 @@ def test_window_state_changed_1():
     parent.close()
 
 
-def test_window_state_changed_2():
+def test_window_state_changed_variantB():
     """Test window state change to normal."""
     parent = QWidget()
     parent.show()
@@ -144,7 +144,7 @@ def test_window_state_changed_2():
     parent.close()
 
 
-def test_window_state_changed_3():
+def test_window_state_changed_variantC():
     """Test toggle between maximized and normal states."""
     parent = QWidget()
     parent.show()
@@ -156,7 +156,7 @@ def test_window_state_changed_3():
     parent.close()
 
 
-def test_window_state_changed_4():
+def test_window_state_changed_variantD():
     """Test window state change with windowFixed set to True."""
     parent = QWidget()
     parent.show()
@@ -169,7 +169,7 @@ def test_window_state_changed_4():
     parent.close()
 
 
-def test_mouse_press_event_1(function):
+def test_mouse_press_event_variantA(function):
     """Test mouse press event with left button uses native system move."""
     parent = QWidget()
     parent.setGeometry(100, 100, 400, 300)
@@ -190,7 +190,7 @@ def test_mouse_press_event_1(function):
     parent.close()
 
 
-def test_mouse_press_event_3(function):
+def test_mouse_press_event_variantC(function):
     """Test mouse press event with left button but no window handle."""
     parent = QWidget()
     titleBar = CustomTitleBar(parent)
@@ -209,7 +209,7 @@ def test_mouse_press_event_3(function):
         m.assert_not_called()
 
 
-def test_mouse_press_event_2(function):
+def test_mouse_press_event_variantB(function):
     """Test mouse press event with right button does nothing."""
     parent = QWidget()
     parent.setGeometry(100, 100, 400, 300)
@@ -227,40 +227,40 @@ def test_mouse_press_event_2(function):
     titleBar.mousePressEvent(mouseEvent)
 
 
-def test_title_text_1(function):
+def test_title_text_variantA(function):
     """Test title text can be set."""
     function.title.setText("Test Title")
     assert function.title.text() == "Test Title"
 
 
-def test_title_text_2(function):
+def test_title_text_variantB(function):
     """Test title text empty by default."""
     parent = QWidget()
     titleBar = CustomTitleBar(parent)
     assert titleBar.title.text() == ""
 
 
-def test_button_icons_1(function):
+def test_button_icons_variantA(function):
     """Test all buttons have icons set."""
     assert not function.minButton.icon().isNull()
 
 
-def test_button_icons_2(function):
+def test_button_icons_variantB(function):
     """Test max button has icon set."""
     assert not function.maxButton.icon().isNull()
 
 
-def test_button_icons_3(function):
+def test_button_icons_variantC(function):
     """Test close button has icon set."""
     assert not function.closeButton.icon().isNull()
 
 
-def test_title_bar_layout_1(function):
+def test_title_bar_layout_variantA(function):
     """Test title bar has layout."""
     assert function.layout() is not None
 
 
-def test_title_bar_spacing_1(function):
+def test_title_bar_spacing_variantA(function):
     """Test title bar layout spacing."""
     layout = function.layout()
     # Spacing varies by platform: -1 on macOS, 6 on Linux (uses style defaults)
@@ -268,7 +268,7 @@ def test_title_bar_spacing_1(function):
     assert spacing in (-1, 6) or spacing >= 0
 
 
-def test_title_bar_margins_1(function):
+def test_title_bar_margins_variantA(function):
     """Test title bar layout margins."""
     layout = function.layout()
     # Note: Layout margins are set to (10, 0, 10, 0) for HBoxLayout container

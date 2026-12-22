@@ -29,19 +29,19 @@ def function(qapp, makeApp):
     patcher_ul.stop()
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.app.config["WindowMain"] = {}
     function.initConfig()
     assert function.tempDir == Path("tests/work/temp")
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     function.app.config["WindowMain"] = {}
     function.storeConfig()
     assert "iersSource" in function.app.config["WindowMain"]
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_variantA(function):
     function.setupIcons()
 
 
@@ -49,7 +49,7 @@ def test_setupIERSSourceURLsDropDown(function):
     function.setupIERSSourceURLsDropDown()
 
 
-def test_progEarthRotationData_1(function):
+def test_progEarthRotationData_variantA(function):
     function.app.mount.host = ("127.0.0.1", 3294)
     with (
         mock.patch.object(
@@ -61,7 +61,7 @@ def test_progEarthRotationData_1(function):
         worker.assert_not_called()
 
 
-def test_progEarthRotationData_2(function):
+def test_progEarthRotationData_variantB(function):
     function.app.mount.host = ("127.0.0.1", 3294)
     with (
         mock.patch.object(function.databaseProcessing, "writeEarthRotationData", return_value=True),
@@ -72,7 +72,7 @@ def test_progEarthRotationData_2(function):
         worker.assert_called_once_with(None, function.app.threadPool, function.runnerReloadDeltaT)
 
 
-def test_progEarthRotationData_3(function):
+def test_progEarthRotationData_variantC(function):
     function.app.mount.host = ("127.0.0.1", 3294)
     with (
         mock.patch.object(function.databaseProcessing, "writeEarthRotationData", return_value=True),
@@ -105,12 +105,12 @@ def test_reloadDeltaT(function, success):
         reload.assert_called_once_with(function.app.dReg.mount.instance.obsSite)
 
 
-def test_loadTimeDataFromSourceURLs_1(function):
+def test_loadTimeDataFromSourceURLs_variantA(function):
     function.app.isOnline = False
     function.loadTimeDataFromSourceURLs()
 
 
-def test_loadTimeDataFromSourceURLs_2(function):
+def test_loadTimeDataFromSourceURLs_variantB(function):
     function.app.isOnline = True
     with mock.patch(
         "mw4.gui.mainWaddon.tabTools_IERSTime.DownloadPopup.download", return_value=False
@@ -119,7 +119,7 @@ def test_loadTimeDataFromSourceURLs_2(function):
         assert mock_dl.call_count == 1
 
 
-def test_loadTimeDataFromSourceURLs_3(function):
+def test_loadTimeDataFromSourceURLs_variantC(function):
     function.app.isOnline = True
     with mock.patch(
         "mw4.gui.mainWaddon.tabTools_IERSTime.DownloadPopup.download", return_value=True
@@ -128,7 +128,7 @@ def test_loadTimeDataFromSourceURLs_3(function):
         assert mock_dl.call_count == 2
 
 
-def test_loadTimeDataFromSourceURLs_4(function):
+def test_loadTimeDataFromSourceURLs_variantD(function):
     function.app.isOnline = True
     with mock.patch(
         "mw4.gui.mainWaddon.tabTools_IERSTime.DownloadPopup.download",

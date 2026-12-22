@@ -22,18 +22,18 @@ def test_properties(function):
     assert function.deviceName == "test"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig
 
 
-def test_sendFilterNumber_1(function):
+def test_sendFilterNumber_variantA(function):
     function.framework = ""
     function.sendFilterNumber()
 
 
-def test_sendFilterNumber_2(function):
+def test_sendFilterNumber_variantB(function):
     function.framework = "indi"
     function.sendFilterNumber()
 

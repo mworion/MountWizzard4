@@ -16,7 +16,7 @@ def test_data_available(function):
     assert len(function.alignStars) > 0
 
 
-def test_calculateAlignStarPositionsAltAz_1(function):
+def test_calculateAlignStarPositionsAltAz_variantA(function):
     star = {}
     star["Achernar"] = [
         0.42636313743386084,
@@ -32,7 +32,7 @@ def test_calculateAlignStarPositionsAltAz_1(function):
     assert function.name == ["Achernar"]
 
 
-def test_calculateAlignStarPositionsAltAz_2(function):
+def test_calculateAlignStarPositionsAltAz_variantB(function):
     star = {}
     star["Achernar"] = [
         0.42636313743386084,
@@ -56,7 +56,7 @@ def test_calculateAlignStarPositionsAltAz_2(function):
     assert function.name == ["Achernar", "Acrux"]
 
 
-def test_calculateAlignStarPositionsAltAz_3(function):
+def test_calculateAlignStarPositionsAltAz_variantC(function):
     star = {}
     star["Achernar"] = [
         0.42636313743386084,
@@ -82,7 +82,7 @@ def test_calculateAlignStarPositionsAltAz_3(function):
     function.app.mount.obsSite.location = temp
 
 
-def test_getAlignStarRaDecFromName_1(function):
+def test_getAlignStarRaDecFromName_variantA(function):
     star = {}
     star["Achernar"] = [
         0.42636313743386084,
@@ -106,7 +106,7 @@ def test_getAlignStarRaDecFromName_1(function):
     assert dec is not None
 
 
-def test_getAlignStarRaDecFromName_2(function):
+def test_getAlignStarRaDecFromName_variantB(function):
     star = {}
     star["Achernar"] = [
         0.42636313743386084,

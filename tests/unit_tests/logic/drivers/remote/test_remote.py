@@ -15,19 +15,19 @@ def function(makeApp):
     yield func
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     with mock.patch.object(QtNetwork.QTcpServer, "listen", return_value=True):
         suc = function.startCommunication()
         assert suc
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     with mock.patch.object(QtNetwork.QTcpServer, "listen", return_value=False):
         suc = function.startCommunication()
         assert not suc
 
 
-def test_stopCommunication_1(function):
+def test_stopCommunication_variantA(function):
     function.tcpServer = QtNetwork.QTcpServer()
     with (
         mock.patch.object(function.tcpServer, "isListening", return_value=True),
@@ -36,23 +36,23 @@ def test_stopCommunication_1(function):
         function.stopCommunication()
 
 
-def test_stopCommunication_2(function):
+def test_stopCommunication_variantB(function):
     function.tcpServer = None
     function.stopCommunication()
 
 
-def test_addConnection_1(function):
+def test_addConnection_variantA(function):
     function.tcpServer = None
     function.addConnection()
 
 
-def test_addConnection_2(function):
+def test_addConnection_variantB(function):
     function.tcpServer = QtNetwork.QTcpServer()
     with mock.patch.object(function.tcpServer, "nextPendingConnection", return_value=0):
         function.addConnection()
 
 
-def test_addConnection_3(function):
+def test_addConnection_variantC(function):
     class Test(QObject):
         nextBlockSize = 0
         readyRead = Signal()
@@ -72,7 +72,7 @@ def test_addConnection_3(function):
         function.addConnection()
 
 
-def test_receiveMessage_1(function):
+def test_receiveMessage_variantA(function):
     class Test(QTcpSocket):
         @staticmethod
         def bytesAvailable(**kwargs):
@@ -83,7 +83,7 @@ def test_receiveMessage_1(function):
     assert not suc
 
 
-def test_receiveMessage_2(function):
+def test_receiveMessage_variantB(function):
     class Test(QTcpSocket):
         @staticmethod
         def bytesAvailable(**kwargs):
@@ -106,7 +106,7 @@ def test_receiveMessage_2(function):
     assert suc
 
 
-def test_receiveMessage_3(function):
+def test_receiveMessage_variantC(function):
     class Test(QTcpSocket):
         @staticmethod
         def bytesAvailable(**kwargs):
@@ -129,7 +129,7 @@ def test_receiveMessage_3(function):
     assert suc
 
 
-def test_removeConnection_1(function):
+def test_removeConnection_variantA(function):
     class Test(QTcpSocket):
         @staticmethod
         def peerAddress(**kwargs):
@@ -147,7 +147,7 @@ def test_removeConnection_1(function):
     function.removeConnection()
 
 
-def test_handleError_1(function):
+def test_handleError_variantA(function):
     class Test(QTcpSocket):
         @staticmethod
         def peerAddress(**kwargs):

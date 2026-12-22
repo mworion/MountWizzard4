@@ -17,24 +17,24 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     if "WindowVideo" in function.app.config:
         del function.app.config["WindowVideo"]
 
     function.storeConfig()
 
 
-def test_storeConfig_2(function):
+def test_storeConfig_variantB(function):
     function.app.config["WindowVideo"] = {}
 
     function.storeConfig()
 
 
-def test_closeEvent_1(function):
+def test_closeEvent_variantA(function):
     with mock.patch.object(function, "stopVideo"), mock.patch.object(MWidget, "closeEvent"):
         function.showWindow()
         function.closeEvent(QCloseEvent)

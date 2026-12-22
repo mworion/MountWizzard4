@@ -69,7 +69,7 @@ def test_workerCalcTiltValuesTriangle(function):
     assert function.hfrSegTriangle.size == 72
 
 
-def test_calcAberrationInspectView_1(function):
+def test_calcAberrationInspectView_variantA(function):
     function.image = np.array(np.random.rand(1000, 1000) + 1)
     function.calcAberrationInspectView()
     h, w = function.aberrationImage.shape
@@ -77,7 +77,7 @@ def test_calcAberrationInspectView_1(function):
     assert h == function.ABERRATION_SIZE * 3
 
 
-def test_calcAberrationInspectView_2(function):
+def test_calcAberrationInspectView_variantB(function):
     function.image = np.array(np.random.rand(100, 100) + 1)
     function.calcAberrationInspectView()
     h, w = function.aberrationImage.shape
@@ -111,7 +111,7 @@ def test_baseCalcs(function):
     assert function.h == 1000
 
 
-def test_runCalcs_1(function):
+def test_runCalcs_variantA(function):
     function.hfr = np.array([1, 2, 3])
     with (
         mock.patch.object(function, "baseCalcs"),
@@ -126,7 +126,7 @@ def test_runCalcs_1(function):
         function.runCalcs()
 
 
-def test_runCalcs_2(function):
+def test_runCalcs_variantB(function):
     function.hfr = np.array([1] * 20)
     with (
         mock.patch.object(function, "baseCalcs"),
@@ -192,7 +192,7 @@ def test_runnerCalcPhotometry_error(function):
         assert function.hfr.size == 0
 
 
-def test_processPhotometry_1(function):
+def test_processPhotometry_variantA(function):
     function.image = np.array(np.random.rand(100, 100) + 1)
     with mock.patch.object(function.threadPool, "start"):
         function.processPhotometry(np.array(np.random.rand(100, 100) + 1), 0)

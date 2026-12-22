@@ -22,20 +22,20 @@ def test_ImageBar_setColorMap():
     function.setImageColorMap(0)
 
 
-def test_ImageBar_setImage_1():
+def test_ImageBar_setImage_variantA():
     function = ImageBar()
     suc = function.setImage(None)
     assert not suc
 
 
-def test_ImageBar_setImage_2():
+def test_ImageBar_setImage_variantB():
     function = ImageBar()
     img = np.random.rand(100, 100)
     suc = function.setImage(img)
     assert suc
 
 
-def test_ImageBar_setImage_4():
+def test_ImageBar_setImage_variantD():
     function = ImageBar()
     img = np.zeros((100, 100))
     with mock.patch.object(function.barItem, "setLevels") as m:
@@ -44,7 +44,7 @@ def test_ImageBar_setImage_4():
         m.assert_not_called()
 
 
-def test_ImageBar_setImage_3():
+def test_ImageBar_setImage_variantC():
     function = ImageBar()
     img = np.random.rand(100, 100)
     suc = function.setImage(img, False)

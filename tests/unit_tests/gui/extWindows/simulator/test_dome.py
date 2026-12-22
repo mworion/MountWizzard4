@@ -25,7 +25,7 @@ def resetEntityModel(function):
     yield
 
 
-def test_setTransparency_1(function):
+def test_setTransparency_variantA(function):
     function.parentWindow.entityModel["domeWall"] = {"entity": Qt3DCore.QEntity()}
     mat = Materials().walls
     function.parentWindow.entityModel["domeWall"]["entity"].addComponent(mat)
@@ -33,7 +33,7 @@ def test_setTransparency_1(function):
     function.setTransparency()
 
 
-def test_showEnable_1(function):
+def test_showEnable_variantA(function):
     function.parentWindow.entityModel["dome"] = {"entity": Qt3DCore.QEntity()}
     function.showEnable(True)
 
@@ -78,7 +78,7 @@ def test_dome_connection_callbacks(function, method_name, device_name, enabled):
     show_enable.assert_called_once_with(enabled)
 
 
-def test_updateSize_1(function):
+def test_updateSize_variantA(function):
     function.parentWindow.entityModel["domeFloor"] = {"entity": Qt3DCore.QEntity()}
     t = Qt3DCore.QTransform()
     function.parentWindow.entityModel["domeFloor"]["entity"].addComponent(t)
@@ -96,7 +96,7 @@ def test_updateSize_1(function):
     function.updateSize()
 
 
-def test_updateAzimuth_1(function):
+def test_updateAzimuth_variantA(function):
     function.parentWindow.entityModel["domeSphere"] = {"entity": Qt3DCore.QEntity()}
     t = Qt3DCore.QTransform()
     function.parentWindow.entityModel["domeSphere"]["entity"].addComponent(t)
@@ -104,7 +104,7 @@ def test_updateAzimuth_1(function):
     function.updateAzimuth(180.0)
 
 
-def test_updateShutter_1(function):
+def test_updateShutter_variantA(function):
     function.app.dReg.d["dome"].instance.clearOpening = 1.0
     function.app.dReg.d["dome"].instance.data = {
         "ABS_DOME_POSITION.DOME_ABSOLUTE_POSITION": 0,
@@ -127,7 +127,7 @@ def test_updateShutter_1(function):
     function.updateShutter()
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     function.parentWindow.entityModel["ref_fusion_m"] = {"entity": Qt3DCore.QEntity()}
     with (
         mock.patch.object(function, "updateAzimuth"),
@@ -137,10 +137,10 @@ def test_create_1(function):
         function.create()
 
 
-def test_updateAzimuth_2(function):
+def test_updateAzimuth_variantB(function):
     function.updateAzimuth(180.0)
 
 
-def test_updateShutter_2(function):
+def test_updateShutter_variantB(function):
     function.app.dReg.d["dome"].instance.data = {"DOME_SHUTTER.SHUTTER_OPEN": True}
     function.updateShutter()

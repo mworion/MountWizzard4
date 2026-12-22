@@ -31,16 +31,16 @@ def resetState(function):
     yield
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.app.config["WindowMain"] = {}
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     function.storeConfig()
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_variantA(function):
     function.setupIcons()
 
 
@@ -50,47 +50,47 @@ def test_setupGuiTools(function):
         assert ui.count() == 7
 
 
-def test_convertHeaderEntry_1(function):
+def test_convertHeaderEntry_variantA(function):
     chunk = function.convertHeaderEntry(entry="", fitsKey="1")
     assert not chunk
 
 
-def test_convertHeaderEntry_2(function):
+def test_convertHeaderEntry_variantB(function):
     chunk = function.convertHeaderEntry(entry="1", fitsKey="")
     assert not chunk
 
 
-def test_convertHeaderEntry_3(function):
+def test_convertHeaderEntry_variantC(function):
     chunk = function.convertHeaderEntry(entry="2019-05-26T17:02:18.843", fitsKey="DATE-OBS")
     assert chunk == "2019-05-26_17-02-18"
 
 
-def test_convertHeaderEntry_4(function):
+def test_convertHeaderEntry_variantD(function):
     chunk = function.convertHeaderEntry(entry="2019-05-26T17:02:18", fitsKey="DATE-OBS")
     assert chunk == "2019-05-26_17-02-18"
 
 
-def test_convertHeaderEntry_5(function):
+def test_convertHeaderEntry_variantE(function):
     chunk = function.convertHeaderEntry(entry=1, fitsKey="XBINNING")
     assert chunk == "Bin1"
 
 
-def test_convertHeaderEntry_6(function):
+def test_convertHeaderEntry_variantF(function):
     chunk = function.convertHeaderEntry(entry=25, fitsKey="CCD-TEMP")
     assert chunk == "Temp025"
 
 
-def test_convertHeaderEntry_7(function):
+def test_convertHeaderEntry_variantG(function):
     chunk = function.convertHeaderEntry(entry="Light", fitsKey="FRAME")
     assert chunk == "Light"
 
 
-def test_convertHeaderEntry_8(function):
+def test_convertHeaderEntry_variantH(function):
     chunk = function.convertHeaderEntry(entry="red", fitsKey="FILTER")
     assert chunk == "red"
 
 
-def test_convertHeaderEntry_9(function):
+def test_convertHeaderEntry_variantI(function):
     chunk = function.convertHeaderEntry(entry=14, fitsKey="EXPTIME")
     assert chunk == "Exp14s"
 
@@ -100,12 +100,12 @@ def test_convertHeaderEntry_imagetyp(function):
     assert chunk == "Light"
 
 
-def test_convertHeaderEntry_11(function):
+def test_convertHeaderEntry_variantK(function):
     chunk = function.convertHeaderEntry(entry="12354", fitsKey="XXX")
     assert not chunk
 
 
-def test_processSelectors_1(function):
+def test_processSelectors_variantA(function):
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     header = hdu[0].header
@@ -114,7 +114,7 @@ def test_processSelectors_1(function):
     assert not name
 
 
-def test_processSelectors_2(function):
+def test_processSelectors_variantB(function):
     hdu = fits.HDUList()
     hdu.append(fits.PrimaryHDU())
     header = hdu[0].header
@@ -149,28 +149,28 @@ def writeFits(fileName: Path, header: dict) -> Path:
     return fileName
 
 
-def test_renameFile_1(function):
+def test_renameFile_variantA(function):
     fileName = writeFits(Path("tests/work/image/m01.fit"), {})
     with mock.patch.object(Path, "rename") as mockRename:
         function.renameFile(fileName, Path("tests/work/image"), "", ["None"])
     mockRename.assert_called_once_with(Path("tests/work/image/UNKNOWN.fits"))
 
 
-def test_renameFile_2(function):
+def test_renameFile_variantB(function):
     fileName = writeFits(Path("tests/work/image/m02.fit"), {"OBJECT": "m51"})
     with mock.patch.object(Path, "rename") as mockRename:
         function.renameFile(fileName, Path("tests/work/image"), "", ["None"])
     mockRename.assert_called_once_with(Path("tests/work/image/M51.fits"))
 
 
-def test_renameFile_3(function):
+def test_renameFile_variantC(function):
     fileName = writeFits(Path("tests/work/image/m03.fit"), {"OBJECT": "m51"})
     with mock.patch.object(Path, "rename") as mockRename:
         function.renameFile(fileName, Path("tests/work/image"), "TEST", ["None"])
     mockRename.assert_called_once_with(Path("tests/work/image/TEST.fits"))
 
 
-def test_renameFile_4(function):
+def test_renameFile_variantD(function):
     fileName = writeFits(Path("tests/work/image/m04.fit"), {"FILTER": "red", "EXPTIME": 30})
     with mock.patch.object(Path, "rename") as mockRename:
         function.renameFile(
@@ -179,7 +179,7 @@ def test_renameFile_4(function):
     mockRename.assert_called_once_with(Path("tests/work/image/TEST_red_Exp30s.fits"))
 
 
-def test_runnerRenameFiles_1(function):
+def test_runnerRenameFiles_variantA(function):
     files = [Path("a.fit"), Path("b.fit")]
     with (
         mock.patch.object(function, "renameFile") as mockRename,
@@ -191,19 +191,19 @@ def test_runnerRenameFiles_1(function):
     assert [c.args[0] for c in mockProgress.emit.call_args_list] == [50, 100]
 
 
-def test_renameFinished_1(function):
+def test_renameFinished_variantA(function):
     with mock.patch.object(function, "msg") as mockMsg:
         function.renameFinished(3)
     mockMsg.emit.assert_called_once_with(0, "Tools", "Rename", "3 images were renamed")
 
 
-def test_renameEnableGUI_1(function):
+def test_renameEnableGUI_variantA(function):
     function.ui.renameStart.setEnabled(False)
     function.renameEnableGUI()
     assert function.ui.renameStart.isEnabled()
 
 
-def test_renameRunGUI_1(function):
+def test_renameRunGUI_variantA(function):
     function.renameDir = Path("tests/work/xxx")
     function.ui.includeSubdirs.setChecked(False)
     with (
@@ -215,7 +215,7 @@ def test_renameRunGUI_1(function):
     mockStart.assert_not_called()
 
 
-def test_renameRunGUI_2(function):
+def test_renameRunGUI_variantB(function):
     function.ui.includeSubdirs.setChecked(True)
     with (
         mock.patch.object(Path, "glob", return_value=iter([])),
@@ -227,7 +227,7 @@ def test_renameRunGUI_2(function):
     mockStart.assert_not_called()
 
 
-def test_renameRunGUI_3(function):
+def test_renameRunGUI_variantC(function):
     files = [Path("tests/work/image/m51.fit")]
     function.ui.includeSubdirs.setChecked(False)
     function.ui.newObjectName.setText("test")
@@ -251,7 +251,7 @@ def test_renameRunGUI_3(function):
     function.ui.renameStart.setEnabled(True)
 
 
-def test_renameRunGUI_4(function, qtbot):
+def test_renameRunGUI_variantD(function, qtbot):
     fileName = writeFits(Path("tests/work/image/r1.fit"), {"OBJECT": "m51"})
     function.ui.includeSubdirs.setChecked(False)
     function.ui.newObjectName.setText("")
@@ -268,11 +268,11 @@ def test_renameRunGUI_4(function, qtbot):
     assert function.ui.renameProgress.value() == 100
 
 
-def test_chooseDir_1(function):
+def test_chooseDir_variantA(function):
     with mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=("", "", "")):
         function.chooseDir()
 
 
-def test_chooseDir_2(function):
+def test_chooseDir_variantB(function):
     with mock.patch.object(MWFileDialog, "getExistingDirectory", return_value=("test", "", "")):
         function.chooseDir()

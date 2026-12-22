@@ -18,12 +18,12 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_updatePositions_1(function):
+def test_updatePositions_variantA(function):
     function.app.dReg.d["mount"].stat = False
     function.updatePositions()
 
 
-def test_updatePositions_2(function):
+def test_updatePositions_variantB(function):
     function.parentWindow.entityModel["mountBase"] = {"entity": Qt3DCore.QEntity()}
     t = Qt3DCore.QTransform()
     function.parentWindow.entityModel["mountBase"]["trans"] = t
@@ -66,13 +66,13 @@ def test_updatePositions_2(function):
     function.updatePositions()
 
 
-def test_updateRotation_1(function):
+def test_updateRotation_variantA(function):
     function.app.mount.obsSite.angularPosRA = None
     function.app.mount.obsSite.angularPosDEC = None
     function.updateRotation()
 
 
-def test_updateRotation_2(function):
+def test_updateRotation_variantB(function):
     function.app.mount.obsSite.angularPosRA = Angle(degrees=10)
     function.app.mount.obsSite.angularPosDEC = Angle(degrees=10)
     function.parentWindow.entityModel["ra"] = {"entity": Qt3DCore.QEntity()}
@@ -87,7 +87,7 @@ def test_updateRotation_2(function):
     function.updateRotation()
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     function.app.mount.obsSite.location.latitude = Angle(degrees=10)
     with (
         mock.patch.object(function, "updatePositions"),
@@ -96,7 +96,7 @@ def test_create_1(function):
         function.create()
 
 
-def test_create_2(function):
+def test_create_variantB(function):
     function.app.mount.obsSite.location.latitude = Angle(degrees=-10)
     with (
         mock.patch.object(function, "updatePositions"),
@@ -105,13 +105,13 @@ def test_create_2(function):
         function.create()
 
 
-def test_updatePositions_3(function):
+def test_updatePositions_variantC(function):
     function.app.dReg.d["mount"].stat = True
     with mock.patch.object(function.parentWindow, "entityModel", {}):
         function.updatePositions()
 
 
-def test_updateRotation_3(function):
+def test_updateRotation_variantC(function):
     function.app.mount.obsSite.angularPosRA = Angle(degrees=10)
     function.app.mount.obsSite.angularPosDEC = Angle(degrees=10)
     with mock.patch.object(function.parentWindow, "entityModel", {}):

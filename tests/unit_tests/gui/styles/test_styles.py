@@ -50,13 +50,13 @@ def test_property(function):
     assert isinstance(function.M_CYAN1, list)
 
 
-def test_mw4Style_1(function):
+def test_mw4Style_variantA(function):
     with patchPlatform("Darwin"):
         ret = function.mw4Style
         assert ret.startswith("\n")
 
 
-def test_mw4Style_2(function):
+def test_mw4Style_variantB(function):
     with patchPlatform("Windows"):
         ret = function.mw4Style
         assert ret.startswith("\n")
@@ -70,35 +70,35 @@ def test_mw4Style_nonDarwin_nocache(function):
         assert ret.startswith("\n")
 
 
-def test_findKeysInLine_1(function):
+def test_findKeysInLine_variantA(function):
     inStyle = "12345$M_PRIM$12345#GRAD_1#%ROUND%;"
     function.colorSet = 0
     val = function.findKeysInLine(inStyle, "$")
     assert val[0] == "M_PRIM"
 
 
-def test_findKeysInLine_2(function):
+def test_findKeysInLine_variantB(function):
     inStyle = "12345$M_PRIM$12345#GRAD_1#%ROUND%;"
     function.colorSet = 0
     val = function.findKeysInLine(inStyle, "#")
     assert val[0] == "GRAD_1"
 
 
-def test_findKeysInLine_3(function):
+def test_findKeysInLine_variantC(function):
     inStyle = "12345 $M_PRIM$12345#GRAD_1#%ROUND%;"
     function.colorSet = 0
     val = function.findKeysInLine(inStyle, "%")
     assert val[0] == "ROUND"
 
 
-def test_replaceColor_1(function):
+def test_replaceColor_variantA(function):
     inStyle = "12345 $M_PRIM$;"
     function.colorSet = 0
     val = function.replaceColor(inStyle)
     assert val == "12345 rgba(32, 144, 192, 255);"
 
 
-def test_replaceImage_1(function):
+def test_replaceImage_variantA(function):
     inStyle = "12345 $checkmark$;"
     function.colorSet = 0
     val = function.replaceImage(inStyle)
@@ -106,14 +106,14 @@ def test_replaceImage_1(function):
     assert val.endswith(".svg;")
 
 
-def test_renderStyle_1(function):
+def test_renderStyle_variantA(function):
     inStyle = "12345$M_PRIM$12345"
     function.colorSet = 0
     val = function.renderStyle(inStyle).strip(" ")
     assert val == "12345rgba(32, 144, 192, 255)12345\n"
 
 
-def test_renderStyle_2(function):
+def test_renderStyle_variantB(function):
     inStyle = "12345$M_TEST$12345"
     function.colorSet = 0
     val = function.renderStyle(inStyle).strip(" ")

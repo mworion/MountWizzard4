@@ -23,5 +23,5 @@ def function(makeApp):
     yield func
 
 
-def test_init_1(function):
+def test_init_variantA(function):
     assert function.signals is function.parent.signals

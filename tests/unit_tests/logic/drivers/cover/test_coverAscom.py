@@ -31,7 +31,7 @@ def function(makeApp):
     yield func
 
 
-def test_pollData_1(function):
+def test_pollData_variantA(function):
     with (
         mock.patch.object(function, "getDeviceProp", return_value=1),
         mock.patch.object(function, "storePropertyToData"),
@@ -39,7 +39,7 @@ def test_pollData_1(function):
         function.pollData()
 
 
-def test_pollData_2(function):
+def test_pollData_variantB(function):
     with (
         mock.patch.object(function, "getDeviceProp", return_value=0),
         mock.patch.object(function, "storePropertyToData"),

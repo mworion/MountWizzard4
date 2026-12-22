@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 
-def test_main_1():
+def test_main_variantA():
     class App:
         @staticmethod
         def exec():

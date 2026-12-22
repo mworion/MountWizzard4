@@ -26,13 +26,13 @@ def function(tmp_path_factory, makeApp):
     yield func
 
 
-def test_setDefaultPath_1(function):
+def test_setDefaultPath_variantA(function):
     with patchPlatform("Darwin"):
         function.config.appPath = function.setDefaultAppPath()
         assert function.config.appPath == "/Applications/ASTAP.app/Contents/MacOS"
 
 
-def test_solve_1(function):
+def test_solve_variantA(function):
     with (
         mock.patch.object(function.parent, "runSolverBin", return_value=(0, "")),
         mock.patch.object(function.parent, "prepareResult"),
@@ -41,19 +41,19 @@ def test_solve_1(function):
         assert res["success"]
 
 
-def test_checkAvailabilityProgram_1(function):
+def test_checkAvailabilityProgram_variantA(function):
     with mock.patch.object(Path, "is_file", return_value=True):
         suc = function.checkAvailabilityProgram(Path("test"))
         assert suc
 
 
-def test_checkAvailabilityProgram_2(function):
+def test_checkAvailabilityProgram_variantB(function):
     with mock.patch.object(Path, "is_file", return_value=False):
         suc = function.checkAvailabilityProgram(Path("test"))
         assert not suc
 
 
-def test_checkAvailabilityIndex_1(function):
+def test_checkAvailabilityIndex_variantA(function):
     with (
         mock.patch.object(builtins, "any", return_value=True),
         patchPlatform("Linux"),
@@ -62,7 +62,7 @@ def test_checkAvailabilityIndex_1(function):
         assert suc
 
 
-def test_checkAvailabilityIndex_2(function):
+def test_checkAvailabilityIndex_variantB(function):
     with (
         mock.patch.object(builtins, "any", return_value=True),
         patchPlatform("Darwin"),
@@ -71,7 +71,7 @@ def test_checkAvailabilityIndex_2(function):
         assert suc
 
 
-def test_checkAvailabilityIndex_3(function):
+def test_checkAvailabilityIndex_variantC(function):
     with (
         mock.patch.object(builtins, "any", return_value=True),
         patchPlatform("Windows"),

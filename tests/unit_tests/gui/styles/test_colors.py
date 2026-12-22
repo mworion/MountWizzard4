@@ -11,5 +11,5 @@ def module(qapp):
     yield
 
 
-def test_colors_1():
+def test_colors_variantA():
     assert len(colors) == 26

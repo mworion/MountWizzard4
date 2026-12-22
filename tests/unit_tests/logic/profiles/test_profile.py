@@ -107,7 +107,7 @@ def test_defaultConfig():
     assert val["version"] == "5.0"
 
 
-def test_loadProfile_1():
+def test_loadProfile_variantA():
     config, _, _ = defaultConfig()
     config["WindowMain"] = {}
     config["WindowMain"]["resetTabOrder"] = True
@@ -123,7 +123,7 @@ def test_loadProfile_1():
         assert val == defaultConfig()
 
 
-def test_loadProfile_2():
+def test_loadProfile_variantB():
     config, _, _ = defaultConfig()
     config["WindowMain"] = {}
     config["WindowMain"]["resetTabOrder"] = True
@@ -138,7 +138,7 @@ def test_loadProfile_2():
     assert "orderMain" in val["WindowMain"]
 
 
-def test_loadProfile_3():
+def test_loadProfile_variantC():
     config, _, _ = defaultConfig()
     config["WindowMain"] = {}
     config["WindowMain"]["resetTabOrder"] = True
@@ -154,12 +154,12 @@ def test_loadProfile_3():
     assert "WindowMain" not in val
 
 
-def test_loadProfileStart_1():
+def test_loadProfileStart_variantA():
     val = loadProfileStart(Path("tests/work/config"))
     assert val == defaultConfig()
 
 
-def test_loadProfileStart_2():
+def test_loadProfileStart_variantB():
     with open("tests/work/config/profile", "w") as outfile:
         outfile.write("test")
 
@@ -172,7 +172,7 @@ def test_loadProfileStart_2():
     assert val == ({"profileName": "config", "version": "5.0"}, [], [])
 
 
-def test_loadProfileStart_3():
+def test_loadProfileStart_variantC():
     with open("tests/work/config/profile", "w") as outfile:
         outfile.write("config")
 
@@ -190,7 +190,7 @@ def test_loadProfileStart_3():
     assert val == ({"profileName": "config"}, [], [])
 
 
-def test_saveProfile_1():
+def test_saveProfile_variantA():
     config = {"profileName": "config"}
 
     saveConfig(Path("tests/work/config/config.yaml"), config)
@@ -201,7 +201,7 @@ def test_saveProfile_1():
     assert name == "config"
 
 
-def test_saveProfile_2():
+def test_saveProfile_variantB():
     config = {"profileName": "config"}
 
     saveConfig(Path("tests/work/config/config.yaml"), config)
@@ -212,7 +212,7 @@ def test_saveProfile_2():
     assert name == "config"
 
 
-def test_saveProfile_3():
+def test_saveProfile_variantC():
     config = {"profileName": "new"}
 
     saveConfig(Path("tests/work/config/new.yaml"), config)
@@ -223,7 +223,7 @@ def test_saveProfile_3():
     assert name == "new"
 
 
-def test_saveProfile_4():
+def test_saveProfile_variantD():
     saveConfig(Path("tests/work/config/config.yaml"), defaultConfig()[0])
     assert os.path.isfile("tests/work/config/config.yaml")
     assert os.path.isfile("tests/work/config/profile")
@@ -232,7 +232,7 @@ def test_saveProfile_4():
     assert name == "config"
 
 
-def test_saveProfile_5():
+def test_saveProfile_variantE():
     saveConfig(Path("tests/work/config/new.yaml"), defaultConfig()[0])
     assert os.path.isfile("tests/work/config/new.yaml")
     assert os.path.isfile("tests/work/config/profile")

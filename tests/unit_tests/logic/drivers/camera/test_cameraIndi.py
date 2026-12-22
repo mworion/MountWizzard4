@@ -72,7 +72,7 @@ def test_setExposureState_no_ccd_exposure(function):
     function.parent.exposing = False
 
 
-def test_setExposureState_busy_value_gt_0(function):
+def test_setExposureState_busy_value_gt_variantZ(function):
     """State 'Busy' and value > 0 → message signal with remaining time."""
     function.parent.exposing = True
     function.exposing = False

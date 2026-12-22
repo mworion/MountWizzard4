@@ -11,5 +11,5 @@ def module(qapp):
     yield
 
 
-def test_forms_1():
+def test_forms_variantA():
     assert len(images) == 4

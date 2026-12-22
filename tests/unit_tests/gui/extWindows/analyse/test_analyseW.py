@@ -23,24 +23,24 @@ def function(qapp, makeApp):
     QApplication.processEvents()
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     if "WindowAnalyse" in function.app.config:
         del function.app.config["WindowAnalyse"]
 
     function.storeConfig()
 
 
-def test_storeConfig_2(function):
+def test_storeConfig_variantB(function):
     function.app.config["WindowAnalyse"] = {}
 
     function.storeConfig()
 
 
-def test_closeEvent_1(function):
+def test_closeEvent_variantA(function):
     with mock.patch.object(function, "show"), mock.patch.object(MWidget, "closeEvent"):
         function.showWindow()
         function.closeEvent(QCloseEvent)
@@ -78,7 +78,7 @@ def test_colorChange(function):
         function.colorChange()
 
 
-def test_loadModel_1(function):
+def test_loadModel_variantA(function):
     with (
         mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.test")),
         mock.patch.object(Path, "is_file", return_value=True),
@@ -88,7 +88,7 @@ def test_loadModel_1(function):
         processModel.assert_called_once()
 
 
-def test_loadModel_2(function):
+def test_loadModel_variantB(function):
     with (
         mock.patch.object(MWFileDialog, "getOpenFileName", return_value=Path("test.test")),
         mock.patch.object(Path, "is_file", return_value=False),
@@ -98,7 +98,7 @@ def test_loadModel_2(function):
         processModel.assert_not_called()
 
 
-def test_showAnalyse_1(function):
+def test_showAnalyse_variantA(function):
     with (
         mock.patch.object(function, "processModel") as processModel,
         mock.patch.object(Path, "is_file", return_value=True),
@@ -107,7 +107,7 @@ def test_showAnalyse_1(function):
         processModel.assert_called_once()
 
 
-def test_showAnalyse_2(function):
+def test_showAnalyse_variantB(function):
     with (
         mock.patch.object(function, "processModel") as processModel,
         mock.patch.object(Path, "is_file", return_value=False),
@@ -116,7 +116,7 @@ def test_showAnalyse_2(function):
         processModel.assert_not_called()
 
 
-def test_drawAll_1(function):
+def test_drawAll_variantA(function):
     with (
         mock.patch.object(function.generalPlots, "drawTab") as general,
         mock.patch.object(function.altAzPlots, "drawTab") as altAz,

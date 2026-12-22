@@ -104,28 +104,28 @@ def test_Model_errorRMS():
     assert align.errorRMS == 67
 
 
-def test_Model_numberStars_1():
+def test_Model_numberStars_variantA():
     align = Model(parent=makeParent())
     align.numberStars = "67"
     assert align.numberStars == 67
     assert align._numberStars == 67
 
 
-def test_Model_numberStars_2():
+def test_Model_numberStars_variantB():
     align = Model(parent=makeParent())
     align.numberStars = None
     assert align.numberStars == 0
     assert align._numberStars == 0
 
 
-def test_Model_numberNames_1():
+def test_Model_numberNames_variantA():
     align = Model(parent=makeParent())
     align.numberNames = "67"
     assert align.numberNames == 67
     assert align._numberNames == 67
 
 
-def test_Model_numberNames_2():
+def test_Model_numberNames_variantB():
     align = Model(parent=makeParent())
     align.numberNames = None
     assert align.numberNames == 0
@@ -457,7 +457,7 @@ def test_Model_parseNumberNames_not_ok3():
     assert not suc
 
 
-def test_getNameCount_1():
+def test_getNameCount_variantA():
     model = Model(parent=makeParent())
     with mock.patch.object(
         mw4.mountcontrol.model.Connection,
@@ -468,7 +468,7 @@ def test_getNameCount_1():
         assert not suc
 
 
-def test_getNameCount_2():
+def test_getNameCount_variantB():
     model = Model(parent=makeParent())
     with mock.patch.object(
         mw4.mountcontrol.model.Connection,
@@ -479,7 +479,7 @@ def test_getNameCount_2():
         assert suc
 
 
-def test_getNames_1():
+def test_getNames_variantA():
     model = Model(parent=makeParent())
     model.numberNames = 1
     with mock.patch.object(
@@ -491,7 +491,7 @@ def test_getNames_1():
         assert not suc
 
 
-def test_getNames_2():
+def test_getNames_variantB():
     model = Model(parent=makeParent())
     model.numberNames = 1
     with mock.patch.object(
@@ -503,14 +503,14 @@ def test_getNames_2():
         assert suc
 
 
-def test_pollNames_1():
+def test_pollNames_variantA():
     model = Model(parent=makeParent())
     with mock.patch.object(model, "getNameCount", return_value=False):
         suc = model.pollNames()
         assert not suc
 
 
-def test_pollNames_2():
+def test_pollNames_variantB():
     model = Model(parent=makeParent())
     with mock.patch.object(model, "getNameCount", return_value=True):
         with mock.patch.object(model, "getNames", return_value=False):
@@ -518,7 +518,7 @@ def test_pollNames_2():
         assert not suc
 
 
-def test_pollNames_3():
+def test_pollNames_variantC():
     model = Model(parent=makeParent())
     with mock.patch.object(model, "getNameCount", return_value=True):
         with mock.patch.object(model, "getNames", return_value=True):
@@ -642,7 +642,7 @@ def test_Model_parseStars_not_ok1(makeApp):
     assert len(model.starList) == 0
 
 
-def test_getStarCount_1():
+def test_getStarCount_variantA():
     model = Model(parent=makeParent())
     with (
         mock.patch.object(
@@ -654,7 +654,7 @@ def test_getStarCount_1():
         assert not suc
 
 
-def test_getStarCount_2():
+def test_getStarCount_variantB():
     model = Model(parent=makeParent())
     with (
         mock.patch.object(
@@ -666,7 +666,7 @@ def test_getStarCount_2():
         assert not suc
 
 
-def test_getStarCount_3():
+def test_getStarCount_variantC():
     model = Model(parent=makeParent())
     with (
         mock.patch.object(
@@ -678,14 +678,14 @@ def test_getStarCount_3():
         assert suc
 
 
-def test_getStars_0():
+def test_getStars_variantZ():
     model = Model(parent=makeParent())
     model.numberStars = 0
     suc = model.getStars()
     assert suc
 
 
-def test_getStars_1():
+def test_getStars_variantA():
     model = Model(parent=makeParent())
     model.numberStars = 1
     with mock.patch.object(
@@ -697,7 +697,7 @@ def test_getStars_1():
         assert not suc
 
 
-def test_getStars_2(makeApp):
+def test_getStars_variantB(makeApp):
     obsSite = makeApp().mount.obsSite
     obsSite.location = wgs84.latlon(latitude_degrees=0, longitude_degrees=0, elevation_m=0)
 
@@ -712,13 +712,13 @@ def test_getStars_2(makeApp):
         assert suc
 
 
-def test_pollStars_1():
+def test_pollStars_variantA():
     model = Model(parent=makeParent())
     with mock.patch.object(model, "getStarCount", return_value=False):
         model.pollStars()
 
 
-def test_pollStars_2():
+def test_pollStars_variantB():
     model = Model(parent=makeParent())
     with (
         mock.patch.object(model, "getStarCount", return_value=True),
@@ -727,7 +727,7 @@ def test_pollStars_2():
         model.pollStars()
 
 
-def test_pollStars_3():
+def test_pollStars_variantC():
     model = Model(parent=makeParent())
     with (
         mock.patch.object(model, "getStarCount", return_value=True),

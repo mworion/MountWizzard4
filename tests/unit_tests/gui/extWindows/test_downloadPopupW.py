@@ -73,7 +73,7 @@ def test_setStatusTextToValue(function):
     assert function.ui.statusText.text() == "test"
 
 
-def test_getFileFromUrl_1(function):
+def test_getFileFromUrl_variantA(function):
     class Response:
         headers: ClassVar = {}
         text = "test"
@@ -92,7 +92,7 @@ def test_getFileFromUrl_1(function):
         assert suc
 
 
-def test_getFileFromUrl_2(function):
+def test_getFileFromUrl_variantB(function):
     class Response:
         headers: ClassVar = {}
         text = "test"
@@ -110,7 +110,7 @@ def test_getFileFromUrl_2(function):
         assert suc
 
 
-def test_getFileFromUrl_3(function):
+def test_getFileFromUrl_variantC(function):
     class Response:
         headers: ClassVar = {}
         text = "test"
@@ -134,7 +134,7 @@ def test_unzipFile(function):
     assert os.path.isfile("tests/work/temp/test.json")
 
 
-def test_downloadFileWorker_2(function):
+def test_downloadFileWorker_variantB(function):
     shutil.copy("tests/testData/visual.txt", "tests/work/temp/test.txt")
     with mock.patch.object(function, "getFileFromUrl", return_value=False):
         suc = function.runnerDownloadFile(
@@ -143,7 +143,7 @@ def test_downloadFileWorker_2(function):
         assert not suc
 
 
-def test_downloadFileWorker_3(function):
+def test_downloadFileWorker_variantC(function):
     with mock.patch.object(function, "getFileFromUrl", return_value=True, side_effect=TimeoutError):
         suc = function.runnerDownloadFile(
             url="http://localhost", dest=Path("tests/work/temp/test.txt")
@@ -151,7 +151,7 @@ def test_downloadFileWorker_3(function):
         assert not suc
 
 
-def test_downloadFileWorker_4(function):
+def test_downloadFileWorker_variantD(function):
     with mock.patch.object(function, "getFileFromUrl", return_value=True, side_effect=OSError):
         suc = function.runnerDownloadFile(
             url="http://localhost", dest=Path("tests/work/temp/test.txt")
@@ -159,7 +159,7 @@ def test_downloadFileWorker_4(function):
         assert not suc
 
 
-def test_downloadFileWorker_5(function):
+def test_downloadFileWorker_variantE(function):
     with mock.patch.object(function, "getFileFromUrl", return_value=True):
         suc = function.runnerDownloadFile(
             url="http://localhost", dest=Path("tests/work/temp/test.txt"), unzip=True
@@ -167,7 +167,7 @@ def test_downloadFileWorker_5(function):
         assert not suc
 
 
-def test_downloadFileWorker_6(function):
+def test_downloadFileWorker_variantF(function):
     with mock.patch.object(
         function,
         "getFileFromUrl",
@@ -179,7 +179,7 @@ def test_downloadFileWorker_6(function):
         assert suc
 
 
-def test_downloadFileWorker_7(function):
+def test_downloadFileWorker_variantG(function):
     with (
         mock.patch.object(function, "getFileFromUrl", return_value=True),
         mock.patch.object(function, "unzipFile", side_effect=OSError),
@@ -190,7 +190,7 @@ def test_downloadFileWorker_7(function):
         assert not suc
 
 
-def test_downloadFileWorker_8(function):
+def test_downloadFileWorker_variantH(function):
     with (
         mock.patch.object(function, "getFileFromUrl", return_value=True),
         mock.patch.object(function, "unzipFile"),
@@ -201,7 +201,7 @@ def test_downloadFileWorker_8(function):
         assert suc
 
 
-def test_downloadFileWorker_9(function):
+def test_downloadFileWorker_variantI(function):
     with (
         mock.patch.object(function, "getFileFromUrl", return_value=False),
         mock.patch.object(function, "unzipFile"),
@@ -212,21 +212,21 @@ def test_downloadFileWorker_9(function):
         assert not suc
 
 
-def test_closePopup_1(function, mockedTimer):
+def test_closePopup_variantA(function, mockedTimer):
     with mock.patch.object(function, "close") as mockClose:
         function.closePopup(True)
     assert function.returnValues["success"] is True
     mockClose.assert_called_once()
 
 
-def test_closePopup_2(function, mockedTimer):
+def test_closePopup_variantB(function, mockedTimer):
     with mock.patch.object(function, "close") as mockClose:
         function.closePopup(False)
     assert function.returnValues["success"] is False
     mockClose.assert_called_once()
 
 
-def test_exec_1(function):
+def test_exec_variantA(function):
     with (
         mock.patch.object(function, "showWindow"),
         mock.patch.object(function.threadPool, "start"),
@@ -240,7 +240,7 @@ def test_exec_1(function):
         mock_loop.exec.assert_called_once()
 
 
-def test_exec_2(function):
+def test_exec_variantB(function):
     with (
         mock.patch.object(function, "showWindow"),
         mock.patch.object(function.threadPool, "start"),
@@ -254,19 +254,19 @@ def test_exec_2(function):
         mock_loop.exec.assert_called_once()
 
 
-def test_download_1(function):
+def test_download_variantA(function):
     with mock.patch.object(DownloadPopup, "exec", return_value=True):
         result = DownloadPopup.download(function.parentW, "http://localhost", Path())
         assert result
 
 
-def test_download_2(function):
+def test_download_variantB(function):
     with mock.patch.object(DownloadPopup, "exec", return_value=False):
         result = DownloadPopup.download(function.parentW, "http://localhost", Path())
         assert not result
 
 
-def test_getFileFromUrl_4(function):
+def test_getFileFromUrl_variantD(function):
     class Response:
         headers: ClassVar = {}
         text = "test"

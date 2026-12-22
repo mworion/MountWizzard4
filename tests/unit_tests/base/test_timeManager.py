@@ -161,7 +161,7 @@ def test_emit_cyclic_no_crash_various_counters(mock_app, mgr):
         mgr.emitCyclic()
 
 
-def test_emit_start_fires_at_tick_30(mock_app, mgr):
+def test_emit_start_fires_at_tick_variantX(mock_app, mgr):
     emitted = _collect_emitted(mock_app, mgr, "emitStart", 30)
     assert "start3s" in emitted
 

@@ -79,32 +79,32 @@ def test_domeExplainTabsConnections(function):
         function.ui.tabDomeExplain.setCurrentIndex.assert_called_with(index)
 
 
-def test_initConfig_1(function):
+def test_initConfig_variantA(function):
     function.app.config["WindowMain"] = {}
     function.initConfig()
 
 
-def test_initConfig_2(function):
+def test_initConfig_variantB(function):
     function.initConfig()
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_variantA(function):
     function.storeConfig()
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_variantA(function):
     function.ui.use10micronDef.setChecked(True)
     function.setupIcons()
 
 
-def test_setupIcons_2(function):
+def test_setupIcons_variantB(function):
     function.ui.use10micronDef.setChecked(False)
     function.setupIcons()
 
 
-def test_updateGeometryFromDriver_1(function):
+def test_updateGeometryFromDriver_variantA(function):
     function.updateGeometryFromDriver()
 
 
-def test_closeEvent_1(function):
+def test_closeEvent_variantA(function):
     function.closeEvent()

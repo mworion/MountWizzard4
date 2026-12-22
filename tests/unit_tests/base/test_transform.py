@@ -6,7 +6,7 @@ from mw4.base import transform
 from skyfield.api import Angle, wgs84
 
 
-def test_JNowToJ2000_3():
+def test_JNowToJ2000_variantC():
     class Test:
         tt = 2458687
         ut1 = 1
@@ -16,7 +16,7 @@ def test_JNowToJ2000_3():
     assert dec.degrees != 0
 
 
-def test_J2000T0JNow_3():
+def test_J2000T0JNow_variantC():
     class Test:
         tt = 2458687
         ut1 = 1
@@ -26,7 +26,7 @@ def test_J2000T0JNow_3():
     assert dec.degrees != 0
 
 
-def test_J2000T0AltAz_3():
+def test_J2000T0AltAz_variantC():
     class Test:
         tt = 2458849.50000
         ut1 = 2458849.50000
@@ -37,41 +37,41 @@ def test_J2000T0AltAz_3():
     assert az.degrees != 0
 
 
-def test_diffModulusAbs_1():
+def test_diffModulusAbs_variantA():
     val = transform.diffModulusAbs(1, 20, 360)
     assert val == 19
 
 
-def test_diffModulusAbs_2():
+def test_diffModulusAbs_variantB():
     val = transform.diffModulusAbs(350, 10, 360)
     assert val == 20
 
 
-def test_diffModulusAbs_3():
+def test_diffModulusAbs_variantC():
     val = transform.diffModulusAbs(-10, 340, 360)
     assert val == 10
 
 
-def test_diffModulusSign_1():
+def test_diffModulusSign_variantA():
     val = transform.diffModulusSign(1, 20, 360)
     assert val == 19
 
 
-def test_diffModulusSign_2():
+def test_diffModulusSign_variantB():
     val = transform.diffModulusSign(350, 10, 360)
     assert val == 20
 
 
-def test_diffModulusSign_3():
+def test_diffModulusSign_variantC():
     val = transform.diffModulusSign(-10, 340, 360)
     assert val == -10
 
 
-def test_diffModulusSign_4():
+def test_diffModulusSign_variantD():
     val = transform.diffModulusSign(330, 320, 360)
     assert val == -10
 
 
-def test_diffModulusSign_5():
+def test_diffModulusSign_variantE():
     val = transform.diffModulusSign(-10, -20, 360)
     assert val == -10

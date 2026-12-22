@@ -124,7 +124,7 @@ def test_setImageSaved(function):
         mockSlew.emit.assert_called_once()
 
 
-def test_startExposureAfterSlew_1(function):
+def test_startExposureAfterSlew_variantA(function):
     function.mountSlewed = True
     function.domeSlewed = True
     function.slewPending = True
@@ -136,7 +136,7 @@ def test_startExposureAfterSlew_1(function):
         mockExpose.assert_called_once_with()
 
 
-def test_setMountSlewed_1(function):
+def test_setMountSlewed_variantA(function):
     function.mountSlewed = False
     function.domeSlewed = False
     function.app.dReg.d["dome"].stat = True
@@ -146,7 +146,7 @@ def test_setMountSlewed_1(function):
         assert not function.domeSlewed
 
 
-def test_setMountSlewed_2(function):
+def test_setMountSlewed_variantB(function):
     function.domeSlewed = False
     function.mountSlewed = False
     function.app.dReg.d["dome"].stat = False
@@ -156,14 +156,14 @@ def test_setMountSlewed_2(function):
         assert function.domeSlewed
 
 
-def test_setDomeSlewed_1(function):
+def test_setDomeSlewed_variantA(function):
     function.domeSlewed = False
     with mock.patch.object(function, "startExposureAfterSlew"):
         function.setDomeSlewed()
         assert function.domeSlewed
 
 
-def test_startNewSlew_1(function):
+def test_startNewSlew_variantA(function):
     function.domeSlewed = True
     function.mountSlewed = True
     function.cancelBatch = False
@@ -177,7 +177,7 @@ def test_startNewSlew_1(function):
     assert function.modelRunKey == ""
 
 
-def test_startNewSlew_3(function):
+def test_startNewSlew_variantC(function):
     function.domeSlewed = True
     function.mountSlewed = True
     function.cancelBatch = False
@@ -200,7 +200,7 @@ def test_startNewSlew_3(function):
     assert function.modelBuildData["im-00"].status is PointStatus.UNREACHABLE
 
 
-def test_startNewSlew_4(function):
+def test_startNewSlew_variantD(function):
     function.domeSlewed = True
     function.mountSlewed = True
     function.cancelBatch = False
@@ -224,7 +224,7 @@ def test_startNewSlew_4(function):
         assert function.slewPending
 
 
-def test_loadFromFiles_1(function):
+def test_loadFromFiles_variantA(function):
     with (
         mock.patch.object(
             mw4.logic.controllers.model.modelRun,
@@ -272,20 +272,20 @@ def test_addMountDataToModelBuildData(function):
     assert mount.raJ2000M is not None
 
 
-def test_startNewImageExposure_1(function):
+def test_startNewImageExposure_variantA(function):
     function.cancelBatch = True
     function.startNewImageExposure()
     assert not function.timerExposure.isActive()
 
 
-def test_startNewImageExposure_2(function):
+def test_startNewImageExposure_variantB(function):
     function.config = replace(function.config, waitTimeExposure=2)
     function.startNewImageExposure()
     assert function.timerExposure.isActive()
     assert function.timerExposure.interval() == 2000
 
 
-def test_checkPauseAndExpose_1(function):
+def test_checkPauseAndExpose_variantA(function):
     function.endBatch = True
     with mock.patch.object(function, "exposeImage") as mockExpose:
         function.checkPauseAndExpose()
@@ -293,7 +293,7 @@ def test_checkPauseAndExpose_1(function):
     assert not function.timerExposure.isActive()
 
 
-def test_checkPauseAndExpose_2(function):
+def test_checkPauseAndExpose_variantB(function):
     function.pauseBatch = True
     with mock.patch.object(function, "exposeImage") as mockExpose:
         function.checkPauseAndExpose()
@@ -302,7 +302,7 @@ def test_checkPauseAndExpose_2(function):
     assert function.timerExposure.interval() == function.PAUSE_POLL_MS
 
 
-def test_checkPauseAndExpose_3(function):
+def test_checkPauseAndExpose_variantC(function):
     with mock.patch.object(function, "exposeImage") as mockExpose:
         function.checkPauseAndExpose()
     mockExpose.assert_called_once()
@@ -314,7 +314,7 @@ def test_startNewImageExposure_timerExposes(function, qtbot):
         qtbot.waitUntil(lambda: mockExpose.called, timeout=1000)
 
 
-def test_exposeImage_1(function):
+def test_exposeImage_variantA(function):
     function.modelBuildData = buildRunData(["im-00"])
     function.modelRunKey = "im-00"
     with (
@@ -325,7 +325,7 @@ def test_exposeImage_1(function):
     mockExpose.assert_called_once()
 
 
-def test_startNewPlateSolve_1(function):
+def test_startNewPlateSolve_variantA(function):
     with mock.patch.object(function.app.dReg.plateSolve.instance, "solve"):
         function.startNewPlateSolve(Path("image-000.fits"))
 
@@ -367,7 +367,7 @@ def test_collectPlateSolveResult(function, success, status, marker):
     mockSolve.emit.assert_called_once_with(point)
 
 
-def test_prepareModelBuildData_1(function):
+def test_prepareModelBuildData_variantA(function):
     function.modelInputData = [(5, 0, True), (20, 1, True)]
     function.app.dReg.d["mount"].instance.setting.horizonLimitLow = 10
     function.app.dReg.d["mount"].instance.setting.horizonLimitHigh = 90
@@ -439,7 +439,7 @@ def test_collectPlateSolveResult_finishesPass(function, qtbot):
     assert not function.passActive
 
 
-def test_startPass_1(function):
+def test_startPass_variantA(function):
     function.retries = 1
     function.cancelBatch = True
     retrySlot = mock.MagicMock()
@@ -471,7 +471,7 @@ def test_startPass_retrySignal(function):
     retrySlot.assert_called_once_with(1)
 
 
-def test_startPass_2(function, qtbot):
+def test_startPass_variantB(function, qtbot):
     function.modelBuildData = buildRunData(["im-00"])
     function.modelRunList = []
     with (
@@ -484,7 +484,7 @@ def test_startPass_2(function, qtbot):
     mockSlew.emit.assert_not_called()
 
 
-def test_startPass_3(function):
+def test_startPass_variantC(function):
     function.modelBuildData = buildRunData(["im-00", "im-01"])
     function.modelBuildData["im-00"].status = PointStatus.FAILED
     function.modelRunList = ["im-00", "im-01"]
@@ -495,14 +495,14 @@ def test_startPass_3(function):
     assert function.modelBuildData["im-00"].status is PointStatus.OPEN
 
 
-def test_finishPass_1(function):
+def test_finishPass_variantA(function):
     function.passActive = False
     with mock.patch.object(function, "finishModel") as mockFinish:
         function.finishPass()
     mockFinish.assert_not_called()
 
 
-def test_finishPass_2(function):
+def test_finishPass_variantB(function):
     function.passActive = True
     function.config = replace(function.config, numberRetries=2)
     with (
@@ -516,7 +516,7 @@ def test_finishPass_2(function):
     mockFinish.assert_not_called()
 
 
-def test_finishPass_3(function):
+def test_finishPass_variantC(function):
     function.passActive = True
     function.config = replace(function.config, numberRetries=2)
     function.retries = 2
@@ -530,7 +530,7 @@ def test_finishPass_3(function):
     mockFinish.assert_called_once()
 
 
-def test_finishPass_4(function):
+def test_finishPass_variantD(function):
     function.passActive = True
     function.config = replace(function.config, numberRetries=2)
     function.endBatch = True
@@ -544,7 +544,7 @@ def test_finishPass_4(function):
     mockFinish.assert_called_once()
 
 
-def test_finishPass_5(function):
+def test_finishPass_variantE(function):
     function.passActive = True
     function.config = replace(function.config, numberRetries=2)
     with (
@@ -557,7 +557,7 @@ def test_finishPass_5(function):
     mockFinish.assert_called_once()
 
 
-def test_finishModel_1(function, qtbot):
+def test_finishModel_variantA(function, qtbot):
     function.cancelBatch = True
     function.timerExposure.start(10000)
     with (
@@ -572,7 +572,7 @@ def test_finishModel_1(function, qtbot):
     mockBuild.assert_not_called()
 
 
-def test_finishModel_2(function, qtbot):
+def test_finishModel_variantB(function, qtbot):
     def build():
         function.modelProgData = [1, 2]
 
@@ -586,7 +586,7 @@ def test_finishModel_2(function, qtbot):
     assert function.modelProgData == []
 
 
-def test_finishModel_3(function, qtbot):
+def test_finishModel_variantC(function, qtbot):
     def build():
         function.modelProgData = [1, 2, 3]
 
@@ -600,7 +600,7 @@ def test_finishModel_3(function, qtbot):
     assert function.modelProgData == [1, 2, 3]
 
 
-def test_stopRun_1(function):
+def test_stopRun_variantA(function):
     function.timerExposure.start(10000)
     with mock.patch.object(function, "finishPass") as mockFinish:
         function.stopRun()
@@ -608,7 +608,7 @@ def test_stopRun_1(function):
     mockFinish.assert_not_called()
 
 
-def test_stopRun_2(function, qtbot):
+def test_stopRun_variantB(function, qtbot):
     function.passActive = True
     with mock.patch.object(function, "finishModel") as mockFinish:
         function.stopRun()
@@ -651,7 +651,7 @@ def test_resetBatchFlags(function):
     )
 
 
-def test_runModel_1(function, qtbot):
+def test_runModel_variantA(function, qtbot):
     function.modelInputData = []
     with (
         mock.patch.object(function, "startPass") as mockStart,
@@ -662,7 +662,7 @@ def test_runModel_1(function, qtbot):
     mockStart.assert_not_called()
 
 
-def test_runModel_2(function):
+def test_runModel_variantB(function):
     function.modelInputData = [(0, 0, True)]
     with (
         mock.patch.object(function, "setupSignals") as mockSetup,

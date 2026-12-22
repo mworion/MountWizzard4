@@ -6,5 +6,5 @@
 from mw4.gui.mainWaddon.satData import SatData
 
 
-def test_class_1():
+def test_class_variantA():
     assert "satellites" in vars(SatData)

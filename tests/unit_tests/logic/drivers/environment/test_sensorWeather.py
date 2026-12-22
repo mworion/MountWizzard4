@@ -21,7 +21,7 @@ def test_properties(function):
     assert function.deviceName == "test"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     function.loadConfig = True
     function.framework = "indi"
     assert function.loadConfig

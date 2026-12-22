@@ -14,7 +14,7 @@ def module_setup_teardown():
     yield
 
 
-def test_1():
+def test_material_initialization_uses_white():
     assert app.white
 
 

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from unittest import mock
 
 
-def test_init_1():
+def test_init_variantA():
     mock_qapp = mock.MagicMock(spec=QApplication)
     mock_pixmap = mock.MagicMock()
     mock_splash = mock.MagicMock()
@@ -25,7 +25,7 @@ def test_init_1():
         assert splash.qss == mock_splash
 
 
-def test_init_2():
+def test_init_variantB():
     mock_pixmap = mock.MagicMock()
     mock_splash = mock.MagicMock()
 
@@ -42,7 +42,7 @@ def test_init_2():
         assert splash.qss == mock_splash
 
 
-def test_close_1():
+def test_close_variantA():
     mock_pixmap = mock.MagicMock()
     mock_splash = mock.MagicMock()
 
@@ -58,7 +58,7 @@ def test_close_1():
         mock_splash.close.assert_called_once()
 
 
-def test_finish_1():
+def test_finish_variantA():
     mock_pixmap = mock.MagicMock()
     mock_splash = mock.MagicMock()
     qwid = mock.MagicMock(spec=QWidget)

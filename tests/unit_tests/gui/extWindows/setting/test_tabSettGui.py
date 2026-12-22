@@ -335,6 +335,7 @@ def test_runMacOsConfig(settGui):
         mock_file.assert_called()
         mock_executable_path.chmod.assert_called_with(0o755)
         mock_app_dir.chmod.assert_called_with(0o755)
+    mock_file.assert_called()
 
 
 def test_storeConfig_keepsSectionOnError(settGui):

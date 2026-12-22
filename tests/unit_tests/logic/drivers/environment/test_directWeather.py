@@ -11,21 +11,21 @@ def function(makeApp):
     yield func
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     function.startCommunication()
 
 
-def test_stopCommunication_1(function):
+def test_stopCommunication_variantA(function):
     function.stopCommunication()
 
 
-def test_updateData_1(function):
+def test_updateData_variantA(function):
     function.enabled = False
     function.running = False
     function.updateData(1)
 
 
-def test_updateData_2(function):
+def test_updateData_variantB(function):
     class Sett:
         weatherTemperature = None
         weatherPressure = 900
@@ -39,7 +39,7 @@ def test_updateData_2(function):
     assert not function.running
 
 
-def test_updateData_3(function):
+def test_updateData_variantC(function):
     class Sett:
         weatherTemperature = 10
         weatherPressure = 900
@@ -53,7 +53,7 @@ def test_updateData_3(function):
     assert function.running
 
 
-def test_updateData_4(function):
+def test_updateData_variantD(function):
     class Sett:
         weatherTemperature = 10
         weatherPressure = 900

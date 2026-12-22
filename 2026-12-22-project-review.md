@@ -18,11 +18,11 @@ regressions, with Ubuntu CI for the latest changes still pending.
 | Area | Before | Now | Main open point |
 |---|---|---|---|
 | Simplicity | Good | **Very good** | - |
-| Readability | Good | **Very good** | Names of the tests (T-3) |
+| Readability | Good | **Very good** | Remaining T-2 smoke-test checks |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
-| Testability | Fair | Fair | An approximate scan finds 481 test functions without explicit checks (T-2) |
+| Testability | Fair | Fair | An approximate scan finds 487 test functions without explicit checks (T-2) |
 | CI | **Poor** | **Needs attention** | Latest Ubuntu 3.12 test job failed |
 
 ## 2. Measured state
@@ -174,10 +174,11 @@ Possible improvements:
 - Deprecation warnings from `mw4` are treated as errors.
 - Broken fixtures lead to errors.
 
-### T-2 Many tests have no explicit check (High, four batches done)
+### T-2 Many tests have no explicit check (High, ongoing)
 
 A test without a check produces coverage, but does not notice an error. At the start, 1395 of 5099 test
-functions (27 %) had no check. Four batches cover 32 files.
+functions (27 %) had no check. Earlier batches cover 40 files; the remaining work is now handled as
+a repository-wide cleanup without further batches.
 
 The first batch addressed an estimated 431 unchecked tests in eight files. The second addressed 209,
 the third 154, and the fourth 124. A mutation sample in the first batch found that the old tests caught
@@ -185,13 +186,16 @@ the third 154, and the fourth 124. A mutation sample in the first batch found th
 
 The remaining files are remeasured before the next batch. No source file is changed merely to make a
 test pass.
-The current approximate count is 481 tests without an explicit check and 1147 numbered names, across
-141 files. This syntax scan can miss checks in helpers or count smoke tests as unchecked.
+The current approximate count is 487 tests without an explicit check and 1065 numbered names, across
+149 files. This syntax scan can miss checks in helpers or count smoke tests as unchecked.
+The remaining 487 approximate findings have not yet been converted into explicit behavior checks.
+No source file should be changed merely to make a test pass.
 
-### T-3 Test names do not explain the case (Medium, four batches done)
+### T-3 Test names do not explain the case (Medium, completed)
 
 Handled together with T-2. Names follow `test_method_expectedBehavior`, cases with the same structure use
-`pytest.mark.parametrize`, and numbered names have been removed in all four batches.
+`pytest.mark.parametrize`. Repository-wide numbered test suffixes have been removed and replaced
+by descriptive names or unique variant names.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -250,7 +254,7 @@ Size describes the scope of the change, not a duration.
 |---|---|---|---|
 | 1 | Investigate the Ubuntu Python 3.12 failure | Small | Reliable cross-platform results |
 | 2 | Test with a real mount and dome, check the first nightly run | Small | See the checklist below |
-| 3 | T-2 and T-3, fifth batch | Large | Tests notice errors |
+| 3 | Finish T-2 behavior checks and complete T-3 | Large | T-3 numbering cleanup completed; T-2 repository-wide work ongoing |
 | 4 | Check remaining stress tests before adding them to the nightly job | Medium | Window handling is tested every night |
 | 5 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
 | 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
@@ -272,7 +276,7 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
-- T-2 and T-3 fifth batch: KM relay, keypad, external-window, mount-command, analysis, and Qt utility test modules now have clearer behavior checks and names
+- T-3 repository-wide numbering cleanup: remaining numeric test suffixes were replaced across the unit-test tree
 - T-2 and T-3 fourth batch: plot, seeing-weather, simulator, hemisphere, setting-device, image-stat, message and video test modules now have real checks and clear names
 - T-2 and T-3 third batch: satellite, astro, dome, weather, image and model test modules now have real checks and clear names
 - Dew point at 0% humidity is 0, without NumPy NaN warnings

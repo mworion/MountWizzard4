@@ -17,17 +17,17 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_showEnable_1(function):
+def test_showEnable_variantA(function):
     function.parentWindow.entityModel["pointer"] = {"entity": Qt3DCore.QEntity()}
     function.showEnable()
 
 
-def test_updatePositions_1(function):
+def test_updatePositions_variantA(function):
     function.app.dReg.d["mount"].stat = False
     function.updatePositions()
 
 
-def test_updatePositions_2(function):
+def test_updatePositions_variantB(function):
     function.app.dReg.d["mount"].stat = True
     with mock.patch.object(
         function.app.mount,
@@ -37,7 +37,7 @@ def test_updatePositions_2(function):
         function.updatePositions()
 
 
-def test_updatePositions_3(function):
+def test_updatePositions_variantC(function):
     function.app.dReg.d["mount"].stat = True
     with mock.patch.object(
         function.app.mount,
@@ -47,7 +47,7 @@ def test_updatePositions_3(function):
         function.updatePositions()
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     with (
         mock.patch.object(function, "updatePositions"),
         mock.patch.object(function, "showEnable"),
@@ -55,12 +55,12 @@ def test_create_1(function):
         function.create()
 
 
-def test_showEnable_2(function):
+def test_showEnable_variantB(function):
     with mock.patch.object(function.parentWindow, "entityModel", {}):
         function.showEnable()
 
 
-def test_updatePositions_4(function):
+def test_updatePositions_variantD(function):
     function.app.dReg.d["mount"].stat = True
     with (
         mock.patch.object(function.parentWindow, "entityModel", {}),

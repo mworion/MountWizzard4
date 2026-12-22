@@ -7,7 +7,7 @@ from skyfield.api import Angle, load
 from unittest import mock
 
 
-def test_parseGetTLE_1(makeApp):
+def test_parseGetTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -24,7 +24,7 @@ def test_parseGetTLE_1(makeApp):
     assert sat.tleParams.l2 == t2
 
 
-def test_parseGetTLE_2(makeApp):
+def test_parseGetTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["76129888407$0A"]
 
@@ -37,7 +37,7 @@ def test_parseGetTLE_2(makeApp):
     assert sat.tleParams.l2 == ""
 
 
-def test_parseGetTLE_3(makeApp):
+def test_parseGetTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["76129888407$0A", ["hj"]]
 
@@ -50,7 +50,7 @@ def test_parseGetTLE_3(makeApp):
     assert sat.tleParams.l2 == ""
 
 
-def test_getTLE_1(makeApp):
+def test_getTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -65,7 +65,7 @@ def test_getTLE_1(makeApp):
         assert not suc
 
 
-def test_getTLE_2(makeApp):
+def test_getTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -80,7 +80,7 @@ def test_getTLE_2(makeApp):
         assert suc
 
 
-def test_getTLE_3(makeApp):
+def test_getTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -95,7 +95,7 @@ def test_getTLE_3(makeApp):
         assert not suc
 
 
-def test_getTLE_4(makeApp):
+def test_getTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
 
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
@@ -105,7 +105,7 @@ def test_getTLE_4(makeApp):
         assert not suc
 
 
-def test_getTLE_5(makeApp):
+def test_getTLE_variantE(makeApp):
     sat = Satellite(makeApp().mount)
 
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
@@ -115,7 +115,7 @@ def test_getTLE_5(makeApp):
         assert not suc
 
 
-def test_setTLE_4(makeApp):
+def test_setTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -128,7 +128,7 @@ def test_setTLE_4(makeApp):
         assert suc
 
 
-def test_setTLE_5(makeApp):
+def test_setTLE_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -141,7 +141,7 @@ def test_setTLE_5(makeApp):
         assert not suc
 
 
-def test_setTLE_6(makeApp):
+def test_setTLE_variantF(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996x"
@@ -154,7 +154,7 @@ def test_setTLE_6(makeApp):
         assert not suc
 
 
-def test_setTLE_7(makeApp):
+def test_setTLE_variantG(makeApp):
     sat = Satellite(makeApp().mount)
     t0 = "NOAA 8 [-]              "
     t1 = "1 13923U 83022A   19185.92877216 -.00000021  00000-0  89876-5 0  9996"
@@ -167,7 +167,7 @@ def test_setTLE_7(makeApp):
         assert not suc
 
 
-def test_parseCalcTLE_1(makeApp):
+def test_parseCalcTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     response = ""
 
@@ -175,7 +175,7 @@ def test_parseCalcTLE_1(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_2(makeApp):
+def test_parseCalcTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     response = ""
 
@@ -183,7 +183,7 @@ def test_parseCalcTLE_2(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_3(makeApp):
+def test_parseCalcTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     response = []
 
@@ -191,7 +191,7 @@ def test_parseCalcTLE_3(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_4(makeApp):
+def test_parseCalcTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["E", "E", "E"]
 
@@ -199,7 +199,7 @@ def test_parseCalcTLE_4(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_5(makeApp):
+def test_parseCalcTLE_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = ""
     s1 = ""
@@ -210,7 +210,7 @@ def test_parseCalcTLE_5(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_6(makeApp):
+def test_parseCalcTLE_variantF(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -221,7 +221,7 @@ def test_parseCalcTLE_6(makeApp):
     assert suc
 
 
-def test_parseCalcTLE_7(makeApp):
+def test_parseCalcTLE_variantG(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -232,7 +232,7 @@ def test_parseCalcTLE_7(makeApp):
     assert suc
 
 
-def test_parseCalcTLE_8(makeApp):
+def test_parseCalcTLE_variantH(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "E"
     s1 = ""
@@ -243,7 +243,7 @@ def test_parseCalcTLE_8(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_9(makeApp):
+def test_parseCalcTLE_variantI(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = ""
     s1 = "E"
@@ -254,7 +254,7 @@ def test_parseCalcTLE_9(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_10(makeApp):
+def test_parseCalcTLE_variantJ(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = ""
     s1 = ""
@@ -265,7 +265,7 @@ def test_parseCalcTLE_10(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_11(makeApp):
+def test_parseCalcTLE_variantK(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = ""
     s1 = ""
@@ -276,7 +276,7 @@ def test_parseCalcTLE_11(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_12(makeApp):
+def test_parseCalcTLE_variantL(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345"
@@ -287,7 +287,7 @@ def test_parseCalcTLE_12(makeApp):
     assert not suc
 
 
-def test_parseCalcTLE_13(makeApp):
+def test_parseCalcTLE_variantM(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -298,7 +298,7 @@ def test_parseCalcTLE_13(makeApp):
     assert not suc
 
 
-def test_calcTLE_0(makeApp):
+def test_calcTLE_variantZ(makeApp):
     sat = Satellite(makeApp().mount)
     ts = load.timescale()
     ts.tt_jd(1234567.8)
@@ -310,7 +310,7 @@ def test_calcTLE_0(makeApp):
         assert not suc
 
 
-def test_calcTLE_1(makeApp):
+def test_calcTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     ts = load.timescale()
     julD = ts.tt_jd(1234567.8)
@@ -322,7 +322,7 @@ def test_calcTLE_1(makeApp):
         assert not suc
 
 
-def test_calcTLE_2(makeApp):
+def test_calcTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
 
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
@@ -332,7 +332,7 @@ def test_calcTLE_2(makeApp):
         assert not suc
 
 
-def test_calcTLE_3(makeApp):
+def test_calcTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
 
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
@@ -342,7 +342,7 @@ def test_calcTLE_3(makeApp):
         assert not suc
 
 
-def test_calcTLE_4(makeApp):
+def test_calcTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -355,7 +355,7 @@ def test_calcTLE_4(makeApp):
         assert not suc
 
 
-def test_calcTLE_5(makeApp):
+def test_calcTLE_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -369,7 +369,7 @@ def test_calcTLE_5(makeApp):
         assert suc
 
 
-def test_calcTLE_7(makeApp):
+def test_calcTLE_variantG(makeApp):
     sat = Satellite(makeApp().mount)
     s0 = "+23.12334,123.1234"
     s1 = "12.12345,+12.1234"
@@ -383,7 +383,7 @@ def test_calcTLE_7(makeApp):
         assert not suc
 
 
-def test_slewTLE_1(makeApp):
+def test_slewTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
         mConn.return_value.communicate.return_value = False, "E", 1
@@ -392,7 +392,7 @@ def test_slewTLE_1(makeApp):
         assert not suc
 
 
-def test_slewTLE_2(makeApp):
+def test_slewTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
         mConn.return_value.communicate.return_value = True, "X", 1
@@ -402,7 +402,7 @@ def test_slewTLE_2(makeApp):
         assert mes == "Error"
 
 
-def test_slewTLE_3(makeApp):
+def test_slewTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
         mConn.return_value.communicate.return_value = True, "V", 1
@@ -412,7 +412,7 @@ def test_slewTLE_3(makeApp):
         assert mes == "Slewing to start and track"
 
 
-def test_slewTLE_4(makeApp):
+def test_slewTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
         mConn.return_value.communicate.return_value = True, "V", 2
@@ -421,7 +421,7 @@ def test_slewTLE_4(makeApp):
         assert not suc
 
 
-def test_parseStatTLE_1(makeApp):
+def test_parseStatTLE_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     response = ""
 
@@ -429,7 +429,7 @@ def test_parseStatTLE_1(makeApp):
     assert not suc
 
 
-def test_parseStatTLE_2(makeApp):
+def test_parseStatTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     response = ""
 
@@ -437,7 +437,7 @@ def test_parseStatTLE_2(makeApp):
     assert not suc
 
 
-def test_parseStatTLE_3(makeApp):
+def test_parseStatTLE_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     response = [""]
 
@@ -446,7 +446,7 @@ def test_parseStatTLE_3(makeApp):
     assert sat.tleParams.message == ""
 
 
-def test_parseStatTLE_4(makeApp):
+def test_parseStatTLE_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["X"]
 
@@ -455,7 +455,7 @@ def test_parseStatTLE_4(makeApp):
     assert sat.tleParams.message == "Error"
 
 
-def test_parseStatTLE_5(makeApp):
+def test_parseStatTLE_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["V"]
 
@@ -464,7 +464,7 @@ def test_parseStatTLE_5(makeApp):
     assert sat.tleParams.message == "Slewing to the start of the transit"
 
 
-def test_parseStatTLE_6(makeApp):
+def test_parseStatTLE_variantF(makeApp):
     sat = Satellite(makeApp().mount)
     response = ["V", "E"]
 
@@ -472,7 +472,7 @@ def test_parseStatTLE_6(makeApp):
     assert not suc
 
 
-def test_statTLE_1(makeApp):
+def test_statTLE_variantA(makeApp):
     class Parent:
         obsSite = None
         host = None
@@ -486,7 +486,7 @@ def test_statTLE_1(makeApp):
         assert not suc
 
 
-def test_statTLE_2(makeApp):
+def test_statTLE_variantB(makeApp):
     sat = Satellite(makeApp().mount)
 
     with mock.patch("mw4.mountcontrol.satellite.Connection") as mConn:
@@ -496,7 +496,7 @@ def test_statTLE_2(makeApp):
         assert suc
 
 
-def test_startProgTrajectory_6(makeApp):
+def test_startProgTrajectory_variantF(makeApp):
     ts = load.timescale()
     julD = ts.tt_jd(12345678)
 
@@ -507,7 +507,7 @@ def test_startProgTrajectory_6(makeApp):
         assert suc
 
 
-def test_progTrajectoryData_3(makeApp):
+def test_progTrajectoryData_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     val = (False, ["1", "2"], 1)
     alt = Angle(degrees=[10, 20, 30])
@@ -517,7 +517,7 @@ def test_progTrajectoryData_3(makeApp):
         assert not suc
 
 
-def test_progTrajectoryData_4(makeApp):
+def test_progTrajectoryData_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["1", "2"], 1)
     alt = Angle(degrees=[10, 20, 30])
@@ -527,7 +527,7 @@ def test_progTrajectoryData_4(makeApp):
         assert not suc
 
 
-def test_progTrajectoryData_5(makeApp):
+def test_progTrajectoryData_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["1", "2"], 2)
     alt = Angle(degrees=[10, 20, 30])
@@ -537,7 +537,7 @@ def test_progTrajectoryData_5(makeApp):
         assert not suc
 
 
-def test_progTrajectoryData_6(makeApp):
+def test_progTrajectoryData_variantF(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["1", "2", "E"], 3)
     alt = Angle(degrees=[10, 20, 30])
@@ -547,7 +547,7 @@ def test_progTrajectoryData_6(makeApp):
         assert not suc
 
 
-def test_progTrajectoryData_7(makeApp):
+def test_progTrajectoryData_variantG(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["1", "2", "3"], 3)
     alt = Angle(degrees=[10, 20, 30])
@@ -557,7 +557,7 @@ def test_progTrajectoryData_7(makeApp):
         assert suc
 
 
-def test_preCalcTrajectory_1(makeApp):
+def test_preCalcTrajectory_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     val = (False, ["V"], 1)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -565,7 +565,7 @@ def test_preCalcTrajectory_1(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_2(makeApp):
+def test_preCalcTrajectory_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     val = (False, ["V"], 1)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -573,7 +573,7 @@ def test_preCalcTrajectory_2(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_3(makeApp):
+def test_preCalcTrajectory_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["V"], 2)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -581,7 +581,7 @@ def test_preCalcTrajectory_3(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_4(makeApp):
+def test_preCalcTrajectory_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["V", "V"], 2)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -589,7 +589,7 @@ def test_preCalcTrajectory_4(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_5(makeApp):
+def test_preCalcTrajectory_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["E"], 1)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -597,7 +597,7 @@ def test_preCalcTrajectory_5(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_6(makeApp):
+def test_preCalcTrajectory_variantF(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["10, 10, F, F"], 1)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -605,7 +605,7 @@ def test_preCalcTrajectory_6(makeApp):
         assert not suc
 
 
-def test_preCalcTrajectory_7(makeApp):
+def test_preCalcTrajectory_variantG(makeApp):
     sat = Satellite(makeApp().mount)
     val = (True, ["10, 10, F"], 1)
     with mock.patch.object(Connection, "communicate", return_value=val):
@@ -613,62 +613,62 @@ def test_preCalcTrajectory_7(makeApp):
         assert suc
 
 
-def test_getTrackingOffsets_1(makeApp):
+def test_getTrackingOffsets_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     suc = sat.getTrackingOffsets()
     assert not suc
 
 
-def test_getTrackingOffsets_2(makeApp):
+def test_getTrackingOffsets_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, [1, 2, 3], 1)):
         suc = sat.getTrackingOffsets()
         assert not suc
 
 
-def test_getTrackingOffsets_3(makeApp):
+def test_getTrackingOffsets_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, [1, 2, 3], 3)):
         suc = sat.getTrackingOffsets()
         assert not suc
 
 
-def test_getTrackingOffsets_4(makeApp):
+def test_getTrackingOffsets_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, [1, 2, 3, 4], 4)):
         suc = sat.getTrackingOffsets()
         assert suc
 
 
-def test_setTrackingOffsets_1(makeApp):
+def test_setTrackingOffsets_variantA(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(False, [1, 2, 3, 4], 4)):
         suc = sat.setTrackingOffsets(RA=1, DEC=1, DECcorr=1, Time=1)
         assert not suc
 
 
-def test_setTrackingOffsets_2(makeApp):
+def test_setTrackingOffsets_variantB(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, [1, 2, 3, 4], 1)):
         suc = sat.setTrackingOffsets(RA=1, DEC=1, DECcorr=1, Time=1)
         assert not suc
 
 
-def test_setTrackingOffsets_3(makeApp):
+def test_setTrackingOffsets_variantC(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, ["E", 2, 3], 3)):
         suc = sat.setTrackingOffsets(RA=1, DEC=1, DECcorr=1, Time=1)
         assert not suc
 
 
-def test_setTrackingOffsets_4(makeApp):
+def test_setTrackingOffsets_variantD(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, ["E", 2, 3, 4], 4)):
         suc = sat.setTrackingOffsets(RA=1, DEC=1, DECcorr=1, Time=1)
         assert not suc
 
 
-def test_setTrackingOffsets_5(makeApp):
+def test_setTrackingOffsets_variantE(makeApp):
     sat = Satellite(makeApp().mount)
     with mock.patch.object(Connection, "communicate", return_value=(True, [1, 2, 3, 4], 4)):
         suc = sat.setTrackingOffsets(RA=1, DEC=1, DECcorr=1, Time=1)

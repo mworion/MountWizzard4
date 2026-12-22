@@ -31,30 +31,30 @@ def cleanEarthRotationFiles():
             os.remove(path)
 
 
-def test_writeEarthRotationData_1(function):
+def test_writeEarthRotationData_variantA(function):
     suc = function.writeEarthRotationData(dataFilePath=Path("tests/work/data"))
     assert not suc
 
 
-def test_writeEarthRotationData_2(function):
+def test_writeEarthRotationData_variantB(function):
     suc = function.writeEarthRotationData(dataFilePath=Path("tests/work/temp"))
     assert not suc
 
 
-def test_writeEarthRotationData_3(function):
+def test_writeEarthRotationData_variantC(function):
     shutil.copy("tests/testData/CDFLeapSeconds.txt", "tests/work/data/CDFLeapSeconds.txt")
     suc = function.writeEarthRotationData(dataFilePath=Path("tests/work/temp"))
     assert not suc
 
 
-def test_writeEarthRotationData_4(function):
+def test_writeEarthRotationData_variantD(function):
     shutil.copy("tests/testData/CDFLeapSeconds.txt", "tests/work/data/CDFLeapSeconds.txt")
     shutil.copy("tests/testData/finals.data", "tests/work/data/finals.data")
     suc = function.writeEarthRotationData(dataFilePath=Path("tests/work/temp"))
     assert suc
 
 
-def test_writeCometMPC_1(function):
+def test_writeCometMPC_variantA(function):
     with open("tests/testData/mpc_comet_test.json") as f:
         data = json.load(f)
 
@@ -62,7 +62,7 @@ def test_writeCometMPC_1(function):
     function.writeCometMPC(datas=testData, dataFilePath=Path("tests/work/temp"))
 
 
-def test_writeCometMPC_2(function):
+def test_writeCometMPC_variantB(function):
     with open("tests/testData/mpc_comet_test.json") as f:
         data = json.load(f)
 
@@ -76,7 +76,7 @@ def test_writeCometMPC_2(function):
     assert testLine == refLine
 
 
-def test_writeCometMPC_3(function):
+def test_writeCometMPC_variantC(function):
     data = [{"test": "test"}]
 
     function.writeCometMPC(datas=data, dataFilePath=Path("tests/work/temp"))
@@ -101,7 +101,7 @@ def test_generateCycleCountPackedText(function):
         assert val == text
 
 
-def test_generatePackedDesignation_1(function):
+def test_generatePackedDesignation_variantA(function):
     designations = [
         "1995 XA",
         "1995 XL1",
@@ -156,7 +156,7 @@ def test_generateEpochPacked(function):
     assert val == epochPackedText
 
 
-def test_generateOldDesignationPacked_1(function):
+def test_generateOldDesignationPacked_variantA(function):
     numberTexts = ["(1)", "(100)", "(5986)", "(12345)", "(123456)"]
     results = ["00001  ", "00100  ", "05986  ", "12345  ", "C3456  "]
 
@@ -165,12 +165,12 @@ def test_generateOldDesignationPacked_1(function):
         assert val == result
 
 
-def test_generateOldDesignationPacked_2(function):
+def test_generateOldDesignationPacked_variantB(function):
     val = function.generateOldDesignationPacked("")
     assert val == "xxxxxxx"
 
 
-def test_writeAsteroidMPC_1(function):
+def test_writeAsteroidMPC_variantA(function):
     with open("tests/testData/mpc_asteroid_test.json") as f:
         data = json.load(f)
 
@@ -178,7 +178,7 @@ def test_writeAsteroidMPC_1(function):
     function.writeAsteroidMPC(datas=testData, dataFilePath=Path("tests/work/temp"))
 
 
-def test_writeAsteroidMPC_2(function):
+def test_writeAsteroidMPC_variantB(function):
     with open("tests/testData/mpc_asteroid_test.json") as f:
         data = json.load(f)
 
@@ -192,7 +192,7 @@ def test_writeAsteroidMPC_2(function):
     assert testLine[:202] == refLine[:202]
 
 
-def test_writeAsteroidMPC_3(function):
+def test_writeAsteroidMPC_variantC(function):
     with open("tests/testData/mpc_asteroid_test.json") as f:
         data = json.load(f)
 
@@ -207,7 +207,7 @@ def test_writeAsteroidMPC_3(function):
         assert test[14:202] == ref[14:202]
 
 
-def test_writeAsteroidMPC_4(function):
+def test_writeAsteroidMPC_variantD(function):
     with open("tests/testData/nea_extended_mini.json") as f:
         data = json.load(f)
 
@@ -221,7 +221,7 @@ def test_writeAsteroidMPC_4(function):
     assert testLine[:202] == refLine[:202]
 
 
-def test_writeAsteroidMPC_5(function):
+def test_writeAsteroidMPC_variantE(function):
     # Uses a 3-entry mini fixture instead of the full 20250-entry file
     # to keep the test fast while still covering named, unnamed and
     # PLS-prefixed entries.
@@ -243,14 +243,14 @@ def test_writeAsteroidMPC_5(function):
         assert test[142:167] == ref[142:167]
 
 
-def test_writeAsteroidMPC_6(function):
+def test_writeAsteroidMPC_variantF(function):
     data = [{}]
 
     function.writeAsteroidMPC(datas=data, dataFilePath=Path("tests/work/temp"))
     assert os.path.isfile("tests/work/temp/asteroids.mpc")
 
 
-def test_writeSatelliteTLE_1(function):
+def test_writeSatelliteTLE_variantA(function):
     tle = [
         "NOAA 8",
         "1 13923U 83022A   20076.90417581  .00000005  00000-0  19448-4 0  9998",

@@ -160,7 +160,7 @@ def test_pollPointing_noSuccess():
         assert obsSite.pollPointing() is None
 
 
-def test_startSlewing_1_1():
+def test_startSlewing_variantA_success():
     obsSite = ObsSite(parent=Parent())
     response = "1#"
 
@@ -171,7 +171,7 @@ def test_startSlewing_1_1():
         assert not suc
 
 
-def test_startSlewing_1_2():
+def test_startSlewing_variantA_rejected():
     obsSite = ObsSite(parent=Parent())
     response = "1#"
 
@@ -191,7 +191,7 @@ def test_startSlewing_unknown_type():
         mConn.assert_not_called()
 
 
-def test_startSlewing_3():
+def test_startSlewing_variantC():
     obsSite = ObsSite(parent=Parent())
     response = "1#"
 
@@ -201,7 +201,7 @@ def test_startSlewing_3():
         assert not suc
 
 
-def test_startSlewing_4():
+def test_startSlewing_variantD():
     obsSite = ObsSite(parent=Parent())
     response = "0#"
 
@@ -585,7 +585,7 @@ def test_ObsSite_flip_ok():
         assert suc
 
 
-def test_moveNorth_1():
+def test_moveNorth_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -594,7 +594,7 @@ def test_moveNorth_1():
         assert not suc
 
 
-def test_moveNorth_2():
+def test_moveNorth_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -603,7 +603,7 @@ def test_moveNorth_2():
         assert suc
 
 
-def test_moveEast_1():
+def test_moveEast_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -612,7 +612,7 @@ def test_moveEast_1():
         assert not suc
 
 
-def test_moveEast_2():
+def test_moveEast_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -621,7 +621,7 @@ def test_moveEast_2():
         assert suc
 
 
-def test_moveSouth_1():
+def test_moveSouth_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -630,7 +630,7 @@ def test_moveSouth_1():
         assert not suc
 
 
-def test_moveSouth_2():
+def test_moveSouth_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -639,7 +639,7 @@ def test_moveSouth_2():
         assert suc
 
 
-def test_moveWest_1():
+def test_moveWest_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -648,7 +648,7 @@ def test_moveWest_1():
         assert not suc
 
 
-def test_moveWest_2():
+def test_moveWest_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -657,7 +657,7 @@ def test_moveWest_2():
         assert suc
 
 
-def test_stopMoveNorth_1():
+def test_stopMoveNorth_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -666,7 +666,7 @@ def test_stopMoveNorth_1():
         assert not suc
 
 
-def test_stopMoveNorth_2():
+def test_stopMoveNorth_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -675,7 +675,7 @@ def test_stopMoveNorth_2():
         assert suc
 
 
-def test_stopMoveEast_1():
+def test_stopMoveEast_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -684,7 +684,7 @@ def test_stopMoveEast_1():
         assert not suc
 
 
-def test_stopMoveEast_2():
+def test_stopMoveEast_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -693,7 +693,7 @@ def test_stopMoveEast_2():
         assert suc
 
 
-def test_stopMoveSouth_1():
+def test_stopMoveSouth_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -702,7 +702,7 @@ def test_stopMoveSouth_1():
         assert not suc
 
 
-def test_stopMoveSouth_2():
+def test_stopMoveSouth_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -711,7 +711,7 @@ def test_stopMoveSouth_2():
         assert suc
 
 
-def test_stopMoveWest_1():
+def test_stopMoveWest_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -720,7 +720,7 @@ def test_stopMoveWest_1():
         assert not suc
 
 
-def test_stopMoveWest_2():
+def test_stopMoveWest_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -729,7 +729,7 @@ def test_stopMoveWest_2():
         assert suc
 
 
-def test_stopMoveAll_1():
+def test_stopMoveAll_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -738,7 +738,7 @@ def test_stopMoveAll_1():
         assert not suc
 
 
-def test_stopMoveAll_2():
+def test_stopMoveAll_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -747,7 +747,7 @@ def test_stopMoveAll_2():
         assert suc
 
 
-def test_syncPositionToTarget_1():
+def test_syncPositionToTarget_variantA():
     obsSite = ObsSite(parent=Parent())
     response = ["0", ""]
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -756,7 +756,7 @@ def test_syncPositionToTarget_1():
         assert not suc
 
 
-def test_syncPositionToTarget_2():
+def test_syncPositionToTarget_variantB():
     obsSite = ObsSite(parent=Parent())
     response = ["1", "Coordinates"]
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -773,7 +773,7 @@ def test_syncPositionToTarget_shortResponse():
         assert not suc
 
 
-def test_setHighPrecision_1():
+def test_setHighPrecision_variantA():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
@@ -782,7 +782,7 @@ def test_setHighPrecision_1():
         assert not suc
 
 
-def test_setHighPrecision_2():
+def test_setHighPrecision_variantB():
     obsSite = ObsSite(parent=Parent())
     response = []
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:

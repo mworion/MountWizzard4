@@ -67,7 +67,7 @@ def test_init(function):
     assert not hasattr(function, "cycleData")
 
 
-def test_properties_1(function):
+def test_properties_variantA(function):
     function.host = ("localhost", 11111)
     function.hostaddress = "localhost"
     function.port = 11111
@@ -77,7 +77,7 @@ def test_properties_1(function):
     function.protocol = "1"
 
 
-def test_properties_2(function):
+def test_properties_variantB(function):
     assert function.host == ("localhost", 11111)
     assert function.hostaddress == "localhost"
     assert function.port == 11111
@@ -86,24 +86,24 @@ def test_properties_2(function):
     assert function.protocol == "http"
 
 
-def test_properties_3(function):
+def test_properties_variantC(function):
     function.deviceName = "test:camera:3"
     assert function.deviceName == "test:camera:3"
 
 
-def test_createAlpacaDevice_1(function):
+def test_createAlpacaDevice_variantA(function):
     function.number = 0
     suc = function.createAlpacaDevice("camera")
     assert suc
     assert function.device is not None
 
 
-def test_createAlpacaDevice_2(function):
+def test_createAlpacaDevice_variantB(function):
     suc = function.createAlpacaDevice("unknown")
     assert not suc
 
 
-def test_createAlpacaDevice_3(function):
+def test_createAlpacaDevice_variantC(function):
     function.number = 0
 
     class RaisingClass:
@@ -139,13 +139,13 @@ def test_getDeviceProp_propertyException(function):
     assert result is None
 
 
-def test_getDeviceProp_1(function):
+def test_getDeviceProp_variantA(function):
     function.device.Connected = True
     result = function.getDeviceProp("Connected")
     assert result is True
 
 
-def test_getDeviceProp_2(function):
+def test_getDeviceProp_variantB(function):
     type(function.device).TestProp = mock.PropertyMock(
         side_effect=AlpycaNotImplError("not implemented")
     )
@@ -153,7 +153,7 @@ def test_getDeviceProp_2(function):
     assert result is None
 
 
-def test_getDeviceProp_3(function):
+def test_getDeviceProp_variantC(function):
     type(function.device).TestProp = mock.PropertyMock(side_effect=Exception("error"))
     result = function.getDeviceProp("TestProp")
     assert result is None
@@ -164,11 +164,11 @@ def test_setDeviceProp_propertyException(function):
     function.setDeviceProp("Connected", True)
 
 
-def test_setDeviceProp_1(function):
+def test_setDeviceProp_variantA(function):
     function.setDeviceProp("Connected", True)
 
 
-def test_setDeviceProp_2(function):
+def test_setDeviceProp_variantB(function):
     class DeviceWithBadProp:
         @property
         def TestProp(self):
@@ -183,7 +183,7 @@ def test_setDeviceProp_2(function):
     assert "TestProp" in function.propertyExceptions
 
 
-def test_setDeviceProp_3(function):
+def test_setDeviceProp_variantC(function):
     class DeviceWithErrorProp:
         @property
         def TestProp(self):
@@ -213,25 +213,25 @@ def test_callDeviceMethod_propertyException(function):
     assert result is None
 
 
-def test_callDeviceMethod_1(function):
+def test_callDeviceMethod_variantA(function):
     function.device.Halt.return_value = "ok"
     result = function.callDeviceMethod("Halt")
     assert result == "ok"
 
 
-def test_callDeviceMethod_2(function):
+def test_callDeviceMethod_variantB(function):
     function.device.Move.side_effect = AlpycaNotImplError("not implemented")
     result = function.callDeviceMethod("Move", Position=100)
     assert result is None
 
 
-def test_callDeviceMethod_3(function):
+def test_callDeviceMethod_variantC(function):
     function.device.Move.side_effect = Exception("error")
     result = function.callDeviceMethod("Move", Position=100)
     assert result is None
 
 
-def test_discoverAPIVersion_1(function):
+def test_discoverAPIVersion_variantA(function):
     with mock.patch.object(
         alpacaMgmt, "apiversions", side_effect=requests.exceptions.ConnectionError()
     ):
@@ -255,19 +255,19 @@ def test_discoverAPIVersion_unexpectedPropagates(function):
         function.discoverAPIVersion()
 
 
-def test_discoverAPIVersion_2(function):
+def test_discoverAPIVersion_variantB(function):
     with mock.patch.object(alpacaMgmt, "apiversions", return_value=[]):
         val = function.discoverAPIVersion()
         assert val == 0
 
 
-def test_discoverAPIVersion_3(function):
+def test_discoverAPIVersion_variantC(function):
     with mock.patch.object(alpacaMgmt, "apiversions", return_value=[1, 2]):
         val = function.discoverAPIVersion()
         assert val == 2
 
 
-def test_discoverAlpacaDevices_1(function):
+def test_discoverAlpacaDevices_variantA(function):
     with mock.patch.object(
         alpacaMgmt, "configureddevices", side_effect=requests.exceptions.Timeout()
     ):
@@ -289,20 +289,20 @@ def test_discoverAlpacaDevices_unexpectedPropagates(function):
         function.discoverAlpacaDevices(function.hostaddress, function.port)
 
 
-def test_discoverAlpacaDevices_2(function):
+def test_discoverAlpacaDevices_variantB(function):
     with mock.patch.object(alpacaMgmt, "configureddevices", return_value=[]):
         val = function.discoverAlpacaDevices(function.hostaddress, function.port)
         assert val == []
 
 
-def test_discoverAlpacaDevices_3(function):
+def test_discoverAlpacaDevices_variantC(function):
     devices = [{"DeviceName": "cam", "DeviceType": "Camera", "DeviceNumber": 0}]
     with mock.patch.object(alpacaMgmt, "configureddevices", return_value=devices):
         val = function.discoverAlpacaDevices(function.hostaddress, function.port)
         assert val == devices
 
 
-def test_discoverDevices_1(function):
+def test_discoverDevices_variantA(function):
     devices = [
         {"DeviceName": "test", "DeviceNumber": 1, "DeviceType": "Dome"},
         {"DeviceName": "test1", "DeviceNumber": 3, "DeviceType": "Dome"},
@@ -312,13 +312,13 @@ def test_discoverDevices_1(function):
         assert val == ["test:dome:1", "test1:dome:3"]
 
 
-def test_discoverDevices_2(function):
+def test_discoverDevices_variantB(function):
     with mock.patch.object(function, "discoverAlpacaDevices", return_value=[]):
         val = function.discoverDevices("dome", function.hostaddress, function.port)
         assert val == []
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     function.deviceType = "camera"
     function.parent.DEVICE_TYPE = "camera"
     with (
@@ -331,7 +331,7 @@ def test_startCommunication_1(function):
         function.workerCommunicationLoop.release()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     function.deviceType = "camera"
     function.parent.DEVICE_TYPE = "camera"
     with (

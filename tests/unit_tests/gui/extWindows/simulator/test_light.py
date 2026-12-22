@@ -17,7 +17,7 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_setIntensity_1(function):
+def test_setIntensity_variantA(function):
     function.parent.entityModel["main"] = {"entity": Qt3DCore.QEntity()}
     a = Qt3DCore.QEntity(function.parent.entityModel["main"]["entity"])
     light = Qt3DRender.QPointLight()
@@ -27,5 +27,5 @@ def test_setIntensity_1(function):
         function.setIntensity()
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     function.create()

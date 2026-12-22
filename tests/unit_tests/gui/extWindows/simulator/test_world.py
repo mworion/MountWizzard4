@@ -15,7 +15,7 @@ def function(qapp, makeApp):
         QApplication.processEvents()
 
 
-def test_updatePositions_1(function):
+def test_updatePositions_variantA(function):
     with mock.patch.object(
         function.app.mount,
         "calcTransformationMatricesActual",
@@ -24,16 +24,16 @@ def test_updatePositions_1(function):
         function.updatePositions()
 
 
-def test_updatePositions_2(function):
+def test_updatePositions_variantB(function):
     function.create()
     function.updatePositions()
 
 
-def test_create_1(function):
+def test_create_variantA(function):
     with mock.patch.object(function, "updatePositions"):
         function.create()
 
 
-def test_updatePositions_3(function):
+def test_updatePositions_variantC(function):
     with mock.patch.object(function.parentWindow, "entityModel", {}):
         function.updatePositions()

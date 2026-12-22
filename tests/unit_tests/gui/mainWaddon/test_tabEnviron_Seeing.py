@@ -169,14 +169,14 @@ def test_markActualColumn(function):
     assert function.ui.limitForecastDate.text() == "2022-01-01"
 
 
-def test_updateSeeingEntries_1(function):
+def test_updateSeeingEntries_variantA(function):
     function.app.dReg.d["seeingWeather"].instance.data = {
         "test": {"hour": [10, 11], "date": ["2022-01-01", "2022-01-01"]}
     }
     function.updateSeeingEntries()
 
 
-def test_updateSeeingEntries_2(function):
+def test_updateSeeingEntries_variantB(function):
     function.app.dReg.d["seeingWeather"].instance.data = {
         "meta": META,
         "hourly": dict(HOURLY),
@@ -186,7 +186,7 @@ def test_updateSeeingEntries_2(function):
         function.updateSeeingEntries()
 
 
-def test_updateSeeingEntries_3(function):
+def test_updateSeeingEntries_variantC(function):
     function.app.dReg.d["seeingWeather"].instance.data = {
         "meta": META,
         "hourly": dict(HOURLY),
@@ -200,26 +200,26 @@ def test_clearSeeingEntries(function):
     function.clearSeeingEntries()
 
 
-def test_enableSeeingEntries_1(function):
+def test_enableSeeingEntries_variantA(function):
     function.seeingEnabled = False
     function.enableSeeingEntries()
 
 
-def test_prepareSeeingTable_1(function):
+def test_prepareSeeingTable_variantA(function):
     with patchPlatform("Darwin"):
         function.prepareSeeingTable()
 
 
-def test_prepareSeeingTable_2(function):
+def test_prepareSeeingTable_variantB(function):
     with patchPlatform("Windows"):
         function.prepareSeeingTable()
 
 
-def test_openWeb_1(function):
+def test_openWeb_variantA(function):
     with mock.patch.object(webbrowser, "open", return_value=True):
         function.openWeb()
 
 
-def test_openWeb_2(function):
+def test_openWeb_variantB(function):
     with mock.patch.object(webbrowser, "open", return_value=False):
         function.openWeb()

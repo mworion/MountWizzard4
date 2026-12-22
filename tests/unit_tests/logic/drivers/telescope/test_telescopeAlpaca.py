@@ -26,7 +26,7 @@ def function(makeApp):
     yield func
 
 
-def test_getInitialConfig_1(function):
+def test_getInitialConfig_variantA(function):
     with (
         mock.patch.object(function, "getAndStoreDeviceProp"),
         mock.patch.object(function, "getDeviceProp") as m,
@@ -37,7 +37,7 @@ def test_getInitialConfig_1(function):
         assert "FocalLength" in attrs
 
 
-def test_startCommunication_1(function):
+def test_startCommunication_variantA(function):
     """Test that startCommunication returns early when device creation fails."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=False),
@@ -47,7 +47,7 @@ def test_startCommunication_1(function):
         m_start.assert_not_called()
 
 
-def test_startCommunication_2(function):
+def test_startCommunication_variantB(function):
     """Test that startCommunication starts the worker thread when device creation succeeds."""
     with (
         mock.patch.object(function, "createAlpacaDevice", return_value=True),

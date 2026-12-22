@@ -267,6 +267,8 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
+- T-2 and T-3 third batch: satellite, astro, dome, weather, image and model test modules now have real checks and clear names
+- Dew point at 0% humidity is 0, without NumPy NaN warnings
 - T-2 and T-3 second batch: eight test modules now have real checks and clear names
 - B-1 through B-18 corrected and covered
 - Eight test files with real checks and clear names (T-2 and T-3, first batch)

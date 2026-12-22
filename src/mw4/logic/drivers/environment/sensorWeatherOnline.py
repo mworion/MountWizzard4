@@ -52,6 +52,8 @@ class SensorWeatherOnline(QObject):
             return 0
         if relativeHumidity < 0 or relativeHumidity > 100:
             return 0
+        if relativeHumidity == 0:
+            return 0
 
         A = 17.27
         B = 237.7

@@ -8,7 +8,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from mw4.mountcontrol import timing
+from mw4.mountcontrol import mountCommands, timing
 from PySide6.QtCore import QObject, Signal, SignalInstance
 from PySide6.QtNetwork import QAbstractSocket, QTcpSocket
 
@@ -64,12 +64,7 @@ class MountLink(QObject):
         self.port = port
         self.client: QTcpSocket | None = None
         self.parser = ReplyParser()
-        from mw4.mountcontrol.connection import Connection
-
-        self.helper = Connection.__new__(Connection)
-        self.helper.id = "link"
-        self.helper.host = (host, port)
-        self.helper.loggingTrace = False
+        self.loggingTrace = False
         self.notBefore = 0.0
         self.reconnects = 0
 
@@ -122,9 +117,9 @@ class MountLink(QObject):
     def transact(
         self, commandString: str, deadline: float = timing.BATCH_DEADLINE_S
     ) -> tuple[bool, list[str]]:
-        if not self.helper.validCommandSet(commandString):
+        if not mountCommands.validCommandSet(commandString, "link"):
             return False, []
-        chunks, getData, minBytes = self.helper.analyseCommand(commandString)
+        chunks, getData, minBytes = mountCommands.analyseCommand(commandString)
         if not self.openLink() or self.client is None:
             return False, []
         start = time.monotonic()
@@ -142,7 +137,7 @@ class MountLink(QObject):
                 return self.fail("receive timeout")
             self.parser.feed(self.client.readAll().data())
         duration = time.monotonic() - start
-        if self.helper.loggingTrace:
+        if self.loggingTrace:
             self.log.debug(
                 "[Trace] Transaction %d commands, %.3f s",
                 commandString.removeprefix("#").count("#"),
@@ -182,9 +177,9 @@ class MountLink(QObject):
         """
         commands = commandString.removeprefix("#").split("#")[:-1]
         total = len(commands)
-        if total == 0 or not self.helper.validCommandSet(commandString):
+        if total == 0 or not mountCommands.validCommandSet(commandString, "link"):
             return False, []
-        chunks, _, minBytes = self.helper.analyseCommand(commandString)
+        chunks, _, minBytes = mountCommands.analyseCommand(commandString)
         merge = chunks == 0 and minBytes > 0
         response: list[str] = []
         for start in range(0, total, chunkSize):

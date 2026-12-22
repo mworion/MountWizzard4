@@ -28,6 +28,8 @@ weather, and satellite workflows.
 
 ```
 src/mw4/          → Main source code (src layout)
+  mainApp.py      → Application object, wires the layers together
+  deviceRegistry.py → Composition root, creates the mount and all drivers
   gui/            → PySide6 GUI (widgets, windows, styles)
   logic/          → Device logic (camera, dome, weather, ...)
   base/           → Base classes and utilities
@@ -114,7 +116,14 @@ def test_myFunction(app):
   `gui → logic → mountcontrol → base`; `logic/controllers` never import `logic/drivers`
   (and the reverse); controllers and foundations (`fits`, `profiles`, `databaseProcessing`)
   stay free of Qt except `QObject` workers. `QtWidgets`/`QtGui` outside `gui` are rejected
-  by ruff (`TID251`). `mw4/deviceRegistry.py` is the composition root.
+  by ruff (`TID251`).
+- `mw4/deviceRegistry.py` is the composition root: the only module that creates the mount and
+  the device drivers. It stays outside the four layers and must not be moved
+  to `base`. Layers import `DeviceRegistry` only under `TYPE_CHECKING`. Do not add
+  `ignore_imports` entries to the layer contract; fix the import direction instead.
+- `mountcontrol/mountCommands.py` holds the mount command tables and their analysis as functions
+  without state. Add new mount commands there. `Connection` and `MountLink` both use it;
+  `mountLink.py` must not import `connection.py`.
 - For the GUI, PySide6 is used.
 - All longer-running calculations must be separated into workers of the main
   threadPool.

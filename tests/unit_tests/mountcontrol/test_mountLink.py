@@ -168,7 +168,7 @@ def test_closeError(caplog):
 def test_transact_traceLogging(caplog):
     mount = FakeMount({b":GVN#": b"3#"})
     link = MountLink("127.0.0.1", mount.port)
-    link.helper.loggingTrace = True
+    link.loggingTrace = True
     with caplog.at_level("DEBUG", logger="MW4"):
         try:
             assert link.transact(":GVN#") == (True, ["3"])

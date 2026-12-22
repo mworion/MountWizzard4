@@ -5,8 +5,8 @@
 from functools import cache
 from mw4.base.appSignals import AppSignals
 from mw4.base.deviceEntry import DeviceEntry
-from mw4.base.deviceRegistry import DeviceRegistry
 from mw4.base.timeManager import TimeManager
+from mw4.deviceRegistry import DeviceRegistry
 from mw4.logic.controllers.model.buildpoints import BuildPoint
 from pathlib import Path
 from PySide6.QtCore import QObject, QThreadPool

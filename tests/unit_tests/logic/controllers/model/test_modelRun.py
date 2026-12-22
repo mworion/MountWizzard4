@@ -7,9 +7,16 @@ import pytest
 from dataclasses import replace
 from mw4.logic.controllers.model.buildpoints import BuildPoint
 from mw4.logic.controllers.model.modelRun import ModelData
-from mw4.logic.controllers.model.modelTypes import ModelRunConfig, ModelTiming
+from mw4.logic.controllers.model.modelTypes import (
+    ModelPoint,
+    ModelRunConfig,
+    ModelTiming,
+    MountValues,
+    PointStatus,
+    SolveValues,
+)
 from pathlib import Path
-from skyfield.api import Angle
+from skyfield.api import Angle, load
 from unittest import mock
 
 
@@ -36,21 +43,40 @@ def resetState(function):
     function.passActive = False
 
 
-def buildRunData(keys: list[str]) -> dict:
+def buildRunData(keys: list[str], *status: PointStatus) -> dict[str, ModelPoint]:
+    states = status or [PointStatus.OPEN] * len(keys)
     return {
-        key: {
-            "imagePath": Path(f"{key}.fits"),
-            "countSequence": i,
-            "success": False,
-            "processed": False,
-            "message": "",
-        }
-        for i, key in enumerate(keys)
+        key: ModelPoint(imagePath=Path(f"{key}.fits"), countSequence=i, status=state)
+        for i, (key, state) in enumerate(zip(keys, states, strict=True))
     }
 
 
 def solveResult(key: str, success: bool = True, message: str = "Ok") -> dict:
-    return {"success": success, "imagePath": Path(f"{key}.fits"), "message": message}
+    result = {"success": success, "imagePath": Path(f"{key}.fits"), "message": message}
+    return result | vars(SOLUTION) if success else result
+
+
+SOLUTION = SolveValues(
+    raJ2000S=Angle(hours=1),
+    decJ2000S=Angle(degrees=2),
+    raJNowS=Angle(hours=8.42882),
+    decJNowS=Angle(degrees=64.3246),
+    errorRA_S=Angle(degrees=0),
+    errorDEC_S=Angle(degrees=0),
+    errorRMS_S=1,
+    angleS=Angle(degrees=0),
+    scaleS=1,
+    mirroredS=False,
+)
+MOUNT = MountValues(
+    raJNowM=Angle(hours=8.427692953132278),
+    decJNowM=Angle(degrees=64.32841185357267),
+    angularPosRA=Angle(degrees=0),
+    angularPosDEC=Angle(degrees=0),
+    siderealTime=Angle(hours=12.5),
+    julianDate=load.timescale(builtin=True).tt_jd(2460000),
+    pierside="W",
+)
 
 
 def test_setupAndResetSignals(function):
@@ -144,26 +170,7 @@ def test_startNewSlew_1(function):
     function.endBatch = False
     function.modelRunKey = "im-02"
     function.modelRunIterator = iter([])
-    function.modelBuildData = {
-        "im-00": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-01": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-02": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-    }
+    function.modelBuildData = buildRunData(["im-00", "im-01", "im-02"])
     function.startNewSlew()
     assert function.mountSlewed
     assert function.domeSlewed
@@ -176,26 +183,7 @@ def test_startNewSlew_3(function):
     function.cancelBatch = False
     function.endBatch = False
     function.modelRunIterator = iter(["im-00", "im-01", "im-02"])
-    function.modelBuildData = {
-        "im-00": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-01": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-02": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-    }
+    function.modelBuildData = buildRunData(["im-00", "im-01", "im-02"])
 
     with (
         mock.patch.object(
@@ -209,6 +197,7 @@ def test_startNewSlew_3(function):
         assert not function.mountSlewed
         assert not function.domeSlewed
         mockSlew.emit.assert_called_once_with()
+    assert function.modelBuildData["im-00"].status is PointStatus.UNREACHABLE
 
 
 def test_startNewSlew_4(function):
@@ -218,26 +207,7 @@ def test_startNewSlew_4(function):
     function.endBatch = False
     function.app.dReg.d["dome"].stat = True
     function.modelRunIterator = iter(["im-00", "im-01", "im-02"])
-    function.modelBuildData = {
-        "im-00": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-01": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-        "im-02": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-    }
+    function.modelBuildData = buildRunData(["im-00", "im-01", "im-02"])
 
     with (
         mock.patch.object(
@@ -259,96 +229,47 @@ def test_loadFromFiles_1(function):
         mock.patch.object(
             mw4.logic.controllers.model.modelRun,
             "loadModelsFromFile",
-            return_value=({"point-000": {"success": True}}, "Loaded"),
+            return_value=(buildRunData(["point-000"]), "Loaded"),
         ),
         mock.patch.object(function, "buildProgModel") as mockBuild,
     ):
         message = function.loadFromFiles([Path("test.model")])
     assert message == "Loaded"
-    assert function.modelBuildData == {"point-000": {"success": True}}
+    assert list(function.modelBuildData) == ["point-000"]
     mockBuild.assert_called_once()
 
 
-def test_buildProgModel_1(function):
-    function.modelBuildData = []
+def test_buildProgModel_solvedPoint(function):
+    function.modelBuildData = buildRunData(["im-00", "im-01"], *[PointStatus.SOLVED] * 2)
+    for point in function.modelBuildData.values():
+        point.mount = MOUNT
+        point.solution = SOLUTION
     function.buildProgModel()
+    assert len(function.modelProgData) == 2
+    star = function.modelProgData[0]
+    assert star.sCoord.dec.degrees == 64.3246
+    assert star.mCoord.ra.hours == 8.427692953132278
+    assert star.pierside == "W"
 
 
-def test_buildProgModel_2(function, makeApp):
-    model = {
-        "im-01": {
-            "altitude": 44.556745182012854,
-            "azimuth": 37.194805194805184,
-            "binning": 1.0,
-            "countSequence": 0,
-            "decJNowS": Angle(degrees=64.3246),
-            "decJNowM": Angle(degrees=64.32841185357267),
-            "errorDEC": -229.0210134131381,
-            "errorRMS": 237.1,
-            "errorRA": -61.36599559380768,
-            "exposureTime": 3.0,
-            "fastReadout": True,
-            "julianDate": "2019-06-08T08:57:57Z",
-            "name": "m-file-2019-06-08-08-57-44",
-            "lenSequence": 3,
-            "imagePath": "/Users/mw/PycharmProjects/MountWizzard4/image/m-file-2019-06-08-08"
-            "-57-44/image-000.fits",
-            "pierside": "W",
-            "raJNowS": Angle(hours=8.42882),
-            "raJNowM": Angle(hours=8.427692953132278),
-            "siderealTime": Angle(hours=12.5),
-            "subFrame": 100.0,
-            "success": True,
-        },
-    }
-
-    function.modelData = ModelData(makeApp())
-    function.modelBuildData = model
+@pytest.mark.parametrize(
+    "status, solution", [(PointStatus.FAILED, SOLUTION), (PointStatus.SOLVED, None)]
+)
+def test_buildProgModel_skipsUnusablePoint(function, status, solution):
+    function.modelBuildData = buildRunData(["im-00"], status)
+    function.modelBuildData["im-00"].mount = MOUNT
+    function.modelBuildData["im-00"].solution = solution
     function.buildProgModel()
-    assert function.modelProgData[0].sCoord.dec.degrees == 64.3246
+    assert function.modelProgData == []
 
 
-def test_buildProgModel_3(function, makeApp):
-    model = {
-        "im-01": {
-            "altitude": 44.556745182012854,
-            "azimuth": 37.194805194805184,
-            "binning": 1.0,
-            "countSequence": 0,
-            "decJNowS": Angle(degrees=64.3246),
-            "decJNowM": Angle(degrees=64.32841185357267),
-            "errorDEC": -229.0210134131381,
-            "errorRMS": 237.1,
-            "errorRA": -61.36599559380768,
-            "exposureTime": 3.0,
-            "fastReadout": True,
-            "julianDate": "2019-06-08T08:57:57Z",
-            "name": "m-file-2019-06-08-08-57-44",
-            "lenSequence": 3,
-            "imagePath": "/Users/mw/PycharmProjects/MountWizzard4/image/m-file-2019-06-08-08"
-            "-57-44/image-000.fits",
-            "pierside": "W",
-            "raJNowS": Angle(hours=8.42882),
-            "raJNowM": Angle(hours=8.427692953132278),
-            "siderealTime": Angle(hours=12.5),
-            "subFrame": 100.0,
-            "success": False,
-        },
-    }
-
-    function.modelData = ModelData(makeApp())
-    function.modelBuildData = model
-    function.buildProgModel()
-
-
-def test_addMountDataToModelBuildData_1(function):
+def test_addMountDataToModelBuildData(function):
     function.modelRunKey = "im-00"
-    function.modelBuildData = {"im-00": {"altitude": 0, "azimuth": 0}}
+    function.modelBuildData = buildRunData(["im-00"])
     function.addMountDataToModelBuildData()
-    assert "raJ2000M" in function.modelBuildData["im-00"]
-    assert "decJ2000M" in function.modelBuildData["im-00"]
-    assert "raJNowM" in function.modelBuildData["im-00"]
-    assert "decJNowM" in function.modelBuildData["im-00"]
+    mount = function.modelBuildData["im-00"].mount
+    assert mount.raJNowM is function.app.dReg.mount.instance.obsSite.raJNow
+    assert mount.raJ2000M is not None
 
 
 def test_startNewImageExposure_1(function):
@@ -394,7 +315,7 @@ def test_startNewImageExposure_timerExposes(function, qtbot):
 
 
 def test_exposeImage_1(function):
-    function.modelBuildData = {"im-00": {"imagePath": Path("test")}}
+    function.modelBuildData = buildRunData(["im-00"])
     function.modelRunKey = "im-00"
     with (
         mock.patch.object(function, "addMountDataToModelBuildData"),
@@ -405,131 +326,45 @@ def test_exposeImage_1(function):
 
 
 def test_startNewPlateSolve_1(function):
-    function.modelBuildData = [{"imagePath": "test"}]
     with mock.patch.object(function.app.dReg.plateSolve.instance, "solve"):
         function.startNewPlateSolve(Path("image-000.fits"))
 
 
-def test_sendModelProgress_1(function):
-    function.modelBuildData = {
-        "im-00": {"imagePath": Path("test"), "success": True, "processed": True}
-    }
-    function.sendModelProgress()
+def test_sendModelProgress(function):
+    function.modelBuildData = buildRunData(
+        ["im-00", "im-01", "im-02", "im-03"],
+        PointStatus.SOLVED,
+        PointStatus.FAILED,
+        PointStatus.UNREACHABLE,
+        PointStatus.OPEN,
+    )
+    with mock.patch.object(function, "progress") as mockProgress:
+        function.sendModelProgress()
+    data = mockProgress.emit.call_args.args[0]
+    assert (data["count"], data["number"], data["modelPercent"]) == (3, 4, 75)
 
 
-def test_collectPlateSolveResult_1(function):
-    jd = function.app.dReg.d["mount"].instance.obsSite.timeJD
-    function.modelBuildData = {
-        "im-00": {
-            "julianDate": jd,
-            "raJ2000S": Angle(hours=0),
-            "decJ2000S": Angle(degrees=0),
-            "imagePath": Path("test"),
-            "angleS": Angle(degrees=0),
-            "errorRMS_S": 1,
-            "countSequence": 0,
-            "processed": False,
-        },
-    }
-    result = {
-        "success": True,
-        "raJNow": 0,
-        "decJNow": 0,
-        "imagePath": Path("im-00.fits"),
-        "message": "Ok",
-    }
+@pytest.mark.parametrize(
+    "success, status, marker",
+    [
+        (True, PointStatus.SOLVED, BuildPoint.SOLVED),
+        (False, PointStatus.FAILED, BuildPoint.FAILED),
+    ],
+)
+def test_collectPlateSolveResult(function, success, status, marker):
+    function.modelBuildData = buildRunData(["im-00"])
     with (
         mock.patch.object(function, "sendModelProgress"),
         mock.patch.object(function, "pointStatus") as mockStatus,
         mock.patch.object(function, "pointMarkersChanged") as mockMarkers,
+        mock.patch.object(function, "statusSolve") as mockSolve,
     ):
-        function.collectPlateSolveResult(result)
-    mockStatus.emit.assert_called_once_with(0, BuildPoint.SOLVED)
+        function.collectPlateSolveResult(solveResult("im-00", success=success))
+    point = function.modelBuildData["im-00"]
+    assert point.status is status
+    mockStatus.emit.assert_called_once_with(0, marker)
     mockMarkers.emit.assert_called_once_with()
-
-
-def test_collectPlateSolveResult_2(function):
-    jd = function.app.dReg.d["mount"].instance.obsSite.timeJD
-    function.modelBuildData = {
-        "im-00": {
-            "julianDate": jd,
-            "raJ2000S": Angle(hours=0),
-            "decJ2000S": Angle(degrees=0),
-            "imagePath": Path("test"),
-            "angleS": Angle(degrees=0),
-            "errorRMS_S": 1,
-            "countSequence": 0,
-            "processed": False,
-        },
-    }
-    result = {
-        "success": False,
-        "raJNow": 0,
-        "decJNow": 0,
-        "imagePath": Path("im-00.fits"),
-        "message": "Ok",
-    }
-    with (
-        mock.patch.object(function.app.data, "setStatusBuildP"),
-        mock.patch.object(function, "sendModelProgress"),
-    ):
-        function.collectPlateSolveResult(result)
-
-
-def test_collectPlateSolveResult_3(function):
-    jd = function.app.dReg.d["mount"].instance.obsSite.timeJD
-    function.modelBuildData = {
-        "im-00": {
-            "julianDate": jd,
-            "raJ2000S": Angle(hours=0),
-            "decJ2000S": Angle(degrees=0),
-            "imagePath": Path("test"),
-            "angleS": Angle(degrees=0),
-            "errorRMS_S": 1,
-            "countSequence": 0,
-            "processed": True,
-        },
-    }
-    result = {
-        "success": False,
-        "raJNow": 0,
-        "decJNow": 0,
-        "imagePath": Path("im-00.fits"),
-        "message": "Ok",
-    }
-    with (
-        mock.patch.object(function.app.data, "setStatusBuildP"),
-        mock.patch.object(function, "sendModelProgress"),
-    ):
-        function.collectPlateSolveResult(result)
-
-
-def test_collectPlateSolveResult_4(function):
-    jd = function.app.dReg.d["mount"].instance.obsSite.timeJD
-    function.modelBuildData = {
-        "im-00": {
-            "julianDate": jd,
-            "raJ2000S": Angle(hours=0),
-            "decJ2000S": Angle(degrees=0),
-            "imagePath": Path("test"),
-            "angleS": Angle(degrees=0),
-            "errorRMS_S": 1,
-            "countSequence": 0,
-            "processed": True,
-        },
-    }
-    result = {
-        "success": False,
-        "raJNow": 0,
-        "decJNow": 0,
-        "imagePath": Path("im-00.fits"),
-        "message": "Skipped",
-    }
-    with (
-        mock.patch.object(function.app.data, "setStatusBuildP"),
-        mock.patch.object(function, "sendModelProgress"),
-    ):
-        function.collectPlateSolveResult(result)
+    mockSolve.emit.assert_called_once_with(point)
 
 
 def test_prepareModelBuildData_1(function):
@@ -547,101 +382,47 @@ def test_prepareModelBuildData_1(function):
             mock.call(1, BuildPoint.UNPROCESSED),
         ]
         assert len(function.modelBuildData) == 2
-        assert function.modelBuildData["image-000"]["altitude"].degrees == 5
-        assert function.modelBuildData["image-000"]["azimuth"].degrees == 0
+        assert function.modelBuildData["image-000"].altitude.degrees == 5
+        assert function.modelBuildData["image-000"].azimuth.degrees == 0
 
 
-def test_checkRetryNeeded_1(function):
-    function.modelBuildData = {
-        "image-000": {"success": True, "imagePath": Path("test"), "message": ""},
-        "image-001": {"success": True, "imagePath": Path("test"), "message": ""},
-        "image0-02": {"success": True, "imagePath": Path("test"), "message": ""},
-    }
+@pytest.mark.parametrize(
+    "status, needed",
+    [
+        (PointStatus.SOLVED, False),
+        (PointStatus.UNREACHABLE, False),
+        (PointStatus.FAILED, True),
+    ],
+)
+def test_checkRetryNeeded(function, status, needed):
+    function.modelBuildData = buildRunData(["im-00", "im-01"], PointStatus.SOLVED, status)
     function.modelRunList = list(function.modelBuildData)
-    assert not function.checkRetryNeeded()
+    assert function.checkRetryNeeded() is needed
 
 
-def test_checkRetryNeeded_2(function):
-    function.modelBuildData = {
-        "image-000": {
-            "success": True,
-            "imagePath": Path("test"),
-            "message": "Slew not possible",
-        },
-        "image-001": {
-            "success": False,
-            "imagePath": Path("test"),
-            "message": "Slew not possible",
-        },
-        "image0-02": {"success": False, "imagePath": Path("test"), "message": ""},
-    }
+@pytest.mark.parametrize(
+    "status, finished", [(PointStatus.FAILED, True), (PointStatus.OPEN, False)]
+)
+def test_checkModelFinished(function, status, finished):
+    function.modelBuildData = buildRunData(["im-00", "im-01"], PointStatus.SOLVED, status)
     function.modelRunList = list(function.modelBuildData)
-    assert function.checkRetryNeeded()
+    assert function.checkModelFinished() is finished
 
 
-def test_checkRetryNeeded_onlyUnreachablePointsLeft(function):
-    function.modelBuildData = {
-        "image-000": {"success": True, "message": ""},
-        "image-001": {"success": False, "message": "Slew not possible - limits ?"},
-    }
-    function.modelRunList = list(function.modelBuildData)
-    assert not function.checkRetryNeeded()
-
-
-def test_checkModelFinished_1(function):
-    function.modelBuildData = {
-        "image-000": {"processed": True},
-        "image-001": {"processed": True},
-        "image0-02": {"processed": True},
-    }
-    function.modelRunList = list(function.modelBuildData)
-    assert function.checkModelFinished()
-
-
-def test_checkModelFinished_2(function):
-    function.modelBuildData = {
-        "image-000": {"processed": True},
-        "image-001": {"processed": False},
-        "image0-02": {"processed": True},
-    }
-    function.modelRunList = list(function.modelBuildData)
-    assert not function.checkModelFinished()
-
-
-def test_generateRunIterator_1(function):
-    function.config = replace(function.config, retriesReverse=False)
+@pytest.mark.parametrize("reverse, expected", [(False, ["a", "b"]), (True, ["b", "a"])])
+def test_generateRunIterator(function, reverse, expected):
+    function.config = replace(function.config, retriesReverse=reverse)
     function.retries = 1
-    function.modelRunList = ["image-000", "image-001", "image-002", "image-003"]
-    function.modelBuildData = {
-        "image-000": {"success": False, "imagePath": Path("test"), "message": ""},
-        "image-001": {"success": False, "imagePath": Path("test"), "message": ""},
-        "image-002": {"success": True, "imagePath": Path("test"), "message": ""},
-        "image-003": {
-            "success": False,
-            "imagePath": Path("test"),
-            "message": "Slew not possible",
-        },
-    }
+    function.modelBuildData = buildRunData(
+        ["a", "b", "c", "d"],
+        PointStatus.OPEN,
+        PointStatus.FAILED,
+        PointStatus.SOLVED,
+        PointStatus.UNREACHABLE,
+    )
+    function.modelRunList = list(function.modelBuildData)
     function.generateRunIterator()
-    assert list(function.modelRunIterator) == ["image-000", "image-001"]
-
-
-def test_generateRunIterator_2(function):
-    function.config = replace(function.config, retriesReverse=True)
-    function.retries = 1
-    function.modelRunList = ["image-000", "image-001", "image-002", "image-003"]
-    function.modelBuildData = {
-        "image-000": {"success": False, "imagePath": Path("test"), "message": ""},
-        "image-001": {"success": False, "imagePath": Path("test"), "message": ""},
-        "image-002": {"success": True, "imagePath": Path("test"), "message": ""},
-        "image-003": {
-            "success": False,
-            "imagePath": Path("test"),
-            "message": "Slew not possible",
-        },
-    }
-    function.generateRunIterator()
-    assert list(function.modelRunIterator) == ["image-001", "image-000"]
+    assert list(function.modelRunIterator) == expected
 
 
 def test_collectPlateSolveResult_finishesPass(function, qtbot):
@@ -705,13 +486,13 @@ def test_startPass_2(function, qtbot):
 
 def test_startPass_3(function):
     function.modelBuildData = buildRunData(["im-00", "im-01"])
-    function.modelBuildData["im-00"]["processed"] = True
+    function.modelBuildData["im-00"].status = PointStatus.FAILED
     function.modelRunList = ["im-00", "im-01"]
     with mock.patch.object(function, "startSlew") as mockSlew:
         function.startPass()
     mockSlew.emit.assert_called_once()
     assert function.passActive
-    assert not function.modelBuildData["im-00"]["processed"]
+    assert function.modelBuildData["im-00"].status is PointStatus.OPEN
 
 
 def test_finishPass_1(function):
@@ -922,7 +703,7 @@ def test_runModel_flowWithRetry(function, qtbot):
         function.runModel(ModelRunConfig(numberRetries=function.config.numberRetries))
     assert blocker.args == [False]
     assert passes == [keys, ["image-001"]]
-    assert all(function.modelBuildData[key]["success"] for key in keys)
+    assert all(function.modelBuildData[key].status is PointStatus.SOLVED for key in keys)
     assert function.retries == 1
 
 
@@ -952,14 +733,7 @@ def test_startNewSlew_noDome(function):
     function.endBatch = False
     function.app.dReg.d["dome"].stat = False
     function.modelRunIterator = iter(["im-00"])
-    function.modelBuildData = {
-        "im-00": {
-            "altitude": Angle(degrees=0),
-            "azimuth": Angle(degrees=0),
-            "success": True,
-            "imagePath": Path("test"),
-        },
-    }
+    function.modelBuildData = buildRunData(["im-00"])
     with (
         mock.patch.object(
             function.app.dReg.d["mount"].instance.obsSite,

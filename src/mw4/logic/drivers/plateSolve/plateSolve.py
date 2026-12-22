@@ -116,7 +116,11 @@ class PlateSolve:
 
     def processSolveQueue(self, imagePath: Path, updateHeader: bool = False) -> None:
         if not imagePath.is_file():
-            result = {"success": False, "message": f"{imagePath} not found"}
+            result = {
+                "success": False,
+                "message": f"{imagePath} not found",
+                "imagePath": imagePath,
+            }
         else:
             self.signals.message.emit("solve")
             t = f"{'Solver start':15s}: {imagePath.stem} with {self.framework}, "

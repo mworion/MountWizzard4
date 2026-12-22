@@ -8,7 +8,13 @@ from mw4.base.appProtocol import HasDevices
 from mw4.base.transform import JNowToJ2000
 from mw4.logic.controllers.model.buildpoints import BuildPoint
 from mw4.logic.controllers.model.modelRunSupport import loadModelsFromFile
-from mw4.logic.controllers.model.modelTypes import ModelRunConfig, ModelTiming
+from mw4.logic.controllers.model.modelTypes import (
+    ModelPoint,
+    ModelRunConfig,
+    ModelTiming,
+    MountValues,
+    PointStatus,
+)
 from mw4.mountcontrol.progStar import ProgStar
 from pathlib import Path
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
@@ -38,7 +44,7 @@ class ModelData(QObject):
         self.endBatch: bool = False
         self.config = ModelRunConfig()
         self.modelInputData: list[list[float]] = []
-        self.modelBuildData: dict[str, dict[str, Any]] = {}
+        self.modelBuildData: dict[str, ModelPoint] = {}
         self.modelRunList: list[str] = []
         self.modelRunIterator: Iterator[str] | None = None
         self.modelRunKey: str = ""
@@ -117,8 +123,8 @@ class ModelData(QObject):
         mount = self.app.dReg.mount.instance
         dome = self.app.dReg.dome
         point = self.modelBuildData[nextKey]
-        altitude = point["altitude"]
-        azimuth = point["azimuth"]
+        altitude = point.altitude
+        azimuth = point.azimuth
         self.mountSlewed = False
         self.domeSlewed = False
         self.slewPending = False
@@ -131,10 +137,11 @@ class ModelData(QObject):
                     dome.instance.slewDome(azimuth=azimuth.degrees)
                 mount.obsSite.startSlewing()
         if not canSlew:
+            point.status = PointStatus.UNREACHABLE
             result = {
                 "success": False,
                 "message": "Slew not possible - limits ?",
-                "imagePath": point["imagePath"],
+                "imagePath": point.imagePath,
             }
             self.app.dReg.plateSolve.signals.result.emit(result)
             self.startSlew.emit()
@@ -149,15 +156,17 @@ class ModelData(QObject):
     def buildProgModel(self) -> None:
         self.log.debug("Build progmodel: Len: %s", len(self.modelBuildData))
         self.modelProgData = []
-        for key in self.modelBuildData:
-            mPoint = self.modelBuildData[key]
-            if not mPoint["success"]:
+        for point in self.modelBuildData.values():
+            if point.status is not PointStatus.SOLVED:
                 continue
-            mCoord = Star(mPoint["raJNowM"], mPoint["decJNowM"])
-            sCoord = Star(mPoint["raJNowS"], mPoint["decJNowS"])
-            sidereal = mPoint["siderealTime"]
-            pierside = mPoint["pierside"]
-            programmingPoint = ProgStar(mCoord, sCoord, sidereal, pierside)
+            if point.mount is None or point.solution is None:
+                self.log.warning("Point %s has no complete data", point.imagePath.stem)
+                continue
+            mCoord = Star(point.mount.raJNowM, point.mount.decJNowM)
+            sCoord = Star(point.solution.raJNowS, point.solution.decJNowS)
+            programmingPoint = ProgStar(
+                mCoord, sCoord, point.mount.siderealTime, point.mount.pierside
+            )
             self.modelProgData.append(programmingPoint)
 
     def loadFromFiles(self, modelFilesPath: list[Path]) -> str:
@@ -166,21 +175,22 @@ class ModelData(QObject):
         return message
 
     def addMountDataToModelBuildData(self) -> None:
-        item = self.modelBuildData[self.modelRunKey]
         obs = self.app.dReg.mount.instance.obsSite
         t = f"{'Add mount data':15s}: {self.modelRunKey}, RA: {obs.raJNow}, "
         t += f"DEC: {obs.decJNow}, Jd: {obs.timeJD}"
         self.log.debug(t)
-        item["raJNowM"] = obs.raJNow
-        item["decJNowM"] = obs.decJNow
-        item["angularPosRA"] = obs.angularPosRA
-        item["angularPosDEC"] = obs.angularPosDEC
-        item["siderealTime"] = obs.timeSidereal
-        item["julianDate"] = obs.timeJD
-        item["pierside"] = obs.pierside
-        ra, dec = JNowToJ2000(item["raJNowM"], item["decJNowM"], obs.timeJD)
-        item["raJ2000M"] = ra
-        item["decJ2000M"] = dec
+        ra, dec = JNowToJ2000(obs.raJNow, obs.decJNow, obs.timeJD)
+        self.modelBuildData[self.modelRunKey].mount = MountValues(
+            raJNowM=obs.raJNow,
+            decJNowM=obs.decJNow,
+            angularPosRA=obs.angularPosRA,
+            angularPosDEC=obs.angularPosDEC,
+            siderealTime=obs.timeSidereal,
+            julianDate=obs.timeJD,
+            pierside=obs.pierside,
+            raJ2000M=ra,
+            decJ2000M=dec,
+        )
 
     def startNewImageExposure(self) -> None:
         if self.cancelBatch or self.endBatch:
@@ -198,11 +208,11 @@ class ModelData(QObject):
 
     def exposeImage(self) -> None:
         self.addMountDataToModelBuildData()
-        item = self.modelBuildData[self.modelRunKey]
+        point = self.modelBuildData[self.modelRunKey]
         cam = self.app.dReg.camera.instance
-        imagePath = item["imagePath"]
-        exposureTime = item["exposureTime"] = cam.exposureTime1
-        binning = item["binning"] = cam.binning1
+        imagePath = point.imagePath
+        exposureTime = point.exposureTime = cam.exposureTime1
+        binning = point.binning = cam.binning1
         t = f"{'Start exposure':15s}: {self.modelRunKey}, ExpTime: {exposureTime:3.0f}"
         self.log.debug(t)
         self.app.dReg.camera.instance.expose(imagePath, exposureTime, binning)
@@ -214,7 +224,9 @@ class ModelData(QObject):
         self.app.dReg.plateSolve.instance.solve(imagePath)
 
     def sendModelProgress(self) -> None:
-        donePoints = sum(1 for key in self.modelBuildData if self.modelBuildData[key]["processed"])
+        donePoints = sum(
+            point.status is not PointStatus.OPEN for point in self.modelBuildData.values()
+        )
         fraction = donePoints / len(self.modelBuildData)
         secondsElapsed = time.time() - self.runTime
         secondsBase = secondsElapsed / fraction
@@ -232,16 +244,15 @@ class ModelData(QObject):
     @Slot(object)
     def collectPlateSolveResult(self, result: dict[str, Any]) -> None:
         key = result["imagePath"].stem
-        item = self.modelBuildData[key]
-        status = BuildPoint.SOLVED if result["success"] else BuildPoint.FAILED
-        self.pointStatus.emit(item["countSequence"], status)
-        item.update(result)
-        t = f"{'Collect solve':15s}: {key}, {item['message']}, {item}"
+        point = self.modelBuildData[key]
+        point.applySolveResult(result)
+        isSolved = point.status is PointStatus.SOLVED
+        status = BuildPoint.SOLVED if isSolved else BuildPoint.FAILED
+        self.pointStatus.emit(point.countSequence, status)
         self.pointMarkersChanged.emit()
-        item["processed"] = True
         self.sendModelProgress()
-        self.log.debug(t)
-        self.statusSolve.emit(item)
+        self.log.debug("%-15s: %s, %s", "Collect solve", key, point)
+        self.statusSolve.emit(point)
         if self.checkModelFinished():
             QTimer.singleShot(0, self.finishPass)
 
@@ -250,30 +261,27 @@ class ModelData(QObject):
         self.modelRunList.clear()
         self.retries = 0
         self.log.debug("Prepare model  : Len: %s", len(self.modelInputData))
+        cam = self.app.dReg.camera.instance
         for index, point in enumerate(self.modelInputData):
             self.pointStatus.emit(index, BuildPoint.UNPROCESSED)
-            modelItem = {}
             imagePath = self.config.imageDir / f"image-{index:03d}.fits"
-            modelItem["imagePath"] = imagePath
-            modelItem["altitude"] = Angle(degrees=point[0])
-            modelItem["azimuth"] = Angle(degrees=point[1])
-            modelItem["exposureTime"] = self.app.dReg.camera.instance.exposureTime
-            modelItem["binning"] = self.app.dReg.camera.instance.binning
-            modelItem["subFrame"] = self.app.dReg.camera.instance.subFrame
-            modelItem["fastReadout"] = self.app.dReg.camera.instance.fastReadout
-            modelItem["name"] = self.modelName
-            modelItem["plateSolveApp"] = self.config.plateSolveApp
-            modelItem["focalLength"] = self.app.dReg.camera.instance.focalLength
-            modelItem["countSequence"] = index
-            modelItem["message"] = ""
-            modelItem["success"] = False
-            modelItem["processed"] = False
-            self.modelBuildData[imagePath.stem] = modelItem
+            self.modelBuildData[imagePath.stem] = ModelPoint(
+                imagePath=imagePath,
+                altitude=Angle(degrees=point[0]),
+                azimuth=Angle(degrees=point[1]),
+                countSequence=index,
+                name=self.modelName,
+                plateSolveApp=self.config.plateSolveApp,
+                exposureTime=cam.exposureTime,
+                binning=cam.binning,
+                subFrame=cam.subFrame,
+                fastReadout=cam.fastReadout,
+                focalLength=cam.focalLength,
+            )
             self.modelRunList.append(imagePath.stem)
 
     def canBeRetried(self, key: str) -> bool:
-        item = self.modelBuildData[key]
-        return not item["success"] and not item["message"].startswith("Slew not possible")
+        return self.modelBuildData[key].status in (PointStatus.OPEN, PointStatus.FAILED)
 
     def checkRetryNeeded(self) -> bool:
         retryNeeded = any(self.canBeRetried(key) for key in self.modelRunList)
@@ -282,7 +290,9 @@ class ModelData(QObject):
         return retryNeeded
 
     def checkModelFinished(self) -> bool:
-        return all(self.modelBuildData[key]["processed"] for key in self.modelRunList)
+        return all(
+            self.modelBuildData[key].status is not PointStatus.OPEN for key in self.modelRunList
+        )
 
     def generateRunIterator(self) -> None:
         self.log.debug("Run retries    : Count: %1.0f", self.config.numberRetries)
@@ -301,7 +311,7 @@ class ModelData(QObject):
             self.statusRetry.emit(self.retries)
         self.generateRunIterator()
         for key in self.modelRunList:
-            self.modelBuildData[key]["processed"] = False
+            self.modelBuildData[key].status = PointStatus.OPEN
         self.passActive = True
         if not self.modelRunList:
             QTimer.singleShot(0, self.finishPass)

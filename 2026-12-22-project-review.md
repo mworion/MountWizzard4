@@ -1,23 +1,24 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, `main` at commit `9d58d9718` plus uncommitted changes for P-3 and T-6
+- Updated: 2026-12-22, including uncommitted changes for S-3
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**21 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
+**22 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
 reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
 should. The layer rules hold without exceptions. All work up to `9d58d9718` is on `main`, and
 `main` is green again.
 
-The open work is mainly the untyped data in the model run (S-3) and the quality of the tests (T-2).
+The open work is mainly the quality of the tests (T-2) and gradual improvements. Step 1 of the roadmap,
+the test with a real mount, is important, because many changes touch the communication with the mount.
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
-| Simplicity | Good | **Very good** | Text comparison in the model run (S-3) |
-| Readability | Good | Good | Untyped model run data (S-3) |
+| Simplicity | Good | **Very good** | - |
+| Readability | Good | **Very good** | Names of the tests (T-3) |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
@@ -34,7 +35,7 @@ Local checks ran on macOS with Python 3.14.
 | `ruff check src tests` | 1 error | Pass |
 | `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 60 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5325 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5327 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
@@ -65,20 +66,22 @@ handling in `setupColorData` has to be fixed first.
 | CI-7 | 13 test jobs, unused package build | 4 test jobs | `03340783f` |
 | A-1 | Composition root in `base`, 17 layer exceptions | `mw4/deviceRegistry.py`, no exceptions | `91f7f1fef` |
 | A-2 | `Connection` and `MountLink` depended on each other | Shared module `mountCommands.py` | `91f7f1fef`, `4058b3815` |
+| S-3 | Model run data in dictionaries, control flow by comparing message texts | `ModelPoint` and `PointStatus`, model files stay the same | uncommitted |
 | S-4 | Nested dictionaries for windows, untyped addons | `ExternalWindow` and `dict[str, TabAddon]` | `face7af5c`, `b9491ed68` |
 | S-5 | Repeated configuration code in `tabModel_BuildPoints.py` | Two tables and `QSignalBlocker` | `face7af5c` |
 | S-6 | Three parallel command tables | One table with a `Reply` type | `4058b3815` |
 | S-1 | 22 overloads, and shortcuts that returned `Any` for all mount values | Overloads and nine shortcuts removed, `dReg.mount.instance` is type checked | `9d58d9718` |
 | S-2 | Three hand-written lists decided which polled mount values are kept | Frozen state objects, assigned in one step | `bd79e206a` |
-| P-3 | 67 times `field(default=x)` in dataclasses | Written as `= x` | uncommitted |
+| P-3 | 67 times `field(default=x)` in dataclasses | Written as `= x` | `6c23f220c` |
 | P-4 | Type stubs were installed for users | Moved to the `dev` group | `b9491ed68` |
 | T-1 | 48 blocks in 45 files turned broken fixtures into skipped tests | Removed, broken fixtures fail | `b9491ed68` |
 | E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | `a00af0d5a` |
 | E-3 | An exception locked the measurement mutex forever | Mutex removed, values are read before appending | `a00af0d5a` |
-| T-6 | Five pytest markers were defined but never used | Removed | uncommitted |
+| T-6 | Five pytest markers were defined but never used | Removed | `6c23f220c` |
 | T-5 | Failures in Windows-only tests stayed unnoticed | Solved by CI-1 | `03340783f` |
 
-Corrected on the way: the remote commands "boot mount" and "shutdown mount" raised a `KeyError` since
+Corrected on the way: a missing image file stopped a model run forever, because the plate solver sent no
+`imagePath`. The remote commands "boot mount" and "shutdown mount" raised a `KeyError` since
 2026-06-09. They work again through `gui/utilities/mountPower.py`. Only the unit tests cover this; it
 was not tested with a real mount.
 
@@ -121,17 +124,6 @@ only 15 use a narrow protocol.
 refactoring is not worth the effort.
 
 ## 5. Simplicity and readability
-
-### S-3 Model run data is an untyped dictionary (High)
-
-`modelBuildData` is `dict[str, dict[str, Any]]` with more than 20 keys, filled in several steps.
-Control flow also depends on text: `message.startswith("Slew not possible")` decides about retries.
-
-The retry error caused by this is corrected: if only unreachable points were left, an empty retry pass
-was started. It had no further effect. Both methods now use `canBeRetried`, but still compare text.
-
-**Action:** add a `ModelPoint` dataclass and a status enum in `modelTypes.py`. Convert to a
-dictionary only when saving. `ModelRunConfig` already shows the right style.
 
 ### What should stay as it is
 
@@ -216,13 +208,12 @@ Size describes the scope of the change, not a duration.
 | Step | Findings | Size | Result |
 |---|---|---|---|
 | 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 2 | S-3 (`ModelPoint`, status enum) | Medium | Typed core data, no text comparison |
-| 3 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
-| 4 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 5 | Typed configuration with a schema version | Large | Defaults and migration in one place |
-| 6 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
+| 2 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
+| 3 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 4 | Typed configuration with a schema version | Large | Defaults and migration in one place |
+| 5 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
-Steps 3 and 5 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
+Steps 2 and 4 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
 the eight stress test files. The October review reported failures
 in the stress tests with `AttributeError`; the current state of the other seven files is not known.
 
@@ -234,9 +225,11 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 4. Send the remote commands "boot mount" and "shutdown mount".
 5. Check that pointing and setting values update, also after a reconnect (S-2).
 6. Track a satellite and slew from the hemisphere window (S-1).
+7. Build a model with retries, include a point that cannot be reached, then save and load it (S-3).
 
 ### Completed roadmap steps
 
+- Typed model points with a status enum (S-3)
 - CI reliable, coverage gate active, `reviewed` merged to `main`
 - Retry logic (S-3, first part) and measurement mutex (E-3)
 - Sorting by dome azimuth in a worker (E-1)
@@ -251,7 +244,7 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 |---|---|
 | Composition root in `base` | Done, A-1 |
 | `DeviceRegistry` responsibilities | Done with S-1; splitting it into four classes is not needed |
-| String-keyed dictionaries | Partly done with S-4; S-3 is open |
+| String-keyed dictionaries | Done, S-3 and S-4 |
 | Broad `AppProtocol` | Partly done, see A-3 |
 | Declarative GUI registries | Done, S-4 and S-5 |
 | Oversized modules | Not needed; `alignstars.py` contains only data |

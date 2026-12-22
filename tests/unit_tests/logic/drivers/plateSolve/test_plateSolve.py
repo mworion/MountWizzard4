@@ -208,9 +208,16 @@ def test_prepareResult_3(function):
         assert result["message"] == "Solved"
 
 
-def test_processSolveQueue_1(function):
-    with mock.patch.object(Path, "is_file", return_value=False):
-        function.processSolveQueue(Path("tests/work/image/m51.fit"), False)
+def test_processSolveQueue_missingImage(function):
+    imagePath = Path("tests/work/image/m51.fit")
+    with (
+        mock.patch.object(Path, "is_file", return_value=False),
+        mock.patch.object(function.signals, "result") as mockResult,
+    ):
+        function.processSolveQueue(imagePath, False)
+    result = mockResult.emit.call_args.args[0]
+    assert not result["success"]
+    assert result["imagePath"] == imagePath
 
 
 def test_processSolveQueue_2(function):

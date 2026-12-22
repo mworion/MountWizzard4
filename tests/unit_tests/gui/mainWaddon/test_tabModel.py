@@ -13,7 +13,12 @@ from mw4.gui.utilities.nativeQt.qtMessageDialog import MWMessageDialog
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
 from mw4.logic.controllers.model.modelRun import ModelData
-from mw4.logic.controllers.model.modelTypes import ModelRunConfig, ModelTiming
+from mw4.logic.controllers.model.modelTypes import (
+    ModelPoint,
+    ModelRunConfig,
+    ModelTiming,
+    SolveValues,
+)
 from pathlib import Path
 from skyfield.api import Angle
 from unittest import mock
@@ -320,22 +325,29 @@ def test_showStatusRetry(function):
     function.showStatusRetry(status)
 
 
-def test_showStatusSolve_1(function):
-    status = {"imagePath": Path("test"), "success": False, "message": "Error"}
-    function.showStatusSolve(status)
+def test_showStatusSolve_failed(function):
+    with mock.patch.object(function, "msg") as mockMsg:
+        function.showStatusSolve(ModelPoint(imagePath=Path("test.fits"), message="Error"))
+    mockMsg.emit.assert_called_once_with(2, "Model", "Solve error", "test, Error")
 
 
-def test_showStatusSolve_2(function):
-    status = {
-        "imagePath": Path("test"),
-        "success": True,
-        "raJ2000S": Angle(degrees=2.5),
-        "decJ2000S": Angle(degrees=1.5),
-        "angleS": Angle(degrees=2.5),
-        "errorRMS_S": 1,
-        "scaleS": 1.25,
-    }
-    function.showStatusSolve(status)
+def test_showStatusSolve_solved(function):
+    solution = SolveValues(
+        raJ2000S=Angle(hours=2.5),
+        decJ2000S=Angle(degrees=1.5),
+        raJNowS=Angle(hours=0),
+        decJNowS=Angle(degrees=0),
+        errorRA_S=Angle(degrees=0),
+        errorDEC_S=Angle(degrees=0),
+        errorRMS_S=1,
+        angleS=Angle(degrees=2.5),
+        scaleS=1.25,
+        mirroredS=False,
+    )
+    with mock.patch.object(function, "msg") as mockMsg:
+        function.showStatusSolve(ModelPoint(imagePath=Path("test.fits"), solution=solution))
+    text = "test, RA: 2.500, DEC: 1.500, Error: 1.0, Scale: 1.25"
+    mockMsg.emit.assert_called_once_with(0, "Model", "Solve result", text)
 
 
 def test_setupModelInputData_1(function):
@@ -573,7 +585,7 @@ def test_runFileModel_4(function, makeApp):
 
 def test_programFileModel_1(function, makeApp):
     function.modelData = ModelData(makeApp())
-    function.modelData.modelBuildData = {"point-000": {"success": True}}
+    function.modelData.modelBuildData = {"point-000": ModelPoint()}
     with (
         mock.patch.object(function.modelData, "loadFromFiles", return_value="") as mockLoad,
         mock.patch.object(function, "programModelToMount") as mockProgram,

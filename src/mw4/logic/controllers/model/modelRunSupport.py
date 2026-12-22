@@ -4,6 +4,7 @@
 import json
 import logging
 from datetime import datetime
+from mw4.logic.controllers.model.modelTypes import ModelPoint, PointStatus
 from mw4.mountcontrol.model import Model
 from pathlib import Path
 from skyfield.api import Angle, load
@@ -79,9 +80,11 @@ def convertAngleToFloat(model: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def buildSaveData(
-    buildData: dict[str, dict[str, Any]], meta: dict[str, Any], mountModel: Model
+    buildData: dict[str, ModelPoint], meta: dict[str, Any], mountModel: Model
 ) -> list[dict[str, Any]] | None:
-    saveData = [dict(item) | meta for item in buildData.values() if item["success"]]
+    saveData = [
+        point.toDict() | meta for point in buildData.values() if point.status is PointStatus.SOLVED
+    ]
     if len(mountModel.starList) != len(saveData):
         log.warning("Error in model data: difference in length")
         return None
@@ -94,8 +97,8 @@ def saveModelFile(modelPath: Path, saveData: list[dict[str, Any]]) -> None:
         json.dump(saveData, outfile, sort_keys=True, indent=4)
 
 
-def loadModelsFromFile(modelFilesPath: list[Path]) -> tuple[dict[str, dict[str, Any]], str]:
-    model = {}
+def loadModelsFromFile(modelFilesPath: list[Path]) -> tuple[dict[str, ModelPoint], str]:
+    model: dict[str, ModelPoint] = {}
     modelLoad = []
     for path in modelFilesPath:
         if not path.is_file():
@@ -111,7 +114,7 @@ def loadModelsFromFile(modelFilesPath: list[Path]) -> tuple[dict[str, dict[str, 
             return model, errText
 
     for i, mPoint in enumerate(convertFloatToAngle(modelLoad)[:99]):
-        model[f"point-{i:03d}"] = mPoint
+        model[f"point-{i:03d}"] = ModelPoint.fromDict(mPoint)
     if len(modelLoad) > 99:
         return model, "Too many model points in files, cut of to 99"
     return model, "Model data loaded"

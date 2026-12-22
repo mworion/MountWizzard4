@@ -4,6 +4,7 @@
 
 import json
 import mw4.logic.controllers.model.modelRunSupport
+import pytest
 import shutil
 from datetime import datetime
 from mw4.logic.controllers.model.modelRunSupport import (
@@ -19,6 +20,7 @@ from mw4.logic.controllers.model.modelRunSupport import (
     saveModelFile,
     writeRetrofitData,
 )
+from mw4.logic.controllers.model.modelTypes import ModelPoint, PointStatus
 from mw4.mountcontrol import obsSite
 from mw4.mountcontrol.model import Model, ModelStar
 from pathlib import Path
@@ -171,33 +173,43 @@ def test_convertAngleToFloat_1():
     assert isinstance(jsonModel[0]["imagePath"], str)
 
 
-def test_buildSaveData_1():
+def test_buildSaveData_onlySolvedPoints():
     mountModel = mock.MagicMock()
     mountModel.starList = [1, 2]
+    solved = PointStatus.SOLVED
     buildData = {
-        "im-00": {"success": True, "altitude": Angle(degrees=1), "a": 1},
-        "im-01": {"success": False, "altitude": Angle(degrees=2)},
-        "im-02": {"success": True, "altitude": Angle(degrees=3), "version": "old"},
+        "im-00": ModelPoint(altitude=Angle(degrees=1), status=solved),
+        "im-01": ModelPoint(altitude=Angle(degrees=2), status=PointStatus.FAILED),
+        "im-02": ModelPoint(altitude=Angle(degrees=3), status=solved, extra={"version": "old"}),
     }
     meta = {"version": "1.0", "profile": "p"}
     with mock.patch.object(
         mw4.logic.controllers.model.modelRunSupport, "writeRetrofitData", side_effect=lambda m, d: d
     ):
         result = buildSaveData(buildData, meta, mountModel)
-    assert len(result) == 2
-    assert result[0]["version"] == "1.0"
-    assert result[1]["version"] == "1.0"
+    assert [item["altitude"] for item in result] == [1.0, 3.0]
+    assert [item["version"] for item in result] == ["1.0", "1.0"]
     assert result[0]["profile"] == "p"
-    assert result[0]["altitude"] == 1.0
-    assert isinstance(buildData["im-00"]["altitude"], Angle)
-    assert "profile" not in buildData["im-00"]
+    assert buildData["im-00"].altitude.degrees == 1
 
 
-def test_buildSaveData_2():
+def test_buildSaveData_differentLength():
     mountModel = mock.MagicMock()
     mountModel.starList = [1]
-    buildData = {"im-00": {"success": True}, "im-01": {"success": True}}
+    buildData = {key: ModelPoint(status=PointStatus.SOLVED) for key in ("im-00", "im-01")}
     assert buildSaveData(buildData, {}, mountModel) is None
+
+
+def test_loadAndSave_keepsAllValues():
+    path = Path("tests/testData/test.model")
+    original = json.loads(path.read_text())
+    model, _ = loadModelsFromFile([path])
+    saved = [point.toDict() for point in model.values()]
+    assert len(saved) == len(original)
+    for before, after in zip(original, saved, strict=True):
+        assert before.keys() == after.keys() - {"processed"}
+        assert before["lenSequence"] == after["lenSequence"]
+        assert after["raJNowM"].hours == pytest.approx(before["raJNowM"])
 
 
 def test_saveModelFile_1(tmp_path):
@@ -241,7 +253,7 @@ def test_loadModelsFromFile_4():
     model, msg = loadModelsFromFile(modelFilesPath)
     assert len(model) == 99
     assert msg == "Too many model points in files, cut of to 99"
-    assert isinstance(model["point-000"]["raJNowM"], Angle)
+    assert isinstance(model["point-000"].mount.raJNowM, Angle)
 
 
 def test_findKeysFromSourceInDest_1():

@@ -11,7 +11,7 @@ from mw4.gui.utilities.nativeQt.qtMessageDialog import MWMessageDialog
 from mw4.gui.utilities.qtHelpers import changeStyleDynamic
 from mw4.logic.controllers.model.modelRun import ModelData
 from mw4.logic.controllers.model.modelRunSupport import buildSaveData, saveModelFile
-from mw4.logic.controllers.model.modelTypes import ModelRunConfig, ModelTiming
+from mw4.logic.controllers.model.modelTypes import ModelPoint, ModelRunConfig, ModelTiming
 from pathlib import Path
 from PySide6.QtCore import QTimer, Slot
 from typing import TYPE_CHECKING, Any
@@ -248,16 +248,17 @@ class Model(TabAddon):
         self.msg.emit(1, "Model", "Retry start", t)
 
     @Slot(object)
-    def showStatusSolve(self, item: dict) -> None:
-        if item["success"]:
-            t = f"{item['imagePath'].stem}, RA: {item['raJ2000S'].hours:.3f}"
-            t += f", DEC: {item['decJ2000S'].degrees:.3f}"
-            t += f", Error: {item['errorRMS_S']:.1f}"
-            t += f", Scale: {item['scaleS']:.2f}"
-            self.msg.emit(0, "Model", "Solve result", t)
-        else:
-            t = f"{item['imagePath'].stem}, {item['message']}"
+    def showStatusSolve(self, point: ModelPoint) -> None:
+        solution = point.solution
+        if solution is None:
+            t = f"{point.imagePath.stem}, {point.message}"
             self.msg.emit(2, "Model", "Solve error", t)
+            return
+        t = f"{point.imagePath.stem}, RA: {solution.raJ2000S.hours:.3f}"
+        t += f", DEC: {solution.decJ2000S.degrees:.3f}"
+        t += f", Error: {solution.errorRMS_S:.1f}"
+        t += f", Scale: {solution.scaleS:.2f}"
+        self.msg.emit(0, "Model", "Solve result", t)
 
     def setupModelInputData(self) -> None:
         self.modelData.modelInputData = []

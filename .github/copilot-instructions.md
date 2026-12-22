@@ -127,6 +127,8 @@ def test_myFunction(app):
 - Devices are accessed by the typed properties of the registry, for example
   `dReg.mount.instance.obsSite`. `DeviceEntry` only offers `signals`, `data`, `run` and `framework`
   directly, because every device has them. Use `dReg[name]` only for variable names.
+- Points of a model run are `ModelPoint` objects with a `PointStatus`. Dictionaries are used only for
+  the solver result and in `fromDict` / `toDict` for model files. Keep unknown keys in `extra`.
 - Values polled from the mount are frozen dataclasses (`PointingState`, `SettingState`,
   `StaticSettingState`). A worker returns a new state, only the GUI thread assigns it. A new polled
   value needs a field in the state, its parsing in `fromResponse` and a `StateField` in `ObsSite` or

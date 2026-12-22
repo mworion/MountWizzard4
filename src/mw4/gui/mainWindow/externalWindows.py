@@ -57,7 +57,7 @@ class ExternalWindows:
     def createWindowTable(self) -> dict[str, ExternalWindow]:
         ui = self.mainW.ui
         return {
-            "showMessageW": ExternalWindow(ui.openMessageW, "MessageDialog", MessageWindow),
+            "showMessageW": ExternalWindow(ui.openMessageW, "Message", MessageWindow),
             "showHemisphereW": ExternalWindow(
                 ui.openHemisphereW, "HemisphereDialog", HemisphereWindow
             ),

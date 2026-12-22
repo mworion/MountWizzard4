@@ -6,6 +6,7 @@ import numpy as np
 import pyqtgraph as pg
 import pytest
 from mw4.gui.utilities.pyqtgraph.gPlotBase import PlotBase
+from PySide6.QtGui import QColor
 from unittest import mock
 
 
@@ -130,6 +131,22 @@ def test_addIsoBasicAddsNamedIsocurvesAndProcessesEvents():
     assert all(item.nameStr == "iso" for item in items)
     assert all(item.zValue() == 10 for item in items)
     assert events.call_count == 3
+
+
+@pytest.mark.parametrize("value", [-5.0, 0.0, 5.0])
+def test_addIsoBasic_constantDataUsesFiniteColor(value):
+    plot = PlotBase()
+    colorMap = mock.Mock()
+    colorMap.mapToQColor.side_effect = lambda _: QColor("red")
+    values = np.full((3, 3), value)
+    with (
+        mock.patch.object(plot, "colorMapStyle", [colorMap]),
+        np.errstate(divide="raise", invalid="raise"),
+    ):
+        plot.addIsoBasic(plot.p[0], values, levels=3)
+    assert colorMap.mapToQColor.call_args_list == [mock.call(0.0)] * 3
+    items = [item for item in plot.p[0].items if isinstance(item, pg.IsocurveItem)]
+    assert len(items) == 3
 
 
 @pytest.mark.parametrize(

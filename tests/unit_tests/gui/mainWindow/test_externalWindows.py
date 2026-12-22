@@ -199,3 +199,4 @@ def test_createWindowTable(function):
     table = function.createWindowTable()
     assert table.keys() == function.uiWindows.keys()
     assert all(entry.instance is None for entry in table.values())
+    assert table["showMessageW"].name == "Message"

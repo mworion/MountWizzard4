@@ -17,6 +17,7 @@ from typing import Any
 
 class VideoWindowBase(MWidget):
     pixmapReady = Signal(object)
+    videoStopped = Signal()
 
     def __init__(self, app: AppProtocol) -> None:
         super().__init__()
@@ -34,6 +35,7 @@ class VideoWindowBase(MWidget):
         self.password: str = ""  # nosec B105 — empty-string default, not a hardcoded credential
         self.runningCounter: int = 0
         self.workerVideo: Worker | None = None
+        self.videoStopped.connect(self.handleVideoStopped)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.stopVideo()
@@ -90,13 +92,28 @@ class VideoWindowBase(MWidget):
             return
 
         self.runningCounter = 0
-        while self.running:
-            if not self.capture.grab():
-                break
-            if self.runningCounter % frameRate == 0:
-                self.sendImage()
+        failed = False
+        try:
+            while self.running:
+                if not self.capture.grab():
+                    failed = True
+                    break
+                if self.runningCounter % frameRate == 0:
+                    self.sendImage()
+        except (cv2.error, OSError, RuntimeError) as e:
+            self.log.warning("Video frame grab failed: %s", e)
+            failed = True
+        finally:
+            self.capture.release()
+        if failed and self.running:
+            self.running = False
+            self.msg.emit(2, "Video", "Camera error", "Video frame grab failed")
+            self.videoStopped.emit()
 
-        self.capture.release()
+    @Slot()
+    def handleVideoStopped(self) -> None:
+        if not self.running:
+            self.stopVideo()
 
     @Slot()
     def startVideo(self) -> None:

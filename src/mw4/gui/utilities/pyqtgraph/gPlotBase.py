@@ -132,7 +132,7 @@ class PlotBase(pg.GraphicsLayoutWidget, Styles):
         maxE = np.max(zm)
 
         for level in np.linspace(minE, maxE, levels):
-            colorInx = (level - minE) / (maxE - minE)
+            colorInx = (level - minE) / (maxE - minE) if maxE != minE else 0.0
             colorVal = self.colorMapStyle[0].mapToQColor(colorInx)
             colorVal.setAlpha(128)
 

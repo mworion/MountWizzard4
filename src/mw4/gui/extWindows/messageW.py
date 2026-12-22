@@ -24,7 +24,7 @@ class MessageWindow(MWidget):
         self.ui = message_ui.Ui_MessageDialog()
         self.ui.setupUi(self.ws)
         self.setNoFocus(self)
-        self.setWindowTitle("Message")
+        self.setWindowTitle(title)
         self.setMinimumSize(self.FULL_WIDTH, self.HALF_HEIGHT)
         self.messFont: QFont | None = None
         self.messColor: list = []

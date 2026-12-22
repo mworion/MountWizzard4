@@ -214,19 +214,58 @@ def test_runnerVideo_grabsFramesAtConfiguredRateAndReleasesCapture(function):
     capture.release.assert_called_once()
 
 
-def test_runnerVideo_stopsWhenFrameGrabFails(function):
+@pytest.mark.parametrize("error", [None, cv2.error("capture failed"), OSError("capture failed")])
+def test_runnerVideo_stopsWhenFrameGrabFails(function, error, qtbot):
     capture = mock.Mock()
     capture.isOpened.return_value = True
     capture.grab.return_value = False
+    capture.grab.side_effect = error
     function.capture = capture
     function.running = True
+    function.ui.videoStart.setProperty("run", "true")
+    function.ui.videoStop.setProperty("run", "false")
+    messages = mock.Mock()
+    function.msg.connect(messages)
 
-    with mock.patch.object(function, "sendImage") as sendImage:
-        function.runnerVideo("camera", 2)
+    try:
+        with (
+            mock.patch.object(function, "sendImage") as sendImage,
+            qtbot.waitSignal(function.videoStopped, timeout=1000),
+        ):
+            function.runnerVideo("camera", 2)
+    finally:
+        function.msg.disconnect(messages)
 
     sendImage.assert_not_called()
     capture.release.assert_called_once()
-    assert function.running is True
+    assert function.running is False
+    assert function.ui.videoStart.property("run") == "false"
+    assert function.ui.videoStop.property("run") == "true"
+    messages.assert_called_once_with(2, "Video", "Camera error", "Video frame grab failed")
+
+
+def test_runnerVideo_doesNotReportFailureAfterUserStops(function):
+    capture = mock.Mock()
+    capture.isOpened.return_value = True
+    function.capture = capture
+    function.running = True
+
+    def stopWhileGrabbing():
+        function.running = False
+        return False
+
+    capture.grab.side_effect = stopWhileGrabbing
+    with mock.patch.object(function, "videoStopped") as videoStopped:
+        function.runnerVideo("camera", 2)
+    capture.release.assert_called_once()
+    videoStopped.emit.assert_not_called()
+
+
+def test_handleVideoStopped_doesNotStopRestartedStream(function):
+    function.running = True
+    with mock.patch.object(function, "stopVideo") as stopVideo:
+        function.handleVideoStopped()
+    stopVideo.assert_not_called()
 
 
 @pytest.mark.parametrize(

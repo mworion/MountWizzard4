@@ -21,6 +21,12 @@ def function(qapp, makeApp):
     QApplication.processEvents()
 
 
+def test_init_usesSuppliedWindowTitle(makeApp, qtbot):
+    window = MessageWindow(app=makeApp(), title="Custom messages")
+    qtbot.addWidget(window)
+    assert window.titleBar.title.text() == "Custom messages"
+
+
 @pytest.mark.parametrize(
     ("config", "expected"),
     [({}, {}), ({"WindowMessage": {"x": 12}}, {"x": 12})],

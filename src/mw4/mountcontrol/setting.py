@@ -3,89 +3,60 @@
 # Copyright (c) 2019-2026 mworion
 import logging
 from mw4.mountcontrol.connection import Connection
-from mw4.mountcontrol.convert import valueToFloat, valueToInt
 from mw4.mountcontrol.mountContext import MountContext
 from mw4.mountcontrol.mountLink import CYCLIC
-from typing import ClassVar
+from mw4.mountcontrol.settingState import SettingState, StaticSettingState
+from mw4.mountcontrol.stateField import StateField
 
 
 class Setting:
-    CONFIG: ClassVar = {
-        "A": "altazimuth mount",
-        "E": "equatorial mount",
-        "G": "german mount",
-        "F": "fork mount",
-        "N": "northern hemisphere",
-        "S": "southern hemisphere",
-        "H": "homing present",
-        "h": "no homing",
-    }
-    WATCHED_FIELDS: ClassVar[tuple[str, ...]] = (
-        "meridianLimitTrack",
-        "meridianLimitSlew",
-        "horizonLimitHigh",
-        "horizonLimitLow",
-    )
     log = logging.getLogger("MW4")
+
+    # values of the last static setting poll
+    staticRead = StateField[bool]("static")
+    typeConnection = StateField[int]("static")
+    addressLanMAC = StateField[str]("static")
+    wakeOnLan = StateField[str]("static")
+
+    # values of the last setting poll
+    changed = StateField[frozenset[str]]("state")
+    slewRate = StateField[float]("state")
+    slewRateMin = StateField[float]("state")
+    slewRateMax = StateField[float]("state")
+    timeToFlip = StateField[float]("state")
+    meridianLimitTrack = StateField[float]("state")
+    meridianLimitSlew = StateField[float]("state")
+    refractionTemp = StateField[float]("state")
+    refractionPress = StateField[float]("state")
+    telescopeTempDEC = StateField[float]("state")
+    statusRefraction = StateField[bool]("state")
+    statusUnattendedFlip = StateField[bool]("state")
+    statusDualAxisTracking = StateField[bool]("state")
+    horizonLimitHigh = StateField[float]("state")
+    horizonLimitLow = StateField[float]("state")
+    UTCValid = StateField[bool]("state")
+    UTCExpire = StateField[str]("state")
+    gpsSynced = StateField[int]("state")
+    weatherStatus = StateField[int]("state")
+    weatherPressure = StateField[float]("state")
+    weatherTemperature = StateField[float]("state")
+    weatherHumidity = StateField[float]("state")
+    weatherDewPoint = StateField[float]("state")
+    weatherAge = StateField[int]("state")
+    trackingRate = StateField[float]("state")
+    webInterfaceStat = StateField[bool]("state")
+    settleTime = StateField[float]("state")
+    autoPowerOn = StateField[str]("state")
+    configEquatorial = StateField[str]("state")
+    configGerman = StateField[str]("state")
+    configHemisphere = StateField[str]("state")
+    configHoming = StateField[str]("state")
 
     def __init__(self, parent: MountContext) -> None:
         self.parent = parent
-        self.changed: set[str] = set()
-        self.staticRead: bool = False
-        self.slewRate: float = 0
-        self.slewRateMin: float = 0
-        self.slewRateMax: float = 99
-        self.timeToFlip: float = 0
-        self.meridianLimitTrack: float = 0
-        self.meridianLimitSlew: float = 0
-        self.refractionTemp: float = 0
-        self.refractionPress: float = 0
-        self.telescopeTempDEC: float = 0
-        self.statusRefraction: bool = False
-        self.statusUnattendedFlip: bool = False
-        self.statusDualAxisTracking: bool = False
-        self.horizonLimitHigh: float = 90
-        self.horizonLimitLow: float = 0
-        self.UTCValid: bool = False
-        self.UTCExpire: str = "2000-01-01"
-        self.gpsSynced: int = 0
-        self._typeConnection: int = 0
-        self._addressLanMAC: str = ""
+        self.state = SettingState()
+        self.static = StaticSettingState()
         self._addressWirelessMAC: str = ""
-        self._wakeOnLan: str = "None"
-        self._weatherStatus: int = 0
-        self.weatherPressure: float = 950
-        self.weatherTemperature: float = 0
-        self.weatherHumidity: float = 0
-        self.weatherDewPoint: float = 0
-        self.weatherAge: int = 0
-        self.trackingRate: float = 0
-        self.webInterfaceStat: bool = False
-        self.settleTime: float = 0
-        self._autoPowerOn: str = "None"
-        self.configEquatorial: str = ""
-        self.configGerman: str = ""
-        self.configHemisphere: str = ""
-        self.configHoming: str = ""
-
-    @property
-    def typeConnection(self) -> int:
-        return self._typeConnection
-
-    @typeConnection.setter
-    def typeConnection(self, value: str | int | None) -> None:
-        value = valueToInt(value)
-        if value not in [0, 1, 2, 3]:
-            value = 0
-        self._typeConnection = value
-
-    @property
-    def addressLanMAC(self) -> str:
-        return self._addressLanMAC
-
-    @addressLanMAC.setter
-    def addressLanMAC(self, value: str) -> None:
-        self._addressLanMAC = value.upper().replace(".", ":")
 
     @property
     def addressWirelessMAC(self) -> str:
@@ -94,43 +65,6 @@ class Setting:
     @addressWirelessMAC.setter
     def addressWirelessMAC(self, value: str) -> None:
         self._addressWirelessMAC = value.upper().replace(".", ":")
-
-    @property
-    def wakeOnLan(self) -> str:
-        return self._wakeOnLan
-
-    @wakeOnLan.setter
-    def wakeOnLan(self, value: str) -> None:
-        if value == "0":
-            self._wakeOnLan = "OFF"
-        elif value == "1":
-            self._wakeOnLan = "ON"
-        else:
-            self._wakeOnLan = "None"
-
-    @property
-    def autoPowerOn(self) -> str:
-        return self._autoPowerOn
-
-    @autoPowerOn.setter
-    def autoPowerOn(self, value: str) -> None:
-        if value == "0":
-            self._autoPowerOn = "OFF"
-        elif value == "1":
-            self._autoPowerOn = "ON"
-        else:
-            self._autoPowerOn = "None"
-
-    @property
-    def weatherStatus(self) -> int:
-        return self._weatherStatus
-
-    @weatherStatus.setter
-    def weatherStatus(self, value: str | float) -> None:
-        value = valueToInt(value)
-        if not (0 <= value <= 2):
-            value = 0
-        self._weatherStatus = value
 
     def timeToMeridian(self) -> int:
         return int(self.timeToFlip - self.meridianLimitTrack * 4)
@@ -150,64 +84,21 @@ class Setting:
             return False
         return not (newer and len(response[22].split(",")) < 4)
 
-    def parseSetting(self, response: list, numberOfChunks: int) -> bool:
+    def parseSetting(self, response: list, numberOfChunks: int) -> SettingState | None:
         if len(response) != numberOfChunks:
             self.log.warning("wrong number of chunks")
-            return False
+            return None
         if not self.validateSetting(response):
             self.log.warning("malformed setting response: [%s]", response)
-            return False
-
-        before = {name: getattr(self, name) for name in self.WATCHED_FIELDS}
-        self.parseValues(response)
-        self.changed = {name for name, value in before.items() if getattr(self, name) != value}
-        return True
+            return None
+        newer = self.parent.firmware.checkNewer("3.2.5")
+        return SettingState.fromResponse(response, self.state, newer)
 
     def hasChanged(self) -> bool:
         return bool(self.changed)
 
-    def parseValues(self, response: list) -> None:
-        self.slewRate = valueToFloat(response[0])
-        self.slewRateMin = valueToFloat(response[1])
-        self.slewRateMax = valueToFloat(response[2])
-        self.timeToFlip = valueToFloat(response[3])
-        self.meridianLimitTrack = valueToFloat(response[4])
-        self.meridianLimitSlew = valueToFloat(response[5])
-        self.refractionTemp = valueToFloat(response[6])
-        self.refractionPress = valueToFloat(response[7])
-        self.telescopeTempDEC = valueToFloat(response[8])
-        self.statusRefraction = response[9][0] == "1"
-        self.statusUnattendedFlip = response[9][1] == "1"
-        self.statusDualAxisTracking = response[9][2] == "1"
-        self.horizonLimitHigh = valueToFloat(response[9][3:6])
-        self.horizonLimitLow = valueToFloat(response[10][0:3])
-        valid, expirationDate = response[11].split(",")
-        self.UTCValid = valid == "V"
-        self.UTCExpire = expirationDate
-        self.weatherStatus = response[13]
-        w14 = response[14].split(",")
-        self.weatherAge = valueToInt(w14[1]) if len(w14) > 1 else 0
-        self.weatherPressure = valueToFloat(w14[0])
-        self.weatherTemperature = valueToFloat(response[15].split(",")[0])
-        self.weatherHumidity = valueToFloat(response[16].split(",")[0])
-        self.weatherDewPoint = valueToFloat(response[17].split(",")[0])
-        self.trackingRate = valueToFloat(response[18])
-        self.webInterfaceStat = bool(valueToInt(response[19]))
-        self.settleTime = valueToFloat(response[20])
-        if not self.parent.firmware.checkNewer("3.2.5"):
-            self.gpsSynced = valueToInt(response[12])
-            return
-        self.autoPowerOn = response[21]
-        config = response[22].split(",")
-        self.configEquatorial = self.CONFIG.get(config[0], "Unknown")
-        self.configGerman = self.CONFIG.get(config[1], "Unknown")
-        self.configHemisphere = self.CONFIG.get(config[2], "Unknown")
-        self.configHoming = self.CONFIG.get(config[3], "Unknown")
-        self.gpsSynced = valueToInt(response[23])
-
-    def pollSetting(self) -> bool:
-        if not self.staticRead:
-            self.pollStaticSetting()
+    def pollSetting(self) -> SettingState | None:
+        """Return the new state, which has to be assigned in the GUI thread."""
         conn = Connection(self.parent)
         cs1 = ":GMs#:GMsa#:GMsb#:Gmte#:Glmt#:Glms#:GRTMP#:GRPRS#:GTMP1#"
         cs2 = ":GREF#:Guaf#:Gdat#:Gh#:Go#:GDUTV#:gtg#"
@@ -218,24 +109,20 @@ class Setting:
         for commandString in (cs1, cs2, cs3):
             suc, part, _ = conn.communicate(commandString, priority=CYCLIC)
             if not suc:
-                return False
+                return None
             response.extend(part)
         return self.parseSetting(response, len(response))
 
-    def pollStaticSetting(self) -> bool:
-        """Read the settings which do not change while the mount is running."""
+    def pollStaticSetting(self) -> StaticSettingState | None:
+        """Return the new state, which has to be assigned in the GUI thread."""
         conn = Connection(self.parent)
         suc, response, numberOfChunks = conn.communicate(":GINQ#:GMAC#:GWOL#", priority=CYCLIC)
         if not suc:
-            return False
+            return None
         if len(response) != numberOfChunks or len(response) < 3:
             self.log.warning("malformed static setting response: [%s]", response)
-            return False
-        self.typeConnection = response[0]
-        self.addressLanMAC = response[1]
-        self.wakeOnLan = response[2]
-        self.staticRead = True
-        return True
+            return None
+        return StaticSettingState.fromResponse(response)
 
     def sendCommand(self, commandString: str, responseCheck: str = "") -> bool:
         """Send a command to the mount and return only the success flag."""

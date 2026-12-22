@@ -7,6 +7,7 @@ from mw4.mountcontrol.convert import sexagesimalizeToInt, valueToInt
 from mw4.mountcontrol.mountContext import MountContext
 from mw4.mountcontrol.mountLink import CYCLIC
 from mw4.mountcontrol.mountStatus import MountStatus
+from mw4.mountcontrol.pointingState import PointingState
 from skyfield.api import Angle
 from skyfield.timelib import Time
 from skyfield.toposlib import GeographicPosition
@@ -27,28 +28,13 @@ class ObsSiteCommands:
     pierside: str
     piersideTarget: str
     flipped: bool
-    timeSidereal: Angle
-    ut1_utc: float
-    statusSat: str
-    raJNow: Angle
-    decJNow: Angle
-    Az: Angle
-    Alt: Angle
-    statusSlew: bool
-    angularPosRA: Angle
-    angularPosDEC: Angle
-    errorAngularPosRA: Angle
-    errorAngularPosDEC: Angle
+    pointing: PointingState
     AltTarget: Angle
     AzTarget: Angle
     raJNowTarget: Angle
     decJNowTarget: Angle
 
-    @property
-    def timeJD(self) -> Time: ...
-
-    @timeJD.setter
-    def timeJD(self, value: str | float | None) -> None: ...
+    def jdToTime(self, value: str | float | None) -> Time: ...
 
     def sendCommand(self, commandString: str, responseCheck: str = "") -> bool:
         """Send a command to the mount and return only the success flag."""
@@ -79,38 +65,19 @@ class ObsSiteCommands:
             return False
         return self.parseLocation(response, numberOfChunks)
 
-    def parsePointing(self, response: list, numberOfChunks: int) -> bool:
+    def parsePointing(self, response: list, numberOfChunks: int) -> PointingState | None:
         if len(response) != numberOfChunks:
             self.log.warning("Wrong number of chunks")
-            return False
-        self.timeSidereal = response[0]
-        self.ut1_utc = response[1].replace("L", "")
-        self.statusSat = response[2]
-        infoSplit = response[3].split(",")
-        angularSplit = response[4].split(",")
-        if len(infoSplit) < 8 or len(angularSplit) < 5:
-            self.log.warning("Wrong number of fields: [%s]", response)
-            return False
-        self.raJNow = infoSplit[0]
-        self.decJNow = infoSplit[1]
-        self.pierside = infoSplit[2]
-        self.Az = infoSplit[3]
-        self.Alt = infoSplit[4]
-        self.timeJD = infoSplit[5]
-        self.status = infoSplit[6]
-        self.statusSlew = infoSplit[7] == "1"
-        self.angularPosRA = angularSplit[1]
-        self.angularPosDEC = angularSplit[3]
-        self.errorAngularPosRA = angularSplit[2]
-        self.errorAngularPosDEC = angularSplit[4]
-        return True
+            return None
+        return PointingState.fromResponse(response, self.pointing, self.jdToTime)
 
-    def pollPointing(self) -> bool:
+    def pollPointing(self) -> PointingState | None:
+        """Return the new state, which has to be assigned in the GUI thread."""
         conn = Connection(self.parent)
         commandString = ":GS#:GDUT#:TLESCK#:Ginfo#:GaE#"
         suc, response, numberOfChunks = conn.communicate(commandString, priority=CYCLIC)
         if not suc:
-            return False
+            return None
         return self.parsePointing(response, numberOfChunks)
 
     def startSlewing(self, slewType: str = "normal") -> bool:

@@ -8,15 +8,8 @@ from mw4.mountcontrol.obsSite import ObsSite
 from skyfield.api import Angle
 
 VALUE_ATTRS = {
-    "raJNow": "hours",
-    "decJNow": "degrees",
-    "angularPosRA": "degrees",
-    "angularPosDEC": "degrees",
-    "errorAngularPosRA": "degrees",
-    "errorAngularPosDEC": "degrees",
     "angularPosRATarget": "degrees",
     "angularPosDECTarget": "degrees",
-    "Alt": "degrees",
 }
 STRING_ATTRS = {
     "raJNowTarget": "hours",
@@ -66,7 +59,6 @@ def test_backingAttribute(obsSite, name, preference):
 
 
 def test_classAccessReturnsDescriptor():
-    assert isinstance(ObsSite.raJNow, AngleProperty)
     assert isinstance(ObsSite.raJNowTarget, AngleProperty)
 
 

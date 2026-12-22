@@ -3,10 +3,12 @@
 # Copyright (c) 2019-2026 mworion
 import pytest
 import threading
+from dataclasses import replace
 from mw4.mountcontrol.mount import MountDevice
 from mw4.mountcontrol.mountSignals import MountSignals
 from mw4.mountcontrol.mountStatus import MountStatus
 from mw4.mountcontrol.obsSite import ObsSite
+from mw4.mountcontrol.settingState import SettingState, StaticSettingState
 from PySide6.QtCore import QThreadPool
 from skyfield.api import Angle, wgs84
 from unittest import mock
@@ -118,121 +120,93 @@ def test_processMountStatus_ignoresOldGeneration(function):
         mockSignal.emit.assert_called_once_with(True)
 
 
-@pytest.mark.parametrize(
-    ("runner", "poll", "finish", "result"),
-    [
-        ("runnerCyclePointing", "obsSite", "finishCyclePointing", "resultCyclePointing"),
-        ("runnerCycleSetting", "setting", "finishCycleSetting", "resultCycleSetting"),
-    ],
-)
-def test_cycleResultRequiresCurrentConnection(function, runner, poll, finish, result):
-    generation = function.mountTimeConn.connectionGeneration
-    method = "pollPointing" if poll == "obsSite" else "pollSetting"
-    with mock.patch.object(getattr(function, poll), method, return_value=True):
-        response = getattr(function, runner)(generation)
-    with mock.patch.object(function, result) as callback:
-        function.mountIsUp = False
-        getattr(function, finish)(response)
-        function.mountIsUp = True
-        getattr(function, finish)((generation - 1, *response[1:]))
-        callback.assert_not_called()
-        getattr(function, finish)(response)
-        callback.assert_called_once_with(True)
+def pollResult(function, runner: str) -> tuple:
+    """Return the runner result for a mount which replies new values."""
+    pointing = replace(function.obsSite.pointing, status=MountStatus.PARKED)
+    state = SettingState(slewRate=7)
+    with (
+        mock.patch.object(function.obsSite, "pollPointing", return_value=pointing),
+        mock.patch.object(function.setting, "pollSetting", return_value=state),
+        mock.patch.object(function.setting, "pollStaticSetting", return_value=STATIC),
+    ):
+        return getattr(function, runner)(function.mountTimeConn.connectionGeneration)
 
 
-@pytest.mark.parametrize(
-    ("runner", "finish", "objectName", "poll", "field"),
-    [
-        ("runnerCyclePointing", "finishCyclePointing", "obsSite", "pollPointing", "_status"),
-        ("runnerCycleSetting", "finishCycleSetting", "setting", "pollSetting", "slewRate"),
-        (
-            "runnerCycleStaticSetting",
-            "finishCycleStaticSetting",
-            "setting",
-            "pollStaticSetting",
-            "_typeConnection",
-        ),
-    ],
-)
-def test_stalePollCannotChangeMountValues(function, runner, finish, objectName, poll, field):
-    target = getattr(function, objectName)
-    original = getattr(target, field)
-    generation = function.mountTimeConn.connectionGeneration
-
-    def pollNewValue(staged):
-        setattr(staged, field, 123)
-        return True
-
-    with mock.patch.object(type(target), poll, pollNewValue):
-        response = getattr(function, runner)(generation)
-    assert getattr(target, field) == original
+@pytest.fixture
+def pollState(function):
     function.mountIsUp = True
-    function.mountTimeConn.connectionGeneration += 1
-    getattr(function, finish)(response)
-    assert getattr(target, field) == original
-    getattr(function, finish)((function.mountTimeConn.connectionGeneration, False, *response[2:]))
-    assert getattr(target, field) == original
-    if runner == "runnerCycleStaticSetting":
-        getattr(function, finish)((function.mountTimeConn.connectionGeneration, True, response[2]))
-        assert getattr(target, field) == 123
-        setattr(target, field, original)
+    function.obsSite.pointing = replace(function.obsSite.pointing, status=0)
+    function.setting.state = SettingState()
+    function.setting.static = StaticSettingState()
+    function.staticSettingGeneration = -1
+    yield function
+    function.setting.static = StaticSettingState()
+    function.staticSettingGeneration = -1
 
 
-def test_settingPollRefreshesStaticValuesForNewConnection(function):
-    function.mountIsUp = True
-    generation = function.mountTimeConn.connectionGeneration
-    function.staticSettingGeneration = generation - 1
-    function.setting.staticRead = True
-
-    def pollSetting(staged):
-        assert not staged.staticRead
-        staged.staticRead = True
-        staged._typeConnection = 2
-        return True
-
-    with mock.patch.object(type(function.setting), "pollSetting", pollSetting):
-        response = function.runnerCycleSetting(generation)
-    with mock.patch.object(function, "resultCycleSetting"):
-        function.finishCycleSetting(response)
-    assert function.staticSettingGeneration == generation
-    assert function.setting.typeConnection == 2
-    with mock.patch.object(type(function.setting), "pollSetting", return_value=True):
-        response = function.runnerCycleSetting(generation)
-    assert response[2].staticRead
+STATIC = StaticSettingState(staticRead=True, typeConnection=2)
+POLLS = [
+    ("runnerCyclePointing", "finishCyclePointing", "obsSite", "pointing"),
+    ("runnerCycleSetting", "finishCycleSetting", "setting", "state"),
+    ("runnerCycleStaticSetting", "finishCycleStaticSetting", "setting", "static"),
+]
 
 
-def test_failedStaticReadDoesNotOverwriteNewerStaticResult(function):
-    function.mountIsUp = True
-    generation = function.mountTimeConn.connectionGeneration
-    function.staticSettingGeneration = generation - 1
-    function.setting.staticRead = True
-
-    def pollSetting(staged):
-        assert not staged.staticRead
-        return True
-
-    with mock.patch.object(type(function.setting), "pollSetting", pollSetting):
-        response = function.runnerCycleSetting(generation)
-    function.staticSettingGeneration = generation
-    function.setting.typeConnection = 3
-    with mock.patch.object(function, "resultCycleSetting"):
-        function.finishCycleSetting(response)
-    assert function.setting.staticRead
-    assert function.setting.typeConnection == 3
+@pytest.mark.parametrize(("runner", "finish", "owner", "attribute"), POLLS)
+def test_poll_newStateIsAssigned(pollState, runner, finish, owner, attribute):
+    target = getattr(pollState, owner)
+    before = getattr(target, attribute)
+    response = pollResult(pollState, runner)
+    assert getattr(target, attribute) is before
+    getattr(pollState, finish)(response)
+    assert getattr(target, attribute) is response[1]
 
 
-def test_settingPollDoesNotOverwriteNewerStaticResult(function):
-    function.mountIsUp = True
-    generation = function.mountTimeConn.connectionGeneration
-    function.staticSettingGeneration = generation
-    function.setting.staticRead = True
-    function.setting.typeConnection = 2
-    with mock.patch.object(type(function.setting), "pollSetting", return_value=True):
-        response = function.runnerCycleSetting(generation)
-    function.setting.typeConnection = 3
-    with mock.patch.object(function, "resultCycleSetting"):
-        function.finishCycleSetting(response)
-    assert function.setting.typeConnection == 3
+@pytest.mark.parametrize("reason", ["mountDown", "oldConnection", "pollFailed"])
+@pytest.mark.parametrize(("runner", "finish", "owner", "attribute"), POLLS)
+def test_poll_staleStateIsIgnored(pollState, runner, finish, owner, attribute, reason):
+    target = getattr(pollState, owner)
+    before = getattr(target, attribute)
+    generation, state, *rest = pollResult(pollState, runner)
+    if reason == "mountDown":
+        pollState.mountIsUp = False
+    elif reason == "oldConnection":
+        generation -= 1
+    else:
+        state = None
+    getattr(pollState, finish)((generation, state, *rest))
+    assert getattr(target, attribute) is before
+
+
+def test_settingPoll_readsStaticValuesOncePerConnection(pollState):
+    generation = pollState.mountTimeConn.connectionGeneration
+    response = pollResult(pollState, "runnerCycleSetting")
+    pollState.finishCycleSetting(response)
+    assert pollState.setting.typeConnection == 2
+    assert pollState.staticSettingGeneration == generation
+
+    _, _, readStatic, static = pollResult(pollState, "runnerCycleSetting")
+    assert not readStatic
+    assert static is None
+
+    pollState.staticSettingGeneration = generation - 1
+    assert pollResult(pollState, "runnerCycleSetting")[2]
+
+
+def test_settingPoll_failedStaticReadMarksValuesAsOutdated(pollState):
+    generation = pollState.mountTimeConn.connectionGeneration
+    pollState.setting.static = STATIC
+    pollState.finishCycleSetting((generation, SettingState(), True, None))
+    assert not pollState.setting.staticRead
+    assert pollState.setting.typeConnection == 2
+
+
+def test_settingPoll_failedStaticReadKeepsNewerValues(pollState):
+    generation = pollState.mountTimeConn.connectionGeneration
+    pollState.setting.static = STATIC
+    pollState.staticSettingGeneration = generation
+    pollState.finishCycleSetting((generation, SettingState(), True, None))
+    assert pollState.setting.static is STATIC
 
 
 def test_startupMountData_1(function):

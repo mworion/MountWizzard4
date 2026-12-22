@@ -111,79 +111,9 @@ def test_ObsSite_poll_not_ok2():
 #
 
 
-def test_ObsSite_parsePointing_ok1():
+def test_parsePointing_wrongNumberOfChunks():
     obsSite = ObsSite(parent=Parent())
-
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,002.9803,+47.9945,2458352.10403639,5,0",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-    suc = obsSite.parsePointing(response, 5)
-    assert suc
-    assert isinstance(obsSite.timeSidereal, Angle)
-    assert obsSite.ut1_utc == pytest.approx(0.12 / 86400)
-    assert obsSite.statusSat == "V"
-
-
-def test_ObsSite_parsePointing_ok2():
-    obsSite = ObsSite(parent=Parent())
-
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,000.0000,+47.9945,2458352.10403639,5,0",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-    suc = obsSite.parsePointing(response, 5)
-    assert suc
-    assert isinstance(obsSite.Az, Angle)
-
-
-def test_ObsSite_parsePointing_ok3():
-    obsSite = ObsSite(parent=Parent())
-
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,000.0001,+00.0000,2458352.10403639,5,0",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-    suc = obsSite.parsePointing(response, 5)
-    assert suc
-    assert isinstance(obsSite.Alt, Angle)
-
-
-def test_ObsSite_parsePointing_shortInfo():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.status = 0
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,002.9803",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-    suc = obsSite.parsePointing(response, 5)
-    assert not suc
-    assert obsSite.status == 0
-
-
-def test_ObsSite_parsePointing_shortAngular():
-    obsSite = ObsSite(parent=Parent())
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,002.9803,+47.9945,2458352.10403639,5,0",
-        "2458352.10403639, 100",
-    ]
-    suc = obsSite.parsePointing(response, 5)
-    assert not suc
+    assert obsSite.parsePointing(["1"], 5) is None
 
 
 def test_ObsSite_parseSetTargetResponse_empty():
@@ -203,9 +133,9 @@ def test_ObsSite_parseSetTargetResponse_notSet():
     assert not obsSite.parseSetTargetResponse(response)
 
 
-def test_ObsSite_pollPointing_ok4():
+def test_pollPointing_returnsStateWithoutChange():
     obsSite = ObsSite(parent=Parent())
-
+    before = obsSite.pointing
     response = [
         "13:15:35.68",
         "0.12L",
@@ -213,48 +143,21 @@ def test_ObsSite_pollPointing_ok4():
         "19.44591,+88.0032,W,002.9803,+47.9945,2458352.10403639,5,0",
         "2458352.10403639, 100, 100, 0.1, 0.1",
     ]
-
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
         mConn.return_value.communicate.return_value = True, response, 5
-        suc = obsSite.pollPointing()
-        assert suc
+        pointing = obsSite.pollPointing()
         mConn.return_value.communicate.assert_called_once_with(
             ":GS#:GDUT#:TLESCK#:Ginfo#:GaE#", priority=mock.ANY
         )
+    assert pointing.status == 5
+    assert obsSite.pointing is before
 
 
-def test_ObsSite_pollPointing_not_ok1():
+def test_pollPointing_noSuccess():
     obsSite = ObsSite(parent=Parent())
-
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,002.9803,+47.9945,2458352.10403639,5,0",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-
     with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
-        mConn.return_value.communicate.return_value = False, response, 5
-        suc = obsSite.pollPointing()
-        assert not suc
-
-
-def test_ObsSite_pollPointing_not_ok2():
-    obsSite = ObsSite(parent=Parent())
-
-    response = [
-        "13:15:35.68",
-        "0.12L",
-        "V",
-        "19.44591,+88.0032,W,002.9803,+47.9945,2458352.10403639,5,0",
-        "2458352.10403639, 100, 100, 0.1, 0.1",
-    ]
-
-    with mock.patch("mw4.mountcontrol.obsSiteCommands.Connection") as mConn:
-        mConn.return_value.communicate.return_value = True, response, 3
-        suc = obsSite.pollPointing()
-        assert not suc
+        mConn.return_value.communicate.return_value = False, [], 5
+        assert obsSite.pollPointing() is None
 
 
 def test_startSlewing_1_1():

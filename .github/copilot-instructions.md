@@ -124,6 +124,10 @@ def test_myFunction(app):
 - `mountcontrol/mountCommands.py` holds the mount command table and its analysis as functions
   without state. Add a new mount command once to `COMMANDS` with its `Reply` type. `Connection`
   and `MountLink` both use it; `mountLink.py` must not import `connection.py`.
+- Values polled from the mount are frozen dataclasses (`PointingState`, `SettingState`,
+  `StaticSettingState`). A worker returns a new state, only the GUI thread assigns it. A new polled
+  value needs a field in the state, its parsing in `fromResponse` and a `StateField` in `ObsSite` or
+  `Setting`.
 - The mount has only one target. Code that sets a target and then uses it (slew, sync) must hold
   `dReg.mount.instance.targetLock` for the whole sequence, because workers may set targets as well.
 - For the GUI, PySide6 is used.

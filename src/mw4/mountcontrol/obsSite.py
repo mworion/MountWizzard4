@@ -2,20 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import logging
-import numpy as np
-from mw4.base.transform import diffModulusSign
 from mw4.mountcontrol.angleProperty import AngleProperty
 from mw4.mountcontrol.convert import (
-    stringToAngle,
     stringToDegree,
     validatePierside,
-    valueToAngle,
     valueToFloat,
-    valueToInt,
 )
 from mw4.mountcontrol.mountContext import MountContext
 from mw4.mountcontrol.mountStatus import STATUS_LABELS, MountStatus
 from mw4.mountcontrol.obsSiteCommands import ObsSiteCommands
+from mw4.mountcontrol.pointingState import PointingState
+from mw4.mountcontrol.stateField import StateField
 from skyfield.api import Angle, Loader, load, wgs84
 from skyfield.timelib import Time, Timescale
 from skyfield.toposlib import GeographicPosition
@@ -39,8 +36,7 @@ class ObsSite(ObsSiteCommands):
 
     log = logging.getLogger("MW4")
 
-    # Derived from MountStatus / STATUS_LABELS - do not duplicate.
-    _STATUS_VALID: frozenset[int] = frozenset(int(s) for s in MountStatus)
+    # Derived from STATUS_LABELS - do not duplicate.
     STAT: ClassVar[dict[str, str]] = {str(int(s)): label for s, label in STATUS_LABELS.items()}
 
     STAT_SAT: ClassVar = {
@@ -52,41 +48,50 @@ class ObsSite(ObsSiteCommands):
         "E": "no slew requested",
     }
 
+    # values of the last pointing poll
+    timeSidereal = StateField[Angle]("pointing")
+    ut1_utc = StateField[float]("pointing")
+    statusSat = StateField[str]("pointing")
+    raJNow = StateField[Angle]("pointing")
+    decJNow = StateField[Angle]("pointing")
+    pierside = StateField[str]("pointing")
+    Az = StateField[Angle]("pointing")
+    AzDirection = StateField[int]("pointing")
+    Alt = StateField[Angle]("pointing")
+    status = StateField[int]("pointing")
+    statusSlew = StateField[bool]("pointing")
+    angularPosRA = StateField[Angle]("pointing")
+    angularPosDEC = StateField[Angle]("pointing")
+    errorAngularPosRA = StateField[Angle]("pointing")
+    errorAngularPosDEC = StateField[Angle]("pointing")
+
+    # values of the target
+    raJNowTarget = AngleProperty("hours", parser="string")
+    decJNowTarget = AngleProperty("degrees", parser="string")
+    angularPosRATarget = AngleProperty("degrees")
+    angularPosDECTarget = AngleProperty("degrees")
+    AltTarget = AngleProperty("degrees", parser="string")
+    AzTarget = AngleProperty("degrees", parser="string")
+
     def __init__(self, parent: MountContext, verbose: bool = False) -> None:
         self.parent = parent
         self.pathToData = parent.pathToData
         self.verbose = verbose
         self.loader: Loader | None = None
-        self.AzDirection: int = 1
         self.flipped: bool = False
-        self.lastAz: float = 0
         self._location: GeographicPosition = wgs84.latlon(
             latitude_degrees=0, longitude_degrees=0, elevation_m=0
         )
         self.ts: Timescale = load.timescale(builtin=True)
-        self._timeJD: Time = self.ts.now()
-        self.ut1_utc: float = 0
+        self.pointing = PointingState(timeJD=self.ts.now())
         self.timeDelta: float = 0
-        self._timeSidereal: Angle = Angle(hours=0)
-        self._raJNow: Angle = Angle(hours=0)
         self._raJNowTarget: Angle = Angle(hours=0)
-        self._decJNow: Angle = Angle(degrees=0)
         self._decJNowTarget: Angle = Angle(degrees=0)
-        self._angularPosRA: Angle = Angle(degrees=0)
-        self._angularPosDEC: Angle = Angle(degrees=0)
-        self._errorAngularPosRA: Angle = Angle(degrees=0)
-        self._errorAngularPosDEC: Angle = Angle(degrees=0)
         self._angularPosRATarget: Angle = Angle(degrees=0)
         self._angularPosDECTarget: Angle = Angle(degrees=0)
-        self._pierside: str = "E"
         self._piersideTarget: str = "E"
-        self._Alt: Angle = Angle(degrees=0)
         self._AltTarget: Angle = Angle(degrees=0)
-        self._Az: Angle = Angle(degrees=0)
         self._AzTarget: Angle = Angle(degrees=0)
-        self._status: int = MountStatus.ERROR
-        self._statusSat: str = "E"
-        self._statusSlew: bool = False
         self.UTC2TT: float = 0
         self.setLoaderAndTimescale()
 
@@ -128,82 +133,26 @@ class ObsSite(ObsSiteCommands):
         elev = valueToFloat(elev)
         self._location = wgs84.latlon(latitude_degrees=lat, longitude_degrees=lon, elevation_m=elev)
 
+    def jdToTime(self, value: str | float | None) -> Time:
+        return self.ts.tt_jd(valueToFloat(value) + self.UTC2TT)
+
     @property
     def timeJD(self) -> Time:
         if self.parent.mountIsUp:
-            return self._timeJD
+            return self.pointing.timeJD
         return self.ts.now()
-
-    @timeJD.setter
-    def timeJD(self, value: str | float | None) -> None:
-        value = valueToFloat(value)
-        self._timeJD = self.ts.tt_jd(value + self.UTC2TT)
-
-    @property
-    def ut1_utc(self) -> float:
-        return self._ut1_utc
-
-    @ut1_utc.setter
-    def ut1_utc(self, value: str | float | None) -> None:
-        value = valueToFloat(value)
-        self._ut1_utc = value / 86400
-
-    @property
-    def timeSidereal(self) -> Angle:
-        return self._timeSidereal
-
-    @timeSidereal.setter
-    def timeSidereal(self, value: str | float | Angle) -> None:
-        if isinstance(value, str):
-            self._timeSidereal = stringToAngle(value, preference="hours")
-        elif isinstance(value, (int, float)):
-            self._timeSidereal = valueToAngle(value, preference="hours")
-        elif isinstance(value, Angle):
-            self._timeSidereal = value
-
-    raJNow = AngleProperty("hours")
-
-    raJNowTarget = AngleProperty("hours", parser="string")
 
     @property
     def haJNow(self) -> Angle:
         # ha, is always positive between 0 and 24 hours
-        ha = (self._timeSidereal.hours - self._raJNow.hours + 24) % 24
+        ha = (self.timeSidereal.hours - self.raJNow.hours + 24) % 24
         return Angle(hours=ha)
 
     @property
     def haJNowTarget(self) -> Angle:
         # ha, is always positive between 0 and 24 hours
-        ha = (self._timeSidereal.hours - self._raJNowTarget.hours + 24) % 24
+        ha = (self.timeSidereal.hours - self.raJNowTarget.hours + 24) % 24
         return Angle(hours=ha)
-
-    decJNow = AngleProperty("degrees")
-
-    decJNowTarget = AngleProperty("degrees", parser="string")
-
-    angularPosRA = AngleProperty("degrees")
-
-    angularPosDEC = AngleProperty("degrees")
-
-    errorAngularPosRA = AngleProperty("degrees")
-
-    errorAngularPosDEC = AngleProperty("degrees")
-
-    angularPosRATarget = AngleProperty("degrees")
-
-    angularPosDECTarget = AngleProperty("degrees")
-
-    @property
-    def pierside(self) -> str:
-        return self._pierside
-
-    @pierside.setter
-    def pierside(self, value: str) -> None:
-        if value in ["E", "W", "e", "w"]:
-            value = value.capitalize()
-            self._pierside = value
-        else:
-            self.log.info("Malformed value: %s", value)
 
     @property
     def piersideTarget(self) -> str:
@@ -217,80 +166,30 @@ class ObsSite(ObsSiteCommands):
         else:
             self._piersideTarget = pierside
 
-    Alt = AngleProperty("degrees")
-
-    AltTarget = AngleProperty("degrees", parser="string")
-
-    @property
-    def Az(self) -> Angle:
-        return self._Az
-
-    @Az.setter
-    def Az(self, value: Angle | str | float | None) -> None:
-        if isinstance(value, Angle):
-            self._Az = value
-        else:
-            self._Az = valueToAngle(value, preference="degrees")
-
-        az = self._Az.degrees
-        direction = np.sign(diffModulusSign(self.lastAz, az, 360))
-        self.AzDirection = direction
-        self.lastAz = az
-
-    AzTarget = AngleProperty("degrees", parser="string")
-
-    @property
-    def status(self) -> int:
-        return self._status
-
-    @status.setter
-    def status(self, value: str | float | None) -> None:
-        self._status = valueToInt(value)
-        if self._status not in self._STATUS_VALID:
-            self._status = MountStatus.ERROR
-
     @property
     def isTracking(self) -> bool:
-        return self._status == MountStatus.TRACKING
+        return self.status == MountStatus.TRACKING
 
     @property
     def isStopped(self) -> bool:
-        return self._status == MountStatus.STOPPED
+        return self.status == MountStatus.STOPPED
 
     @property
     def isParked(self) -> bool:
-        return self._status == MountStatus.PARKED
+        return self.status == MountStatus.PARKED
 
     @property
     def isFollowingSatellite(self) -> bool:
-        return self._status == MountStatus.FOLLOWING_SATELLITE
+        return self.status == MountStatus.FOLLOWING_SATELLITE
 
     def statusText(self) -> str:
-        reference = f"{self._status:d}"
+        reference = f"{self.status:d}"
         text = self.STAT.get(reference, "unknown Status")
         # Slewing states already convey motion; the "settle" suffix only
         # applies to other states while the mount is settling.
-        if self._status in (MountStatus.SLEWING_TO_PARK, MountStatus.SLEWING):
+        if self.status in (MountStatus.SLEWING_TO_PARK, MountStatus.SLEWING):
             return text
         return text + " - settle" if self.statusSlew else text
 
-    @property
-    def statusSat(self) -> str:
-        return self._statusSat
-
-    @statusSat.setter
-    def statusSat(self, value: str) -> None:
-        self._statusSat = value
-        if self._statusSat not in ["V", "P", "S", "T", "Q", "E"]:
-            self._statusSat = "E"
-
     def statusSatText(self) -> str:
-        return self.STAT_SAT.get(self._statusSat, "error")
-
-    @property
-    def statusSlew(self) -> bool:
-        return self._statusSlew
-
-    @statusSlew.setter
-    def statusSlew(self, value: bool | int | str) -> None:
-        self._statusSlew = bool(value)
+        return self.STAT_SAT.get(self.statusSat, "error")

@@ -1,23 +1,23 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, `main` at commit `ed38230fe` plus uncommitted changes for E-1, E-3 and S-3
+- Updated: 2026-12-22, `main` at commit `a00af0d5a` plus uncommitted changes for S-2
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**17 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
+**18 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
 reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
-should. The layer rules hold without exceptions. The work up to `ed38230fe` is merged to `main`, and
+should. The layer rules hold without exceptions. The work up to `a00af0d5a` is merged to `main`, and
 `main` is green again.
 
-The open work is inside the application. The most important points are mount data that is copied by
-hand-written name lists (S-2) and untyped data in the model run (S-3) and the device registry (S-1).
+The open work is inside the application. The most important points are untyped data in the model run
+(S-3) and in the device registry (S-1).
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
-| Simplicity | Good | Good | Typing code of `DeviceRegistry` (S-1), field lists (S-2) |
+| Simplicity | Good | Good | Typing code of `DeviceRegistry` (S-1) |
 | Readability | Good | Good | Untyped model run data (S-3) |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
@@ -35,7 +35,7 @@ Local checks ran on macOS with Python 3.14.
 | `ruff check src tests` | 1 error | Pass |
 | `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 51 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5445 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5353 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
@@ -66,10 +66,11 @@ handling in `setupColorData` has to be fixed first.
 | S-4 | Nested dictionaries for windows, untyped addons | `ExternalWindow` and `dict[str, TabAddon]` | `face7af5c`, `b9491ed68` |
 | S-5 | Repeated configuration code in `tabModel_BuildPoints.py` | Two tables and `QSignalBlocker` | `face7af5c` |
 | S-6 | Three parallel command tables | One table with a `Reply` type | `4058b3815` |
+| S-2 | Three hand-written lists decided which polled mount values are kept | Frozen state objects, assigned in one step | uncommitted |
 | P-4 | Type stubs were installed for users | Moved to the `dev` group | `b9491ed68` |
 | T-1 | 48 blocks in 45 files turned broken fixtures into skipped tests | Removed, broken fixtures fail | `b9491ed68` |
-| E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | uncommitted |
-| E-3 | An exception locked the measurement mutex forever | Mutex removed, values are read before appending | uncommitted |
+| E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | `a00af0d5a` |
+| E-3 | An exception locked the measurement mutex forever | Mutex removed, values are read before appending | `a00af0d5a` |
 | T-5 | Failures in Windows-only tests stayed unnoticed | Solved by CI-1 | `03340783f` |
 
 Corrected on the way: the remote commands "boot mount" and "shutdown mount" raised a `KeyError` since
@@ -82,9 +83,10 @@ now stay unsorted; before, they were all removed.
 
 ### CI status
 
-All workflows passed on `main` for commit `ed38230fe`: unit tests on Ubuntu, Windows and macOS, the
-install tests, the PyPI tests and the documentation. The changes for E-1, E-3 and S-3 are not part of
-this commit. They passed all local checks only.
+All unit test workflows passed on `main` for commit `a00af0d5a` on Ubuntu, Windows and macOS. The
+install, PyPI and documentation workflows passed for `ed38230fe`; the later commit did not trigger
+them. The changes for S-2 passed all local checks only. The number of tests is lower, because the
+conversions are now tested once in the state classes.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -128,16 +130,6 @@ therefore not type checked at all.
 1. Keep the properties and use `dReg.mount.instance.obsSite` where types matter.
 2. Remove the mount-specific shortcuts from `DeviceEntry`; they fail for every other device.
 3. Remove the overloads and keep `__getitem__(name: str)` for dynamic access only.
-
-### S-2 Snapshot fields are listed by hand (High)
-
-`MountDevice` copies `ObsSite` and `Setting` in a worker and copies the results back by using long
-lists of attribute names, including private ones. A new field that is missing in the list is
-silently never updated.
-
-**Action:** put polled values in dataclasses, for example `PointingState` and `SettingState`. The
-worker returns a new object, and the GUI thread replaces the old one in a single assignment. As a
-first step, add a test that compares the lists with the attributes changed by the parsers.
 
 ### S-3 Model run data is an untyped dictionary (High)
 
@@ -240,13 +232,12 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Commit E-1, E-3 and S-3, check CI on all platforms | Small | The changes are tested on Windows and Ubuntu |
+| 1 | Commit S-2, check CI on all platforms | Small | The changes are tested on Windows and Ubuntu |
 | 2 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 3 | S-2 | Medium | No mount value can be forgotten |
-| 4 | S-3 (`ModelPoint`, status enum), S-1 | Large | Typed core data |
-| 5 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
-| 6 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 7 | Smaller FITS test files, Dependabot for the application, decide on #427 | Optional | Faster checkout, visible updates |
+| 3 | S-3 (`ModelPoint`, status enum), S-1 | Large | Typed core data |
+| 4 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
+| 5 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 6 | Smaller FITS test files, Dependabot for the application, decide on #427 | Optional | Faster checkout, visible updates |
 
 ### Tests with a real mount (step 2)
 
@@ -254,12 +245,14 @@ Size describes the scope of the change, not a duration.
 2. Slew, park and sync an image while sorting is running: the mount moves to the right position.
 3. Lose the connection while sorting: the points stay in the list.
 4. Send the remote commands "boot mount" and "shutdown mount".
+5. Check that pointing and setting values update, also after a reconnect (S-2).
 
 ### Completed roadmap steps
 
 - CI reliable, coverage gate active, `reviewed` merged to `main`
 - Retry logic (S-3, first part) and measurement mutex (E-3)
 - Sorting by dome azimuth in a worker (E-1)
+- State objects for polled mount values (S-2)
 
 ## 11. Status of the review from 2026-12-01
 

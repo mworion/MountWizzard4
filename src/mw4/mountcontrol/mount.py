@@ -17,8 +17,10 @@ from mw4.mountcontrol.mountSignals import MountSignals
 from mw4.mountcontrol.mountStatus import MountStatus
 from mw4.mountcontrol.mountTimeConn import MountTimeConn
 from mw4.mountcontrol.obsSite import ObsSite
+from mw4.mountcontrol.pointingState import PointingState
 from mw4.mountcontrol.satellite import Satellite
 from mw4.mountcontrol.setting import Setting
+from mw4.mountcontrol.settingState import SettingState, StaticSettingState
 from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Slot
 from skyfield.api import Angle
@@ -44,66 +46,6 @@ class MountDevice(QObject):
         {MountStatus.STOPPED, MountStatus.UNKNOWN, MountStatus.ERROR}
     )
     log = logging.getLogger("MW4")
-    POINTING_FIELDS: Final[tuple[str, ...]] = (
-        "_timeSidereal",
-        "_ut1_utc",
-        "_statusSat",
-        "_raJNow",
-        "_decJNow",
-        "_pierside",
-        "_Az",
-        "AzDirection",
-        "lastAz",
-        "_Alt",
-        "_timeJD",
-        "_status",
-        "_statusSlew",
-        "_angularPosRA",
-        "_angularPosDEC",
-        "_errorAngularPosRA",
-        "_errorAngularPosDEC",
-    )
-    STATIC_SETTING_FIELDS: Final[tuple[str, ...]] = (
-        "staticRead",
-        "_typeConnection",
-        "_addressLanMAC",
-        "_wakeOnLan",
-    )
-    SETTING_FIELDS: Final[tuple[str, ...]] = (
-        *STATIC_SETTING_FIELDS,
-        "changed",
-        "slewRate",
-        "slewRateMin",
-        "slewRateMax",
-        "timeToFlip",
-        "meridianLimitTrack",
-        "meridianLimitSlew",
-        "refractionTemp",
-        "refractionPress",
-        "telescopeTempDEC",
-        "statusRefraction",
-        "statusUnattendedFlip",
-        "statusDualAxisTracking",
-        "horizonLimitHigh",
-        "horizonLimitLow",
-        "UTCValid",
-        "UTCExpire",
-        "gpsSynced",
-        "_weatherStatus",
-        "weatherPressure",
-        "weatherTemperature",
-        "weatherHumidity",
-        "weatherDewPoint",
-        "weatherAge",
-        "trackingRate",
-        "webInterfaceStat",
-        "settleTime",
-        "_autoPowerOn",
-        "configEquatorial",
-        "configGerman",
-        "configHemisphere",
-        "configHoming",
-    )
 
     def __init__(
         self,
@@ -227,18 +169,17 @@ class MountDevice(QObject):
             self.signals.deviceDisconnected.emit("mount")
             self.mountIsUp = False
 
-    def runnerCyclePointing(self, generation: int) -> tuple[int, bool, ObsSite]:
-        obsSite = copy(self.obsSite)
-        return generation, obsSite.pollPointing(), obsSite
+    def runnerCyclePointing(self, generation: int) -> tuple[int, PointingState | None]:
+        return generation, self.obsSite.pollPointing()
 
     @Slot(object)
-    def finishCyclePointing(self, result: tuple[int, bool, ObsSite]) -> None:
-        generation, success, obsSite = result
-        if self.mountIsUp and generation == self.mountTimeConn.connectionGeneration:
-            if success:
-                for name in self.POINTING_FIELDS:
-                    setattr(self.obsSite, name, getattr(obsSite, name))
-            self.resultCyclePointing(success)
+    def finishCyclePointing(self, result: tuple[int, PointingState | None]) -> None:
+        generation, pointing = result
+        if not self.mountIsUp or generation != self.mountTimeConn.connectionGeneration:
+            return
+        if pointing is not None:
+            self.obsSite.pointing = pointing
+        self.resultCyclePointing(pointing is not None)
 
     @Slot(bool)
     def resultCyclePointing(self, result: bool) -> None:
@@ -271,28 +212,29 @@ class MountDevice(QObject):
             guard=lambda: self.mountIsUp,
         )
 
-    def runnerCycleSetting(self, generation: int) -> tuple[int, bool, Setting, bool]:
-        setting = copy(self.setting)
-        if self.staticSettingGeneration != generation:
-            setting.staticRead = False
-        readStatic = not setting.staticRead
-        return generation, setting.pollSetting(), setting, readStatic
+    def runnerCycleSetting(
+        self, generation: int
+    ) -> tuple[int, SettingState | None, bool, StaticSettingState | None]:
+        readStatic = not self.setting.staticRead or self.staticSettingGeneration != generation
+        static = self.setting.pollStaticSetting() if readStatic else None
+        return generation, self.setting.pollSetting(), readStatic, static
 
     @Slot(object)
-    def finishCycleSetting(self, result: tuple[int, bool, Setting, bool]) -> None:
-        generation, success, setting, readStatic = result
-        if self.mountIsUp and generation == self.mountTimeConn.connectionGeneration:
-            if success:
-                for name in self.SETTING_FIELDS:
-                    if name in self.STATIC_SETTING_FIELDS and (
-                        not readStatic
-                        or (not setting.staticRead and self.staticSettingGeneration == generation)
-                    ):
-                        continue
-                    setattr(self.setting, name, getattr(setting, name))
-                if setting.staticRead:
-                    self.staticSettingGeneration = generation
-            self.resultCycleSetting(success)
+    def finishCycleSetting(
+        self, result: tuple[int, SettingState | None, bool, StaticSettingState | None]
+    ) -> None:
+        generation, state, readStatic, static = result
+        if not self.mountIsUp or generation != self.mountTimeConn.connectionGeneration:
+            return
+        if state is not None:
+            self.setting.state = state
+            if static is not None:
+                self.setting.static = static
+                self.staticSettingGeneration = generation
+            elif readStatic and self.staticSettingGeneration != generation:
+                # the known values belong to an older connection
+                self.setting.staticRead = False
+        self.resultCycleSetting(state is not None)
 
     @Slot(bool)
     def resultCycleSetting(self, result: bool) -> None:
@@ -323,16 +265,16 @@ class MountDevice(QObject):
             guard=lambda: self.mountIsUp,
         )
 
-    def runnerCycleStaticSetting(self, generation: int) -> tuple[int, bool, Setting]:
-        setting = copy(self.setting)
-        return generation, setting.pollStaticSetting(), setting
+    def runnerCycleStaticSetting(self, generation: int) -> tuple[int, StaticSettingState | None]:
+        return generation, self.setting.pollStaticSetting()
 
     @Slot(object)
-    def finishCycleStaticSetting(self, result: tuple[int, bool, Setting]) -> None:
-        generation, success, setting = result
-        if self.mountIsUp and generation == self.mountTimeConn.connectionGeneration and success:
-            for name in self.STATIC_SETTING_FIELDS:
-                setattr(self.setting, name, getattr(setting, name))
+    def finishCycleStaticSetting(self, result: tuple[int, StaticSettingState | None]) -> None:
+        generation, static = result
+        if not self.mountIsUp or generation != self.mountTimeConn.connectionGeneration:
+            return
+        if static is not None:
+            self.setting.static = static
             self.staticSettingGeneration = generation
 
     @Slot()

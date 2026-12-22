@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import pytest
+from dataclasses import fields
 from mw4.mountcontrol.setting import Setting
+from mw4.mountcontrol.settingState import SettingState, StaticSettingState
 from packaging.version import Version
 from unittest import mock
 
@@ -121,20 +123,6 @@ def test_Setting_UTCExpire(function):
     assert function.UTCExpire == 67
 
 
-def test_Setting_typeConnection_1(function):
-    function.typeConnection = 5
-    assert function.typeConnection == 0
-
-
-def test_Setting_typeConnection_2(function):
-    function.typeConnection = 3
-
-
-def test_Setting_typeConnection_3(function):
-    function.typeConnection = -6
-    assert function.typeConnection == 0
-
-
 def test_Setting_gpsSynced_1(function):
     function.gpsSynced = True
     assert function.gpsSynced
@@ -150,64 +138,6 @@ def test_Setting_addressWirelessMAC_1(function):
     value = "00:00:00:00:00:00"
     function.addressWirelessMAC = "00:00:00:00:00:00"
     assert function.addressWirelessMAC == value
-
-
-def test_Setting_wakeOnLan_1(function):
-    function.wakeOnLan = "N"
-    assert function.wakeOnLan == "None"
-
-
-def test_Setting_wakeOnLan_2(function):
-    function.wakeOnLan = "0"
-    assert function.wakeOnLan == "OFF"
-
-
-def test_Setting_wakeOnLan_3(function):
-    function.wakeOnLan = "1"
-    assert function.wakeOnLan == "ON"
-
-
-def test_Setting_wakeOnLan_4(function):
-    function.wakeOnLan = "E"
-    assert function.wakeOnLan == "None"
-
-
-def test_Setting_autoPowerOn_1(function):
-    function.autoPowerOn = "N"
-    assert function.autoPowerOn == "None"
-
-
-def test_Setting_autoPowerOn_2(function):
-    function.autoPowerOn = "0"
-    assert function.autoPowerOn == "OFF"
-
-
-def test_Setting_autoPowerOn_3(function):
-    function.autoPowerOn = "1"
-    assert function.autoPowerOn == "ON"
-
-
-def test_Setting_autoPowerOn_4(function):
-    function.autoPowerOn = "E"
-    assert function.autoPowerOn == "None"
-
-
-def test_Setting_weatherStatus_1(function):
-    function.weatherStatus = None
-    assert function.weatherStatus == 0
-    assert function._weatherStatus == 0
-
-
-def test_Setting_weatherStatus_2(function):
-    function.weatherStatus = 0
-    assert function.weatherStatus == 0
-    assert function._weatherStatus == 0
-
-
-def test_Setting_weatherStatus_3(function):
-    function.weatherStatus = 5
-    assert function.weatherStatus == 0
-    assert function._weatherStatus == 0
 
 
 def test_Setting_weatherTemperature(function):
@@ -1358,87 +1288,57 @@ def getResponse() -> list[str]:
     ]  # fmt: skip
 
 
-def test_parseSetting_changed_1(makeApp):
+def parseAndAssign(sett: Setting, response: list[str]) -> None:
+    sett.state = sett.parseSetting(response, 24)
+
+
+def test_parseSetting_returnsStateWithoutChange(makeApp):
     sett = Setting(makeApp().mount)
-    assert sett.parseSetting(getResponse(), 24)
+    before = sett.state
+    assert sett.parseSetting(getResponse(), 24).slewRate == 15
+    assert sett.state is before
+
+
+def test_changed_firstPoll(makeApp):
+    sett = Setting(makeApp().mount)
+    parseAndAssign(sett, getResponse())
     assert sett.hasChanged()
     assert sett.changed == {"meridianLimitTrack", "meridianLimitSlew"}
 
 
-def test_parseSetting_changed_2(makeApp):
+def test_changed_sameValues(makeApp):
     sett = Setting(makeApp().mount)
-    sett.parseSetting(getResponse(), 24)
-    assert sett.parseSetting(getResponse(), 24)
+    parseAndAssign(sett, getResponse())
+    parseAndAssign(sett, getResponse())
     assert not sett.hasChanged()
 
 
-def test_parseSetting_changed_3(makeApp):
+def test_changed_unwatchedValue(makeApp):
     sett = Setting(makeApp().mount)
-    sett.parseSetting(getResponse(), 24)
-    response = getResponse()
-    response[4] = "07"
-    response[5] = "+012.0"
-    assert sett.parseSetting(response, 24)
-    assert sett.hasChanged()
-    assert sett.changed == {"meridianLimitTrack", "meridianLimitSlew"}
-
-
-def test_parseSetting_changed_4(makeApp):
-    sett = Setting(makeApp().mount)
-    sett.parseSetting(getResponse(), 24)
+    parseAndAssign(sett, getResponse())
     response = getResponse()
     response[6] = "0900.0"
-    assert sett.parseSetting(response, 24)
+    parseAndAssign(sett, response)
+    assert sett.refractionTemp == 900
     assert not sett.hasChanged()
 
 
-def test_parseSetting_changed_5(makeApp):
+def test_settingFields_areForwarded():
+    names = {field.name for state in (SettingState, StaticSettingState) for field in fields(state)}
+    assert all(hasattr(Setting, name) for name in names)
+
+
+def test_pollStaticSetting_returnsStateWithoutChange(makeApp):
     sett = Setting(makeApp().mount)
-    sett.parseSetting(getResponse(), 24)
-    response = getResponse()
-    response[4] = "07"
-    sett.parseSetting(response, 24)
-    assert not sett.parseSetting(response[:5], 5)
-    assert sett.hasChanged()
-
-
-def test_pollStaticSetting_ok(function):
-    function.staticRead = False
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
-        mConn.return_value.communicate.return_value = (
-            True,
-            ["1", "00:00:00:00:00:00", "1"],
-            3,
-        )
-        assert function.pollStaticSetting()
-    assert function.typeConnection == 1
-    assert function.addressLanMAC == "00:00:00:00:00:00"
-    assert function.wakeOnLan == "ON"
-    assert function.staticRead
+        mConn.return_value.communicate.return_value = True, ["1", "aa.bb", "1"], 3
+        static = sett.pollStaticSetting()
+    assert static == StaticSettingState(True, 1, "AA:BB", "ON")
+    assert not sett.staticRead
 
 
-def test_pollStaticSetting_noSuccess(function):
-    function.staticRead = False
+@pytest.mark.parametrize("reply", [(False, [], 3), (True, ["1"], 3)])
+def test_pollStaticSetting_failed(function, reply):
     with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
-        mConn.return_value.communicate.return_value = False, [], 3
-        assert not function.pollStaticSetting()
-    assert not function.staticRead
-
-
-def test_pollStaticSetting_malformed(function):
-    function.staticRead = False
-    with mock.patch("mw4.mountcontrol.setting.Connection") as mConn:
-        mConn.return_value.communicate.return_value = True, ["1"], 3
-        assert not function.pollStaticSetting()
-    assert not function.staticRead
-
-
-def test_pollSetting_readsStaticFirst(function):
-    function.staticRead = False
-    with (
-        mock.patch.object(function, "pollStaticSetting") as mStatic,
-        mock.patch("mw4.mountcontrol.setting.Connection") as mConn,
-    ):
-        mConn.return_value.communicate.return_value = False, [], 0
-        function.pollSetting()
-    mStatic.assert_called_once()
+        mConn.return_value.communicate.return_value = reply
+        assert function.pollStaticSetting() is None

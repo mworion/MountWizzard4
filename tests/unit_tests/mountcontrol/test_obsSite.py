@@ -4,7 +4,10 @@
 
 import math
 import os
+import pytest
+from dataclasses import fields, replace
 from mw4.mountcontrol.obsSite import ObsSite
+from mw4.mountcontrol.pointingState import PointingState
 from pathlib import Path
 from skyfield.api import Angle, Loader, Timescale, wgs84
 from unittest import mock
@@ -124,142 +127,6 @@ def test_Site_location_5():
     assert obsSite.location.latitude.degrees == 0
 
 
-def test_Site_timeJD_1():
-    parent = Parent()
-    parent.mountIsUp = True
-    obsSite = ObsSite(parent)
-
-    obsSite.ut1_utc = "0"
-    obsSite.timeJD = "2458240.12345678"
-    assert obsSite.timeJD.ut1 == 2458240.123457949
-    obsSite.timeJD = 2458240.12345678
-    assert obsSite.timeJD.ut1 == 2458240.123457949
-
-
-def test_Site_timeJD_2():
-    parent = Parent()
-    parent.mountIsUp = True
-    obsSite = ObsSite(parent)
-
-    obsSite.timeJD = obsSite.ts.now().tt - 69.184 / 86400
-    assert math.isclose(obsSite.ts.now().tt, obsSite.timeJD.tt, abs_tol=1e-4)
-
-
-def test_Site_timeJD_3():
-    parent = Parent()
-    parent.mountIsUp = False
-    obsSite = ObsSite(parent)
-
-    obsSite.timeJD = obsSite.ts.now().tt - 69.184 / 86400
-    assert math.isclose(obsSite.ts.now().tt, obsSite.timeJD.tt, abs_tol=1e-4)
-
-
-def test_Site_ut1_utc():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.ut1_utc = "123.11"
-    assert obsSite.ut1_utc == 123.11 / 86400
-
-
-def test_Site_utc_ut2():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.ut1_utc = None
-    assert obsSite.ut1_utc == 0
-
-
-def test_Site_timeSidereal_1():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.timeSidereal = "12:30:00.00"
-    assert obsSite.timeSidereal.hours == 12.5
-    obsSite.timeSidereal = "12:aa:30.01"
-    assert obsSite.timeSidereal.hours == 0
-    obsSite.timeSidereal = ["12:aa:30.01"]
-    assert obsSite.timeSidereal.hours == 0
-    assert obsSite._timeSidereal.hours == 0
-    obsSite.timeSidereal = 12.0
-    assert obsSite.timeSidereal.hours == 12
-    obsSite.timeSidereal = Angle(hours=12.0)
-    assert obsSite.timeSidereal.hours == 12
-
-
-def test_Site_ra():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.raJNow = Angle(hours=34)
-    assert obsSite.raJNow.hours == 34
-    obsSite.raJNow = 34
-    assert obsSite.raJNow.hours == 34
-    assert obsSite._raJNow.hours == 34
-    obsSite.raJNow = "34"
-    assert obsSite.raJNow.hours == 34
-    obsSite.raJNow = "34f"
-    assert obsSite.raJNow.hours == 0
-
-
-def test_Site_dec():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.decJNow = Angle(degrees=34)
-    assert obsSite.decJNow.degrees == 34
-    obsSite.decJNow = 34
-    assert obsSite.decJNow.degrees == 34
-    assert obsSite._decJNow.degrees == 34
-    obsSite.decJNow = "34"
-    assert obsSite.decJNow.degrees == 34
-    obsSite.decJNow = "34f"
-    assert obsSite.decJNow.degrees == 0
-
-
-def test_Site_alt():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.Alt = Angle(degrees=34)
-    assert obsSite.Alt.degrees == 34
-    obsSite.Alt = 34
-    assert obsSite.Alt.degrees == 34
-    assert obsSite._Alt.degrees == 34
-    obsSite.Alt = "34"
-    assert obsSite.Alt.degrees == 34
-    obsSite.Alt = "34f"
-    assert obsSite.Alt.degrees == 0
-
-
-def test_Site_az():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.Az = Angle(degrees=34)
-    assert obsSite.Az.degrees == 34
-    obsSite.Az = 34
-    assert obsSite.Az.degrees == 34
-    assert obsSite._Az.degrees == 34
-    obsSite.Az = "34"
-    assert obsSite.Az.degrees == 34
-    obsSite.Az = "34f"
-    assert obsSite.Az.degrees == 0
-
-
-def test_Site_pierside():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.pierside = "E"
-    assert obsSite.pierside == "E"
-    obsSite.pierside = "e"
-    assert obsSite.pierside == "E"
-    obsSite.pierside = "w"
-    assert obsSite.pierside == "W"
-    assert obsSite._pierside == "W"
-    obsSite.pierside = "W"
-    assert obsSite.pierside == "W"
-    obsSite.pierside = "WW"
-    assert obsSite.pierside == "W"
-    obsSite.pierside = "12"
-    assert obsSite.pierside == "W"
-    obsSite.pierside = 17
-    assert obsSite.pierside == "W"
-
-
 def test_Site_raTarget():
     obsSite = ObsSite(parent=Parent())
 
@@ -276,28 +143,12 @@ def test_Site_raTarget():
     assert obsSite.raJNowTarget.hours == 12
 
 
-def test_Site_haJNow_1():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.timeSidereal = 12
-    obsSite.raJNow = Angle(hours=12)
-    assert obsSite.haJNow.hours == 0
-
-
 def test_Site_haJNow_2():
     obsSite = ObsSite(parent=Parent())
 
     obsSite.timeSidereal = Angle(hours=12)
     obsSite.raJNow = Angle(hours=12)
     assert obsSite.haJNow.hours == 0
-
-
-def test_Site_haJNowTarget_1():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.timeSidereal = 12
-    obsSite.raJNowTarget = Angle(hours=12)
-    assert obsSite.haJNowTarget.hours == 0
 
 
 def test_Site_haJNowTarget_2():
@@ -356,54 +207,6 @@ def test_Site_azTarget():
     assert obsSite.AzTarget.degrees == 0
 
 
-def test_angularPosRA_1():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.angularPosRA = 12
-    assert obsSite.angularPosRA.degrees == 12
-
-
-def test_angularPosRA_2():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.angularPosRA = Angle(degrees=12)
-    assert obsSite.angularPosRA.degrees == 12
-
-
-def test_angularPosDEC_1():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.angularPosDEC = 12
-    assert obsSite.angularPosDEC.degrees == 12
-
-
-def test_angularPosDEC_2():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.angularPosDEC = Angle(degrees=12)
-    assert obsSite.angularPosDEC.degrees == 12
-
-
-def test_errorAngularPosRA_1():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.errorAngularPosRA = 12
-    assert obsSite.errorAngularPosRA.degrees == 12
-
-
-def test_errorAngularPosRA_2():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.errorAngularPosRA = Angle(degrees=12)
-    assert obsSite.errorAngularPosRA.degrees == 12
-
-
-def test_errorAngularPosDEC_1():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.errorAngularPosDEC = 12
-    assert obsSite.errorAngularPosDEC.degrees == 12
-
-
-def test_errorAngularPosDEC_2():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.errorAngularPosDEC = Angle(degrees=12)
-    assert obsSite.errorAngularPosDEC.degrees == 12
-
-
 def test_angularPosRATarget_1():
     obsSite = ObsSite(parent=Parent())
     obsSite.angularPosRATarget = 12
@@ -456,98 +259,50 @@ def test_Site_parseSetTargetResponse_pierside():
     assert obsSite.piersideTarget == "W"
 
 
-def test_Site_status():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.status = "1"
-    assert obsSite.status == 1
-    obsSite.status = "1d"
-    assert obsSite.status == 0
-    obsSite.status = "1d"
-    assert obsSite.status == 0
-    obsSite.status = "0"
-    assert obsSite.status == 0
-    obsSite.status = "100"
-    assert obsSite.status == 99
-
-
-def test_status_1():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.status = None
-    assert obsSite.status == 0
-
-
-def test_status_2():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.status = "E"
-    assert obsSite.status == 0
-
-
-def test_status_3():
-    obsSite = ObsSite(parent=Parent())
-
-    obsSite.status = "5"
-    assert obsSite.status == 5
-
-
 def test_status_isTracking():
     obsSite = ObsSite(parent=Parent())
-    obsSite.status = "0"
+    obsSite.status = 0
     assert obsSite.isTracking is True
-    obsSite.status = "5"
+    obsSite.status = 5
     assert obsSite.isTracking is False
 
 
 def test_status_isStopped():
     obsSite = ObsSite(parent=Parent())
-    obsSite.status = "1"
+    obsSite.status = 1
     assert obsSite.isStopped is True
-    obsSite.status = "0"
+    obsSite.status = 0
     assert obsSite.isStopped is False
 
 
 def test_status_isParked():
     obsSite = ObsSite(parent=Parent())
-    obsSite.status = "5"
+    obsSite.status = 5
     assert obsSite.isParked is True
-    obsSite.status = "0"
+    obsSite.status = 0
     assert obsSite.isParked is False
 
 
 def test_status_isFollowingSatellite():
     obsSite = ObsSite(parent=Parent())
-    obsSite.status = "10"
+    obsSite.status = 10
     assert obsSite.isFollowingSatellite is True
-    obsSite.status = "0"
+    obsSite.status = 0
     assert obsSite.isFollowingSatellite is False
 
 
 def test_Site_statusText_2():
     obsSite = ObsSite(parent=Parent())
 
-    obsSite.status = "1"
+    obsSite.status = 1
     assert obsSite.statusText() == "stopped after STOP"
 
 
 def test_Site_statusText_3():
     obsSite = ObsSite(parent=Parent())
 
-    obsSite.status = "2"
+    obsSite.status = 2
     assert obsSite.statusText() == "slewing park position"
-
-
-def test_statusSat_1():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.statusSat = 1
-    assert obsSite.statusSat == "E"
-
-
-def test_statusSat_2():
-    obsSite = ObsSite(parent=Parent())
-    obsSite.statusSat = "V"
-    assert obsSite.statusSat == "V"
 
 
 def test_statusSatText_1():
@@ -556,25 +311,22 @@ def test_statusSatText_1():
     assert obsSite.statusSatText() == "slewing to transit"
 
 
-def test_Site_statusSlew():
-    obsSite = ObsSite(parent=Parent())
+def test_pointingFields_areForwarded():
+    names = {field.name for field in fields(PointingState)}
+    assert all(hasattr(ObsSite, name) for name in names)
 
-    obsSite.statusSlew = "1"
-    assert obsSite.statusSlew
-    obsSite.statusSlew = 1
-    assert obsSite.statusSlew
-    assert obsSite._statusSlew
-    obsSite.statusSlew = True
-    assert obsSite.statusSlew
-    obsSite.statusSlew = False
-    assert not obsSite.statusSlew
-    obsSite.statusSlew = "True"
-    assert obsSite.statusSlew
-    obsSite.statusSlew = "100"
-    assert obsSite.statusSlew
-    obsSite.statusSlew = "-100"
-    assert obsSite.statusSlew
-    obsSite.statusSlew = ""
-    assert not obsSite.statusSlew
-    obsSite.statusSlew = (0, 0)
-    assert obsSite.statusSlew
+
+def test_timeJD_mountUp():
+    parent = Parent()
+    parent.mountIsUp = True
+    obsSite = ObsSite(parent)
+    obsSite.pointing = replace(obsSite.pointing, timeJD=obsSite.jdToTime("2458240.12345678"))
+    assert obsSite.timeJD.tt == pytest.approx(2458240.12345678 + obsSite.UTC2TT, abs=1e-9)
+
+
+def test_timeJD_mountDown():
+    parent = Parent()
+    parent.mountIsUp = False
+    obsSite = ObsSite(parent)
+    obsSite.pointing = replace(obsSite.pointing, timeJD=obsSite.jdToTime(2458240))
+    assert math.isclose(obsSite.ts.now().tt, obsSite.timeJD.tt, abs_tol=1e-4)

@@ -55,10 +55,12 @@ class Park(TabAddon):
         altValue = Angle(degrees=config.get(f"ParkAlt{index:1d}"))
         azValue = Angle(degrees=config.get(f"ParkAz{index:1d}"))
         parkTextValue = config.get(f"ParkText{index:1d}")
-        if not self.app.dReg.mount.obsSite.setTargetAltAz(altValue, azValue):
-            self.msg.emit(2, "Mount", "Command error", f"Cannot slew to {parkTextValue}")
-            return
-        if not self.app.dReg.mount.obsSite.startSlewing(slewType="notrack"):
+        obsSite = self.app.dReg.mount.obsSite
+        with self.app.dReg.mount.instance.targetLock:
+            suc = obsSite.setTargetAltAz(altValue, azValue) and obsSite.startSlewing(
+                slewType="notrack"
+            )
+        if not suc:
             self.msg.emit(2, "Mount", "Command error", f"Cannot slew to {parkTextValue}")
             return
         self.msg.emit(0, "Mount", "Command", f"Slew to {parkTextValue}")

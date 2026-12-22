@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 from mw4.gui.mainWaddon.slewInterface import SlewInterface
 from skyfield.api import Angle
 from unittest import mock
@@ -117,3 +118,27 @@ def test_slewTargetRaDec_5(function):
     ):
         suc = function.slewTargetRaDec(10, 10, epoch="JNow")
         assert suc
+
+
+@pytest.mark.parametrize(
+    "method, setTarget",
+    [("slewTargetAltAz", "setTargetAltAz"), ("slewTargetRaDec", "setTargetRaDec")],
+)
+def test_slewTarget_holdsLockUntilSlewStarted(function, method, setTarget):
+    def isLockFree() -> bool:
+        with ThreadPoolExecutor(1) as executor:
+            free = executor.submit(targetLock.acquire, blocking=False).result()
+        return free
+
+    targetLock = function.app.dReg.mount.instance.targetLock
+    states = []
+    with (
+        mock.patch.object(function.app.mount.obsSite, setTarget, return_value=True),
+        mock.patch.object(
+            function,
+            "slewSelectedTargetWithDome",
+            side_effect=lambda slewType: states.append(isLockFree()),
+        ),
+    ):
+        getattr(function, method)(Angle(degrees=10), Angle(degrees=10))
+    assert states == [False]

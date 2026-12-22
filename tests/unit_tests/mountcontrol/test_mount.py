@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import pytest
+import threading
 from mw4.mountcontrol.mount import MountDevice
 from mw4.mountcontrol.mountSignals import MountSignals
 from mw4.mountcontrol.mountStatus import MountStatus
+from mw4.mountcontrol.obsSite import ObsSite
 from PySide6.QtCore import QThreadPool
 from skyfield.api import Angle, wgs84
 from unittest import mock
@@ -596,23 +598,48 @@ def test_calcTransformationMatricesActual(function):
     function.calcTransformationMatricesActual()
 
 
-def test_calcMountAltAzToDomeAltAz_1(function):
+def test_requestDomeAltAz_keepsOwnTarget(function):
+    def setTarget(obsSite, alt, az):
+        obsSite.AltTarget = alt
+        obsSite.raJNowTarget = Angle(hours=3)
+        obsSite.decJNowTarget = Angle(degrees=20)
+        obsSite.piersideTarget = "W"
+        return True
+
+    function.obsSite.AltTarget = Angle(degrees=77)
+    function.obsSite.piersideTarget = "E"
     with (
-        mock.patch.object(function.obsSite, "setTargetAltAz", return_value=True),
+        mock.patch.object(ObsSite, "setTargetAltAz", autospec=True, side_effect=setTarget),
         mock.patch.object(
-            function, "calcTransformationMatricesTarget", return_value=(10, 5, 0, 0, 0)
-        ),
+            function.geometry, "calcTransformationMatrices", return_value=(10, 5, 0, 0, 0)
+        ) as calc,
     ):
-        valAlt, valAz = function.calcMountAltAzToDomeAltAz(10, 5)
-        assert valAlt == 10
-        assert valAz == 5
+        assert function.requestDomeAltAz(10, 5) == (10, 5)
+    assert calc.call_args.args[1].degrees == pytest.approx(20)
+    assert calc.call_args.args[3] == "W"
+    assert function.obsSite.AltTarget.degrees == 77
+    assert function.obsSite.piersideTarget == "E"
 
 
-def test_calcMountAltAzToDomeAltAz_2(function):
-    with mock.patch.object(function.obsSite, "setTargetAltAz", return_value=False):
-        valAlt, valAz = function.calcMountAltAzToDomeAltAz(10, 5)
-        assert valAlt is None
-        assert valAz is None
+def test_requestDomeAltAz_rejectedTarget(function):
+    with mock.patch.object(ObsSite, "setTargetAltAz", return_value=False):
+        assert function.requestDomeAltAz(10, 5) == (None, None)
+
+
+def test_requestDomeAltAz_waitsForTargetLock(function):
+    called = threading.Event()
+
+    def setTarget(alt, az):
+        called.set()
+        return False
+
+    with mock.patch.object(ObsSite, "setTargetAltAz", side_effect=setTarget):
+        thread = threading.Thread(target=function.requestDomeAltAz, args=(10, 5))
+        with function.targetLock:
+            thread.start()
+            assert not called.wait(0.1)
+        assert called.wait(2)
+        thread.join(2)
 
 
 def test_resultCyclePointing_alert_status_1_98(function):

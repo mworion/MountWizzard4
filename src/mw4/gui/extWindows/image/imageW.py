@@ -390,9 +390,11 @@ class ImageWindow(MWidget):
         self.app.signals.ui.operationRunning.emit(OperationStatus.MODEL_SYNC)
         obs = self.app.dReg.mount.obsSite
         raJNow, decJNow = J2000ToJNow(ra, dec, obs.timeJD)
-        obs.setTargetRaDec(raJNow, decJNow)
+        with self.app.dReg.mount.instance.targetLock:
+            obs.setTargetRaDec(raJNow, decJNow)
+            suc = obs.syncPositionToTarget()
 
-        if obs.syncPositionToTarget():
+        if suc:
             t = "Successfully synced model in mount to coordinates"
             self.msg.emit(1, "Model", "Run", t)
         else:

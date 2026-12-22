@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import logging
+import threading
 from copy import copy
 from dataclasses import dataclass, field
 from mw4.base.appProtocol import AppProtocol
@@ -122,6 +123,8 @@ class MountDevice(QObject):
         self.verbose: bool = verbose
         self.loggingTrace: bool = False
         self.mountIsUp: bool = False
+        # the mount has one target only: hold the lock from setting it until it is used
+        self.targetLock = threading.RLock()
         self.signals = MountSignals()
         self.firmware = Firmware(self)
         self.setting = Setting(self)
@@ -146,8 +149,7 @@ class MountDevice(QObject):
         self.workerTrajectory: Worker | None = None
         self.statusAlert, self.statusSlew = False, False
 
-        self.settlingWait = QTimer(self)
-        self.settlingWait.setSingleShot(True)
+        self.settlingWait = QTimer(self, singleShot=True)
         self.settlingWait.timeout.connect(self.waitAfterSettlingAndEmit)
         self.signals.mountIsUp.connect(self.startupMountData)
         self.connectTimers()
@@ -468,9 +470,20 @@ class MountDevice(QObject):
         pierside = self.obsSite.pierside
         return self.geometry.calcTransformationMatrices(ha, dec, lat, pierside)
 
-    def calcMountAltAzToDomeAltAz(self, alt: float, az: float) -> tuple[Angle | None, Angle | None]:
-        suc = self.obsSite.setTargetAltAz(alt=Angle(degrees=alt), az=Angle(degrees=az))
+    def requestDomeAltAz(self, alt: float, az: float) -> tuple[Angle | None, Angle | None]:
+        """
+        Only the mount knows the pierside of a target. Therefore this call blocks
+        and changes the target in the mount. Use it in workers only.
+        """
+        obsSite = copy(self.obsSite)
+        with self.targetLock:
+            suc = obsSite.setTargetAltAz(alt=Angle(degrees=alt), az=Angle(degrees=az))
         if not suc:
             return None, None
-        alt, az, _, _, _ = self.calcTransformationMatricesTarget()
-        return alt, az
+        domeAlt, domeAz, _, _, _ = self.geometry.calcTransformationMatrices(
+            obsSite.haJNowTarget,
+            obsSite.decJNowTarget,
+            obsSite.location.latitude,
+            obsSite.piersideTarget,
+        )
+        return domeAlt, domeAz

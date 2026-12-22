@@ -554,8 +554,8 @@ class Data:
         return
 
     @staticmethod
-    def sortDomeAz():
-        return
+    def getSortedByDomeAz(points, stopEvent):
+        return points
 
     @staticmethod
     def sortAz():

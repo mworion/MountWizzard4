@@ -1,6 +1,7 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
+from mw4.base.operationStatus import OperationStatus
 from mw4.base.tpool import Worker, setupWorker, startWorker
 from mw4.gui.mainWaddon.tabAddon import TabAddon
 from mw4.gui.utilities.nativeQt.qtFileDialog import MWFileDialog
@@ -14,6 +15,7 @@ from PySide6.QtCore import QSignalBlocker, Slot
 from skyfield.api import Angle
 from skyfield.timelib import Time
 from skyfield.toposlib import GeographicPosition
+from threading import Event
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
@@ -66,6 +68,9 @@ class BuildPoints(TabAddon):
         self.simbadDec: Angle = Angle(degrees=0)
         self.workerGenerateDSO: Worker = setupWorker(self.runnerGenerateDSO)
         self.workerGenerateDSO.signals.error.connect(self.handleDSOGenerationError)
+        self.workerSortDomeAz: Worker = setupWorker(self.runnerSortDomeAz)
+        self.stopSortDomeAz = Event()
+        self.sortDomeAzPending: bool = False
         self.dsoGenerationParams: tuple[Angle, Angle, Time, GeographicPosition] | None = None
         self.dsoGenerationTarget = 0
         self.dsoGenerationSamples = 0
@@ -393,15 +398,67 @@ class BuildPoints(TabAddon):
             value = int(self.ui.safetyMarginValue.value())
             self.app.buildPoint.deleteCloseHorizonLine(value)
 
+    def shutdown(self) -> None:
+        self.stopSortDomeAz.set()
+
+    def runnerSortDomeAz(
+        self, points: list[list[float]]
+    ) -> tuple[list[list[float]], list[list[float]] | None]:
+        return points, self.app.buildPoint.getSortedByDomeAz(points, self.stopSortDomeAz)
+
+    def startSortDomeAz(self) -> None:
+        if self.workerSortDomeAz.locked:
+            self.sortDomeAzPending = True
+            return
+        self.stopSortDomeAz.clear()
+        # a model run must not start with points which are not sorted yet
+        self.ui.runModel.setEnabled(False)
+        startWorker(
+            self.workerSortDomeAz,
+            self.app.threadPool,
+            self.runnerSortDomeAz,
+            [list(point) for point in self.app.buildPoint.buildP],
+            resultMethod=self.storeSortDomeAz,
+            finishedMethod=self.finishSortDomeAz,
+        )
+
+    @Slot(object)
+    def storeSortDomeAz(self, result: tuple[list[list[float]], list[list[float]] | None]) -> None:
+        points, pointsSorted = result
+        isModelRunning = self.app.statusOperationRunning == OperationStatus.MODEL_BATCH
+        if pointsSorted is None or self.stopSortDomeAz.is_set() or isModelRunning:
+            return
+        if self.app.buildPoint.buildP != points:
+            return
+        self.app.buildPoint.buildP = pointsSorted
+        if self.ui.avoidFlip.isChecked():
+            self.app.buildPoint.sortActualPierside()
+        self.app.signals.hemisphere.redrawHemisphere.emit()
+        self.app.signals.hemisphere.drawBuildPoints.emit()
+
+    @Slot()
+    def finishSortDomeAz(self) -> None:
+        if self.workerSortDomeAz.locked:
+            return
+        if self.sortDomeAzPending:
+            self.sortDomeAzPending = False
+            self.startSortDomeAz()
+            return
+        isModelRunning = self.app.statusOperationRunning == OperationStatus.MODEL_BATCH
+        self.ui.runModel.setEnabled(not isModelRunning)
+
     def autoSortPoints(self) -> None:
+        # a sorting which is still running belongs to outdated points or settings
+        self.stopSortDomeAz.set()
+        self.sortDomeAzPending = False
         if self.ui.sortALT.isChecked():
             self.app.buildPoint.sortAlt()
         if self.ui.sortAZ.isChecked():
             self.app.buildPoint.sortAz()
-        if self.ui.sortDomeAZ.isChecked() and bool(self.app.dReg.dome.stat):
-            self.app.buildPoint.sortDomeAz()
         if self.ui.avoidFlip.isChecked():
             self.app.buildPoint.sortActualPierside()
+        if self.ui.sortDomeAZ.isChecked() and bool(self.app.dReg.dome.stat):
+            self.startSortDomeAz()
 
     @Slot()
     def buildPointsChanged(self) -> None:

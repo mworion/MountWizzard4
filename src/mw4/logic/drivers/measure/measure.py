@@ -9,7 +9,6 @@ from mw4.base.signalsDevices import Signals
 from mw4.logic.drivers.measure.measureAddOns import measure
 from mw4.logic.drivers.measure.measureCSV import MeasureDataCSV
 from mw4.logic.drivers.measure.measureRaw import MeasureDataRaw
-from PySide6.QtCore import QMutex
 from typing import Any
 
 
@@ -25,7 +24,6 @@ class MeasureData:
         self.signals = Signals()
         self.shorteningStart: bool = True
         self.data: dict[str, Any] = {}
-        self.mutexMeasure: QMutex = QMutex()
         self.measuredDevices: dict[str, Any] = {}
         self.framework: str = ""
         self.run: dict[str, FrameworkDriver] = {
@@ -73,15 +71,13 @@ class MeasureData:
             self.data[item] = np.split(self.data[item], 2)[1]
 
     def measureTask(self) -> None:
-        if not self.mutexMeasure.tryLock():
-            return
         self.checkStart()
         self.checkSize()
         timeStamp = self.app.dReg.mount.obsSite.timeJD.utc_datetime().replace(tzinfo=None)
-        self.data["time"] = np.append(self.data["time"], np.datetime64(timeStamp))
-        for device in self.measuredDevices:
-            for source in measure[device]:
-                value = self.measuredDevices[device].data.get(source, 0)
-                item = f"{device}-{source}"
-                self.data[item] = np.append(self.data[item], value)
-        self.mutexMeasure.unlock()
+        # read all values first, so an error cannot leave series of different length
+        sample: dict[str, Any] = {"time": np.datetime64(timeStamp)}
+        for name, device in self.measuredDevices.items():
+            for source in measure[name]:
+                sample[f"{name}-{source}"] = device.data.get(source, 0)
+        for item, value in sample.items():
+            self.data[item] = np.append(self.data[item], value)

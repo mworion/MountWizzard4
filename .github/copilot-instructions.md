@@ -124,6 +124,8 @@ def test_myFunction(app):
 - `mountcontrol/mountCommands.py` holds the mount command table and its analysis as functions
   without state. Add a new mount command once to `COMMANDS` with its `Reply` type. `Connection`
   and `MountLink` both use it; `mountLink.py` must not import `connection.py`.
+- The mount has only one target. Code that sets a target and then uses it (slew, sync) must hold
+  `dReg.mount.instance.targetLock` for the whole sequence, because workers may set targets as well.
 - For the GUI, PySide6 is used.
 - All longer-running calculations must be separated into workers of the main
   threadPool.

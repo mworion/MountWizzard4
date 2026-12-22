@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import numpy as np
+import threading
 from dataclasses import dataclass, field
 from packaging.version import Version
 from PySide6.QtCore import QObject, Signal
@@ -474,6 +475,7 @@ class Mount(QObject):
         self.framework = "mountcontrol"
         self.config = DeviceConfigMount()
         self.mountIsUp = False
+        self.targetLock = threading.RLock()
 
         class FrameworkConfig:
             config = DeviceConfigMount()
@@ -517,8 +519,8 @@ class Mount(QObject):
         return
 
     @staticmethod
-    def calcMountAltAzToDomeAltAz():
-        return
+    def requestDomeAltAz(alt, az):
+        return None, None
 
     @staticmethod
     def calcTransformationMatricesActual():

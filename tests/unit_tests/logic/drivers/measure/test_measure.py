@@ -7,7 +7,6 @@ from mw4.base.deviceEntry import DeviceEntry
 from mw4.logic.drivers.measure.measure import MeasureData
 from mw4.logic.drivers.measure.measureCSV import MeasureDataCSV
 from mw4.logic.drivers.measure.measureRaw import MeasureDataRaw
-from PySide6.QtCore import QMutex
 from unittest import mock
 
 
@@ -19,7 +18,6 @@ class Data:
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
     func = MeasureData(app=makeApp())
-    func.mutexMeasure = QMutex()
     yield func
 
 
@@ -30,7 +28,6 @@ def resetMeasureState(function, measureDataCSV):
     function.measuredDevices.clear()
     function.framework = "raw"
     function.MAXSIZE = 48 * 60 * 60
-    function.mutexMeasure = QMutex()
 
     csv, _app, parent, data = measureDataCSV
     data.clear()
@@ -132,10 +129,19 @@ def test_checkSize_2(function):
     function.checkSize()
 
 
-def test_measureTask_1(function):
-    function.mutexMeasure.lock()
+def test_measureTask_continuesAfterError(function):
+    broken = mock.Mock()
+    broken.data.get.side_effect = [RuntimeError("test")]
+    function.measuredDevices = {"directWeather": broken}
+    function.clearData()
+    with pytest.raises(RuntimeError):
+        function.measureTask()
+    assert {len(series) for series in function.data.values()} == {0}
+
+    broken.data.get.side_effect = None
+    broken.data.get.return_value = 1
     function.measureTask()
-    function.mutexMeasure.unlock()
+    assert {len(series) for series in function.data.values()} == {1}
 
 
 def test_measureTask_2(function):

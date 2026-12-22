@@ -1,25 +1,25 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, commit `b9491ed68` (branch `reviewed`)
+- Updated: 2026-12-22, `main` at commit `ed38230fe` plus uncommitted changes for E-1, E-3 and S-3
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**15 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
+**17 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
 reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
-should. The layer rules hold without exceptions.
+should. The layer rules hold without exceptions. The work up to `ed38230fe` is merged to `main`, and
+`main` is green again.
 
-The open work is inside the application. The most important points are the blocking mount access when
-sorting by dome azimuth (E-1), a likely error in the model retry logic (S-3), and mount data that is
-copied by hand-written name lists (S-2).
+The open work is inside the application. The most important points are mount data that is copied by
+hand-written name lists (S-2) and untyped data in the model run (S-3) and the device registry (S-1).
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
 | Simplicity | Good | Good | Typing code of `DeviceRegistry` (S-1), field lists (S-2) |
 | Readability | Good | Good | Untyped model run data (S-3) |
-| Effective code | Good | Good | Blocking mount I/O in the GUI thread (E-1) |
+| Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | `Any` weakens the typed device access (S-1, P-5) |
 | Testability | Fair | Fair | About 27 % of the tests check nothing explicitly (T-2) |
@@ -35,17 +35,17 @@ Local checks ran on macOS with Python 3.14.
 | `ruff check src tests` | 1 error | Pass |
 | `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 51 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5435 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5445 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
 |---|---:|---:|
-| Functions | 2216 | 2226 |
+| Functions | 2216 | 2232 |
 | Functions with incomplete annotations | 29 | 28 |
 | Functions longer than 50 lines | 7 | 7 |
-| Lines using `Any` | 421 | 415 |
-| Lines using `dict[str, Any]` | 93 | 90 |
-| Lines using `self.app.` | 919 | 914 |
+| Lines using `Any` | 421 | 416 |
+| Lines using `dict[str, Any]` | 93 | 91 |
+| Lines using `self.app.` | 919 | 925 |
 
 All 37 skipped tests have an explicit reason: Windows or Linux is needed, or (4 tests) the color
 handling in `setupColorData` has to be fixed first.
@@ -68,16 +68,23 @@ handling in `setupColorData` has to be fixed first.
 | S-6 | Three parallel command tables | One table with a `Reply` type | `4058b3815` |
 | P-4 | Type stubs were installed for users | Moved to the `dev` group | `b9491ed68` |
 | T-1 | 48 blocks in 45 files turned broken fixtures into skipped tests | Removed, broken fixtures fail | `b9491ed68` |
+| E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | uncommitted |
+| E-3 | An exception locked the measurement mutex forever | Mutex removed, values are read before appending | uncommitted |
 | T-5 | Failures in Windows-only tests stayed unnoticed | Solved by CI-1 | `03340783f` |
 
 Corrected on the way: the remote commands "boot mount" and "shutdown mount" raised a `KeyError` since
 2026-06-09. They work again through `gui/utilities/mountPower.py`. Only the unit tests cover this; it
 was not tested with a real mount.
 
+The decision for E-1 was to keep asking the mount, because only the mount knows the pierside. The target
+in the mount itself is therefore still changed while sorting. If the connection is lost, the points
+now stay unsorted; before, they were all removed.
+
 ### CI status
 
-All five workflows passed for commit `b9491ed68`: unit tests on Ubuntu, Windows and macOS, the install
-tests and the PyPI tests.
+All workflows passed on `main` for commit `ed38230fe`: unit tests on Ubuntu, Windows and macOS, the
+install tests, the PyPI tests and the documentation. The changes for E-1, E-3 and S-3 are not part of
+this commit. They passed all local checks only.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -85,8 +92,8 @@ for untracked files before each commit avoids this.
 
 Still open:
 
-- The new nightly job has not run yet. Scheduled jobs use the default branch, so it starts after the
-  merge to `main`.
+- The new nightly job is on `main` now, but has not run yet. The next scheduled run is at 03:00 UTC.
+  The green nightly runs up to 2026-12-22 still belong to the old, empty job.
 - `tasks.py` keeps its own widget list, while the packaging workflow reads all `.ui` files.
 
 ## 4. Architecture
@@ -137,9 +144,8 @@ first step, add a test that compares the lists with the attributes changed by th
 `modelBuildData` is `dict[str, dict[str, Any]]` with more than 20 keys, filled in several steps.
 Control flow also depends on text: `message.startswith("Slew not possible")` decides about retries.
 
-This hides a likely bug: in `checkRetryNeeded` (`modelRun.py:271`), a point that cannot be reached has
-`success = False`, so the method returns "retry needed". `generateRunIterator` then excludes exactly
-these points. If no other point failed, the retry list is empty. Found by reading, not reproduced.
+The retry error caused by this is corrected: if only unreachable points were left, an empty retry pass
+was started. It had no further effect. Both methods now use `canBeRetried`, but still compare text.
 
 **Action:** add a `ModelPoint` dataclass and a status enum in `modelTypes.py`. Convert to a
 dictionary only when saving. `ModelRunConfig` already shows the right style.
@@ -159,16 +165,6 @@ dictionary only when saving. `ModelRunConfig` already shows the right style.
 - Broad `except Exception` is limited to driver and worker boundaries.
 - No use of `os.path`, `shell=True` or disabled TLS verification was found.
 
-### E-1 Sorting by dome azimuth blocks the GUI (High)
-
-`BuildPoint.sortDomeAz` calls `calcMountAltAzToDomeAltAz` for every point. Despite its name, this
-method sends `setTargetAltAz` to the mount and waits for the reply. The call comes directly from the
-GUI thread. With many points or a slow link the window freezes, and the target coordinates in the
-mount are changed.
-
-**Action:** run the sorting in a worker (`runnerSortDomeAz`) and rename the method so that the mount
-access is visible. Check whether the geometry can be calculated locally without a target command.
-
 ### E-2 Measurement data is copied on every sample (Medium)
 
 `MeasureData.measureTask` calls `np.append` once per second for every channel. Each call copies the
@@ -176,12 +172,6 @@ complete array, which can grow to 172,800 values. The effect was not measured.
 
 **Action:** use preallocated arrays with a write index, or a `deque(maxlen=...)` that is converted
 only for plotting.
-
-### E-3 The measurement mutex has no visible purpose (Low)
-
-`mutexMeasure` is only used inside `measureTask`, which is called by a Qt timer. If an exception
-occurs, the mutex stays locked and recording stops without a message. Remove it, or use
-`try`/`finally` if a second thread is planned.
 
 ## 7. Pythonic style
 
@@ -210,7 +200,7 @@ Possible improvements:
 
 ### T-2 Many tests have no explicit check (High)
 
-A syntax scan found 1417 of 5153 test functions (27 %) without `assert`, `raises`, `warns` or
+A syntax scan found 1414 of 5159 test functions (27 %) without `assert`, `raises`, `warns` or
 `waitSignal`. Some are useful smoke tests, and helper functions may contain checks, so the number is
 approximate. They still produce coverage without confirming behavior, which makes the 100 %
 figure look stronger than it is.
@@ -222,7 +212,7 @@ figure look stronger than it is.
 
 About 2300 tests end with a number, such as `test_genBuildFile_4`. A failure does not tell what is
 broken. Use names such as `test_genBuildFile_keepsHorizonPoints`, and merge similar cases with
-`pytest.mark.parametrize`, which is used only 85 times.
+`pytest.mark.parametrize`, which is used only 87 times.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -241,7 +231,8 @@ The nightly job selects its test by file name and does not need them.
   1.2 GB. Smaller or generated FITS files would speed up every checkout.
 - `finals.data`, `finals2000A.all` and `watney-solve-config.yml` appear as untracked files below
   `tests/work`. Add them to `.gitignore` if they are generated.
-- There is no Dependabot or similar configuration, although many dependencies are pinned exactly.
+- Dependabot reports updates for `/doc` only (#427 is open). There is no configuration for the
+  application itself, although many dependencies are pinned exactly.
 
 ## 10. Roadmap
 
@@ -249,17 +240,26 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Merge `reviewed` to `main`, check the first nightly run | Small | `main` is green again |
-| 2 | S-3 (retry logic only), E-3 | Small | Likely error clarified, recording cannot stop silently |
-| 3 | E-1 | Medium | No GUI blocking, target of the mount stays unchanged |
-| 4 | S-2 | Medium | No mount value can be forgotten |
-| 5 | S-3 (`ModelPoint`), S-1 | Large | Typed core data |
-| 6 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
-| 7 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 8 | Smaller FITS test files, Dependabot | Optional | Faster checkout, visible updates |
+| 1 | Commit E-1, E-3 and S-3, check CI on all platforms | Small | The changes are tested on Windows and Ubuntu |
+| 2 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
+| 3 | S-2 | Medium | No mount value can be forgotten |
+| 4 | S-3 (`ModelPoint`, status enum), S-1 | Large | Typed core data |
+| 5 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
+| 6 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 7 | Smaller FITS test files, Dependabot for the application, decide on #427 | Optional | Faster checkout, visible updates |
 
-Step 2 starts with a test that reproduces the retry case. Step 3 needs a decision first: calculate the
-geometry locally, or keep the mount access and move it to a worker.
+### Tests with a real mount (step 2)
+
+1. Sort by dome azimuth with many points: the window stays usable, the order is correct.
+2. Slew, park and sync an image while sorting is running: the mount moves to the right position.
+3. Lose the connection while sorting: the points stay in the list.
+4. Send the remote commands "boot mount" and "shutdown mount".
+
+### Completed roadmap steps
+
+- CI reliable, coverage gate active, `reviewed` merged to `main`
+- Retry logic (S-3, first part) and measurement mutex (E-3)
+- Sorting by dome azimuth in a worker (E-1)
 
 ## 11. Status of the review from 2026-12-01
 
@@ -278,4 +278,4 @@ geometry locally, or keep the mount access and move it to a worker.
 - Findings are based on static checks, local test runs, selected core modules and CI logs. Not every
   source file was read line by line.
 - Runtime behavior with a real mount, ASCOM or INDI devices was not tested.
-- E-1, E-2 and the retry error in S-3 come from reading the code. They were not measured or reproduced.
+- E-2 comes from reading the code and was not measured. E-1 was tested with simulated mount replies only.

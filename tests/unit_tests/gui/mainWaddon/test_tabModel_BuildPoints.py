@@ -4,13 +4,16 @@
 
 import pytest
 from astroquery.simbad import Simbad
+from mw4.base.operationStatus import OperationStatus
 from mw4.gui.mainWaddon.tabModel_BuildPoints import BuildPoints
 from mw4.gui.utilities.nativeQt.qtFileDialog import MWFileDialog
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
 from mw4.logic.controllers.model.buildpointsSupport import MAX_ITERATIONS
 from pathlib import Path
+from PySide6.QtCore import QCoreApplication
 from skyfield.api import Angle
+from threading import Event, current_thread
 from unittest import mock
 
 
@@ -609,13 +612,89 @@ def test_autoSortPoints_3(function):
     function.autoSortPoints()
 
 
-def test_autoSortPoints_4(function):
-    function.app.dReg.d["dome"].stat = True
-    function.app.buildPoint.buildP = [[10, 20, 1]]
+@pytest.fixture
+def domeSort(function):
     function.ui.sortDomeAZ.setChecked(True)
-    with mock.patch.object(function.app.buildPoint, "sortDomeAz") as mockSort:
-        function.autoSortPoints()
-        mockSort.assert_called_once()
+    function.app.dReg.d["dome"].stat = True
+    function.app.buildPoint.buildP = [[10, 20, 0], [30, 200, 0]]
+    yield function
+    function.shutdown()
+    function.app.threadPool.waitForDone(5000)
+    QCoreApplication.processEvents()
+    function.app.dReg.d["dome"].stat = None
+    function.app.statusOperationRunning = OperationStatus.IDLE
+    function.ui.runModel.setEnabled(True)
+
+
+def test_sortDomeAz_runsInWorker(domeSort, qtbot):
+    release = Event()
+    threads = []
+
+    def getSorted(points, stopEvent):
+        threads.append(current_thread())
+        release.wait(5)
+        return points[::-1]
+
+    with mock.patch.object(domeSort.app.buildPoint, "getSortedByDomeAz", side_effect=getSorted):
+        domeSort.autoSortPoints()
+        assert not domeSort.ui.runModel.isEnabled()
+        assert domeSort.app.buildPoint.buildP == [[10, 20, 0], [30, 200, 0]]
+        release.set()
+        qtbot.waitUntil(domeSort.ui.runModel.isEnabled, timeout=5000)
+    assert domeSort.app.buildPoint.buildP == [[30, 200, 0], [10, 20, 0]]
+    assert threads[0] is not current_thread()
+
+
+def test_sortDomeAz_restartsWithNewPoints(domeSort, qtbot):
+    release = Event()
+    calls = []
+
+    def getSorted(points, stopEvent):
+        calls.append(points)
+        release.wait(5)
+        return points[::-1]
+
+    with mock.patch.object(domeSort.app.buildPoint, "getSortedByDomeAz", side_effect=getSorted):
+        domeSort.autoSortPoints()
+        qtbot.waitUntil(lambda: len(calls) == 1, timeout=5000)
+        domeSort.app.buildPoint.buildP = [[50, 60, 0], [70, 80, 0]]
+        domeSort.autoSortPoints()
+        release.set()
+        qtbot.waitUntil(domeSort.ui.runModel.isEnabled, timeout=5000)
+    assert len(calls) == 2
+    assert domeSort.app.buildPoint.buildP == [[70, 80, 0], [50, 60, 0]]
+
+
+def test_storeSortDomeAz_groupsByPierside(domeSort):
+    points = domeSort.app.buildPoint.buildP
+    domeSort.stopSortDomeAz.clear()
+    domeSort.ui.avoidFlip.setChecked(True)
+    with mock.patch.object(domeSort.app.buildPoint, "sortActualPierside") as sortPierside:
+        domeSort.storeSortDomeAz((points, points[::-1]))
+    sortPierside.assert_called_once()
+
+
+@pytest.mark.parametrize("reason", ["noResult", "stopped", "modelRuns", "pointsChanged"])
+def test_storeSortDomeAz_ignoresOutdatedResult(domeSort, reason):
+    points = [[10, 20, 0], [30, 200, 0]]
+    result = None if reason == "noResult" else points[::-1]
+    domeSort.stopSortDomeAz.clear()
+    if reason == "stopped":
+        domeSort.shutdown()
+    elif reason == "modelRuns":
+        domeSort.app.statusOperationRunning = OperationStatus.MODEL_BATCH
+    elif reason == "pointsChanged":
+        domeSort.app.buildPoint.buildP = [[1, 2, 0]]
+    before = list(domeSort.app.buildPoint.buildP)
+    domeSort.storeSortDomeAz((points, result))
+    assert domeSort.app.buildPoint.buildP == before
+
+
+def test_finishSortDomeAz_ignoredWhenAlreadyRestarted(domeSort):
+    domeSort.ui.runModel.setEnabled(False)
+    with mock.patch.object(domeSort.workerSortDomeAz, "locked", True):
+        domeSort.finishSortDomeAz()
+    assert not domeSort.ui.runModel.isEnabled()
 
 
 def test_buildPointsChanged(function):
@@ -756,16 +835,6 @@ def test_genBuildFile_loadFails(function):
     ):
         function.genBuildFile()
         mockMsg.emit.assert_called_once()
-
-
-def test_autoSortPoints_dome_active(function):
-    function.app.dReg.d["dome"].stat = True
-    function.ui.sortDomeAZ.setChecked(True)
-    with mock.patch.object(function.app.buildPoint, "sortDomeAz") as mockSort:
-        function.autoSortPoints()
-        mockSort.assert_called_once()
-    function.app.dReg.d["dome"].stat = None
-    function.ui.sortDomeAZ.setChecked(False)
 
 
 def test_genBuildDSO_iteration_exhausted(function, qapp):

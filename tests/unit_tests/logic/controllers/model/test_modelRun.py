@@ -579,6 +579,15 @@ def test_checkRetryNeeded_2(function):
     assert function.checkRetryNeeded()
 
 
+def test_checkRetryNeeded_onlyUnreachablePointsLeft(function):
+    function.modelBuildData = {
+        "image-000": {"success": True, "message": ""},
+        "image-001": {"success": False, "message": "Slew not possible - limits ?"},
+    }
+    function.modelRunList = list(function.modelBuildData)
+    assert not function.checkRetryNeeded()
+
+
 def test_checkModelFinished_1(function):
     function.modelBuildData = {
         "image-000": {"processed": True},

@@ -11,6 +11,7 @@ import skyfield.api
 from mw4.logic.controllers.model.buildpoints import BuildPoint, HaDecToAltAz
 from pathlib import Path
 from skyfield.api import Angle, wgs84
+from threading import Event
 from unittest import mock
 
 
@@ -374,20 +375,38 @@ def test_sortAz_1(function):
     assert function.buildP[3] == [10, 10, 1]
 
 
-def test_sortDomeAz_1(function):
-    function.buildP = [[10, 10, 1]]
-    with mock.patch.object(
-        function.app.mount, "calcMountAltAzToDomeAltAz", return_value=(10, Angle(degrees=350))
+def test_getSortedByDomeAz_sortsAndDropsRejectedPoints(function):
+    points = [[10, 10, 1], [20, 20, 1], [30, 30, 1], [40, 40, 1]]
+    replies = [
+        (None, Angle(degrees=100)),
+        (None, None),
+        (None, Angle(degrees=350)),
+        (None, Angle(degrees=200)),
+    ]
+    mount = function.app.dReg.mount.instance
+    with (
+        mock.patch.object(mount, "mountIsUp", True),
+        mock.patch.object(mount, "requestDomeAltAz", side_effect=replies),
     ):
-        function.sortDomeAz()
+        result = function.getSortedByDomeAz(points, Event())
+    assert result == [[30, 30, 0], [40, 40, 0], [10, 10, 0]]
 
 
-def test_sortDomeAz_2(function):
-    function.buildP = [[10, 10, 1]]
-    with mock.patch.object(
-        function.app.mount, "calcMountAltAzToDomeAltAz", return_value=(10, None)
+def test_getSortedByDomeAz_stopped(function):
+    stopEvent = Event()
+    stopEvent.set()
+    with mock.patch.object(function.app.dReg.mount.instance, "requestDomeAltAz") as request:
+        assert function.getSortedByDomeAz([[10, 10, 1]], stopEvent) is None
+    request.assert_not_called()
+
+
+def test_getSortedByDomeAz_connectionLost(function):
+    mount = function.app.dReg.mount.instance
+    with (
+        mock.patch.object(mount, "mountIsUp", False),
+        mock.patch.object(mount, "requestDomeAltAz", return_value=(None, None)),
     ):
-        function.sortDomeAz()
+        assert function.getSortedByDomeAz([[10, 10, 1]], Event()) is None
 
 
 def test_sortAlt_1(function):
@@ -1193,23 +1212,6 @@ def test_loadHorizonP_with_txt_extension(function):
     suc = function.loadHorizonP(fileName)
     assert suc
     assert len(function.horizonP) == 3
-
-
-def test_sortDomeAz_multiple_points(function):
-    """Test sortDomeAz with multiple points returning angles"""
-    function.buildP = [[10, 10, 1], [20, 20, 1], [30, 30, 1]]
-    angle1 = Angle(degrees=350)
-    angle2 = Angle(degrees=200)
-    angle3 = Angle(degrees=100)
-
-    with mock.patch.object(
-        function.app.mount,
-        "calcMountAltAzToDomeAltAz",
-        side_effect=[(None, angle1), (None, angle2), (None, angle3)],
-    ):
-        function.sortDomeAz()
-        # Should be sorted by dome azimuth descending
-        assert len(function.buildP) == 3
 
 
 def test_sortActualPierside_preserves_coordinates(function):

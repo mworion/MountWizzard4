@@ -123,7 +123,14 @@ class ModelData(QObject):
         self.domeSlewed = False
         self.slewPending = False
         self.statusSlew.emit([nextKey, altitude.degrees, azimuth.degrees])
-        if not mount.obsSite.setTargetAltAz(altitude, azimuth):
+        with mount.instance.targetLock:
+            canSlew = mount.obsSite.setTargetAltAz(altitude, azimuth)
+            if canSlew:
+                self.slewPending = True
+                if dome.stat:
+                    dome.instance.slewDome(azimuth=azimuth.degrees)
+                mount.obsSite.startSlewing()
+        if not canSlew:
             result = {
                 "success": False,
                 "message": "Slew not possible - limits ?",
@@ -135,10 +142,6 @@ class ModelData(QObject):
             self.log.debug(t)
             return
 
-        self.slewPending = True
-        if dome.stat:
-            dome.instance.slewDome(azimuth=azimuth.degrees)
-        mount.obsSite.startSlewing()
         t = f"{'Start slew':15s}: {nextKey}, "
         t += f"ALT: {altitude.degrees:03.0f}, AZ: {azimuth.degrees:03.0f}"
         self.log.debug(t)
@@ -268,12 +271,12 @@ class ModelData(QObject):
             self.modelBuildData[imagePath.stem] = modelItem
             self.modelRunList.append(imagePath.stem)
 
+    def canBeRetried(self, key: str) -> bool:
+        item = self.modelBuildData[key]
+        return not item["success"] and not item["message"].startswith("Slew not possible")
+
     def checkRetryNeeded(self) -> bool:
-        retryNeeded = not all(
-            self.modelBuildData[key]["success"]
-            and not self.modelBuildData[key]["message"].startswith("Slew not possible")
-            for key in self.modelRunList
-        )
+        retryNeeded = any(self.canBeRetried(key) for key in self.modelRunList)
         t = "retry needed" if retryNeeded else "no retry needed"
         self.log.debug("Check retry    : Status: %s", t)
         return retryNeeded
@@ -282,13 +285,8 @@ class ModelData(QObject):
         return all(self.modelBuildData[key]["processed"] for key in self.modelRunList)
 
     def generateRunIterator(self) -> None:
-        nextList = []
         self.log.debug("Run retries    : Count: %1.0f", self.config.numberRetries)
-        for key in self.modelRunList:
-            if self.modelBuildData[key]["success"]:
-                continue
-            if not self.modelBuildData[key]["message"].startswith("Slew not possible"):
-                nextList.append(key)
+        nextList = [key for key in self.modelRunList if self.canBeRetried(key)]
         if self.config.retriesReverse and self.retries % 2 == 1:
             self.modelRunList = list(reversed(nextList))
         else:

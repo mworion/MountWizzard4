@@ -14,6 +14,7 @@ from skyfield import almanac
 from skyfield.api import Angle, Star, Timescale
 from skyfield.timelib import Time
 from skyfield.toposlib import GeographicPosition
+from threading import Event
 
 
 def HaDecToAltAz(ha: float, dec: float, lat: float) -> tuple[float, float]:
@@ -164,16 +165,20 @@ class BuildPoint:
     def sortAz(self) -> None:
         self._buildP = sorted(self._buildP, key=lambda x: -x[1])
 
-    def sortDomeAz(self) -> None:
+    def getSortedByDomeAz(
+        self, points: list[list[float]], stopEvent: Event
+    ) -> list[list[float]] | None:
+        mount = self.app.dReg.mount.instance
         pointsNew: list[list[float]] = []
-        for point in self._buildP:
-            alt = point[0]
-            az = point[1]
-            _, domeAz = self.app.dReg.mount.instance.calcMountAltAzToDomeAltAz(alt, az)
-            if domeAz is None:
-                continue
-            pointsNew.append([alt, az, self.app.buildPoint.UNPROCESSED, domeAz.degrees])
-        self._buildP = [p[0:3] for p in sorted(pointsNew, key=lambda x: -x[3])]
+        for alt, az, *_ in points:
+            if stopEvent.is_set():
+                return None
+            _, domeAz = mount.requestDomeAltAz(alt, az)
+            if not mount.mountIsUp:
+                return None
+            if domeAz is not None:
+                pointsNew.append([alt, az, self.UNPROCESSED, domeAz.degrees])
+        return [p[0:3] for p in sorted(pointsNew, key=lambda x: -x[3])]
 
     def sortAlt(self) -> None:
         self._buildP = sorted(self._buildP, key=lambda x: -x[0])

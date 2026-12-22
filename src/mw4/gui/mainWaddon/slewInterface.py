@@ -32,14 +32,13 @@ class SlewInterface:
         return suc
 
     def slewTargetAltAz(self, alt: Angle, az: Angle, slewType: str = "normal") -> bool:
-        suc = self.app.dReg.mount.obsSite.setTargetAltAz(alt, az)
-        if not suc:
-            t = f"Cannot slew to Az:[{az.degrees:3.1f}], Alt:[{alt.degrees:3.1f}]"
-            self.msg.emit(2, "Tools", "Slewing error", t)
-            return False
+        with self.app.dReg.mount.instance.targetLock:
+            if self.app.dReg.mount.obsSite.setTargetAltAz(alt, az):
+                return self.slewSelectedTargetWithDome(slewType=slewType)
 
-        suc = self.slewSelectedTargetWithDome(slewType=slewType)
-        return suc
+        t = f"Cannot slew to Az:[{az.degrees:3.1f}], Alt:[{alt.degrees:3.1f}]"
+        self.msg.emit(2, "Tools", "Slewing error", t)
+        return False
 
     def slewTargetRaDec(
         self, ra: Angle, dec: Angle, slewType: str = "normal", epoch: str = "J2000"
@@ -51,11 +50,11 @@ class SlewInterface:
             raJNow = ra
             decJNow = dec
 
-        suc = self.app.dReg.mount.obsSite.setTargetRaDec(raJNow, decJNow)
-        if not suc:
-            t = f"Cannot slew to RA:[{raJNow.hours:3.1f}], "
-            t += f"DEC:[{decJNow.degrees:3.1f}]"
-            self.msg.emit(2, "Tools", "Slewing error", t)
-            return False
+        with self.app.dReg.mount.instance.targetLock:
+            if self.app.dReg.mount.obsSite.setTargetRaDec(raJNow, decJNow):
+                return self.slewSelectedTargetWithDome(slewType=slewType)
 
-        return self.slewSelectedTargetWithDome(slewType=slewType)
+        t = f"Cannot slew to RA:[{raJNow.hours:3.1f}], "
+        t += f"DEC:[{decJNow.degrees:3.1f}]"
+        self.msg.emit(2, "Tools", "Slewing error", t)
+        return False

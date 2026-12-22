@@ -4,7 +4,7 @@
 import hid
 import logging
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import HasThreadPool
 from mw4.base.driverProtocol import FrameworkDriver
 from mw4.base.signalsDevices import Signals
@@ -15,12 +15,12 @@ from typing import Any
 
 @dataclass
 class DeviceConfigHidController:
-    deviceName: str = field(default="")
-    moveRaDec: bool = field(default=True)
-    moveAltAz: bool = field(default=True)
-    tracking: bool = field(default=True)
-    parkStop: bool = field(default=True)
-    dome: bool = field(default=True)
+    deviceName: str = ""
+    moveRaDec: bool = True
+    moveAltAz: bool = True
+    tracking: bool = True
+    parkStop: bool = True
+    dome: bool = True
 
 
 class HidControllerSignals(Signals):

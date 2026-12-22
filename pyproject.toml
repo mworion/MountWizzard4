@@ -187,13 +187,6 @@ filterwarnings = [
     "ignore::DeprecationWarning",
     "error::DeprecationWarning:mw4",
 ]
-markers = [
-    "slow: marks tests that are intentionally slow (deselect with -m 'not slow')",
-    "gui: marks tests that require a running Qt application",
-    "logic: marks tests for business-logic modules only",
-    "base: marks tests for base framework utilities",
-    "integration: marks tests requiring external resources or real file I/O",
-]
 
 [tool.coverage.run]
 branch = true

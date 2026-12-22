@@ -1,7 +1,7 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -11,7 +11,7 @@ class DeviceEntry[T]:
     instance: T
     deviceType: str | None
     isConfigurable: bool
-    stat: bool | None = field(default=None)
+    stat: bool | None = None
 
     def requireInstance(self) -> Any:
         if self.instance is None:

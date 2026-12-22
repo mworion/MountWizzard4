@@ -6,7 +6,7 @@ import re
 import requests
 import requests.auth
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import HasThreadPool
 from mw4.base.driverProtocol import FrameworkDriver
 from mw4.base.httpClient import safeRequest
@@ -18,10 +18,10 @@ from typing import Any
 
 @dataclass
 class DeviceConfigKMRelay:
-    deviceName: str = field(default="KMRelay")
-    hostAddress: str = field(default="")
-    user: str = field(default="")
-    password: str = field(default="")
+    deviceName: str = "KMRelay"
+    hostAddress: str = ""
+    user: str = ""
+    password: str = ""
 
 
 class RelaySignals(Signals):

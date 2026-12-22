@@ -107,5 +107,10 @@ venv.bak/
 /venv-313/
 /work/
 
+# written by the tests
+/tests/work/data/finals.data
+/tests/work/data/finals2000A.all
+/tests/work/temp/watney-solve-config.yml
+
 # JetBrains IDE
 .idea/

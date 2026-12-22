@@ -3,7 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from importlib.resources import as_file, files
 from mw4.base.appProtocol import AppProtocol
 from mw4.base.driverProtocol import FrameworkDriver
@@ -17,9 +17,9 @@ from typing import Any
 
 @dataclass
 class DeviceConfigSeeingWeather:
-    deviceName: str = field(default="Meteoblue")
-    apiKey: str = field(default="free")
-    hostAddress: str = field(default="my.meteoblue.com")
+    deviceName: str = "Meteoblue"
+    apiKey: str = "free"
+    hostAddress: str = "my.meteoblue.com"
 
 
 class SeeingWeatherSignals(Signals):

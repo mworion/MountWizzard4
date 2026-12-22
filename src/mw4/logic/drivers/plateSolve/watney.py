@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base import platformInfo
 from pathlib import Path
 from typing import Any, ClassVar
@@ -10,11 +10,11 @@ from typing import Any, ClassVar
 
 @dataclass
 class DeviceConfigWatney:
-    deviceName: str = field(default="")
-    searchRadius: int = field(default=20)
-    timeout: int = field(default=30)
-    appPath: str = field(default="")
-    indexPath: str = field(default="")
+    deviceName: str = ""
+    searchRadius: int = 20
+    timeout: int = 30
+    appPath: str = ""
+    indexPath: str = ""
 
 
 class Watney:

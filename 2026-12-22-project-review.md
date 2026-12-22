@@ -1,13 +1,13 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, `main` at commit `9d58d9718`
+- Updated: 2026-12-22, `main` at commit `9d58d9718` plus uncommitted changes for P-3 and T-6
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**19 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
+**21 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
 reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
 should. The layer rules hold without exceptions. All work up to `9d58d9718` is on `main`, and
 `main` is green again.
@@ -22,7 +22,7 @@ The open work is mainly the untyped data in the model run (S-3) and the quality 
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
 | Testability | Fair | Fair | About 27 % of the tests check nothing explicitly (T-2) |
-| CI | **Poor** | **Good** | First run of the new nightly job, duplicated widget list |
+| CI | **Poor** | **Good** | First run of the new nightly job |
 
 ## 2. Measured state
 
@@ -70,10 +70,12 @@ handling in `setupColorData` has to be fixed first.
 | S-6 | Three parallel command tables | One table with a `Reply` type | `4058b3815` |
 | S-1 | 22 overloads, and shortcuts that returned `Any` for all mount values | Overloads and nine shortcuts removed, `dReg.mount.instance` is type checked | `9d58d9718` |
 | S-2 | Three hand-written lists decided which polled mount values are kept | Frozen state objects, assigned in one step | `bd79e206a` |
+| P-3 | 67 times `field(default=x)` in dataclasses | Written as `= x` | uncommitted |
 | P-4 | Type stubs were installed for users | Moved to the `dev` group | `b9491ed68` |
 | T-1 | 48 blocks in 45 files turned broken fixtures into skipped tests | Removed, broken fixtures fail | `b9491ed68` |
 | E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | `a00af0d5a` |
 | E-3 | An exception locked the measurement mutex forever | Mutex removed, values are read before appending | `a00af0d5a` |
+| T-6 | Five pytest markers were defined but never used | Removed | uncommitted |
 | T-5 | Failures in Windows-only tests stayed unnoticed | Solved by CI-1 | `03340783f` |
 
 Corrected on the way: the remote commands "boot mount" and "shutdown mount" raised a `KeyError` since
@@ -98,7 +100,6 @@ Still open:
 
 - The new nightly job is on `main` now, but has not run yet. The next scheduled run is at 03:00 UTC.
   The green nightly runs up to 2026-12-22 still belong to the old, empty job.
-- `tasks.py` keeps its own widget list, while the packaging workflow reads all `.ui` files.
 
 ## 4. Architecture
 
@@ -166,7 +167,6 @@ Possible improvements:
   does not detect the current form, and the text is built even when debug logging is off.
 - **P-2 (Low):** iterate over `.items()` or `.values()` instead of keys followed by lookups, for
   example in `buildProgModel` and `generateRunIterator` in `modelRun.py`.
-- **P-3 (Low):** `field(default=x)` in dataclasses can be written as `= x`.
 - **P-5 (Medium):** 50 of the inline suppressions are `missing-attribute`. Reduce them step by step,
   and review the disabled error kinds in `[tool.pyrefly]` per package.
 
@@ -202,17 +202,10 @@ Most fixtures have module scope, as the project rules require. Tests change the 
 results can depend on the order. Keep module scope for expensive Qt windows, but consider function
 scope for pure logic classes. This would need a change of the project rule.
 
-### T-6 Unused markers (Low)
-
-`slow`, `gui`, `logic`, `base` and `integration` are defined but never used in any test. Remove them.
-The nightly job selects its test by file name and does not need them.
-
 ## 9. Repository hygiene
 
 - Test data takes about 91 MB, mostly four FITS files of 18 MB each. The local `.git` directory is
   1.2 GB. Smaller or generated FITS files would speed up every checkout.
-- `finals.data`, `finals2000A.all` and `watney-solve-config.yml` appear as untracked files below
-  `tests/work`. Add them to `.gitignore` if they are generated.
 - Dependabot reports updates for `/doc` only (#427 is merged). There is no configuration for the
   application itself, although many dependencies are pinned exactly.
 
@@ -224,13 +217,12 @@ Size describes the scope of the change, not a duration.
 |---|---|---|---|
 | 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
 | 2 | S-3 (`ModelPoint`, status enum) | Medium | Typed core data, no text comparison |
-| 3 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
-| 4 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
-| 5 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
-| 7 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
+| 3 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
+| 4 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 5 | Typed configuration with a schema version | Large | Defaults and migration in one place |
+| 6 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
-Steps 4 and 6 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
+Steps 3 and 5 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
 the eight stress test files. The October review reported failures
 in the stress tests with `AttributeError`; the current state of the other seven files is not known.
 
@@ -250,6 +242,8 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 - Sorting by dome azimuth in a worker (E-1)
 - State objects for polled mount values (S-2)
 - Typed device access without overloads (S-1)
+- Simple dataclass defaults (P-3) and unused test markers (T-6)
+- Widget list in `tasks.py` replaced by a search for `.ui` files, generated test files ignored by git
 
 ## 11. Status of the review from 2026-12-01
 

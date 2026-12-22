@@ -4,6 +4,7 @@
 import time
 from fabric import Connection
 from invoke import task
+from pathlib import Path
 
 #
 # defining all necessary virtual client login for building over all platforms
@@ -69,30 +70,10 @@ def update_builtins(c):
 @task
 def build_widgets(c):
     printMW("building widgets")
-    widgetDirIn = "./src_add/widgets/"
-    widgetDirOut = "./src/mw4/gui/widgets/"
-    widgets = [
-        "analyse",
-        "devicePopup",
-        "downloadPopup",
-        "hemisphere",
-        "image",
-        "keypad",
-        "main",
-        "measure",
-        "message",
-        "satelliteHor",
-        "satelliteMap",
-        "simulator",
-        "setting",
-        "video",
-        "uploadPopup",
-        "material",
-    ]
-    for widget in widgets:
-        nameIn = widgetDirIn + widget
-        nameOut = widgetDirOut + widget
-        runMW(c, f"uv run pyside6-uic {nameIn}.ui > {nameOut}_ui.py")
+    widgetDirOut = Path("src/mw4/gui/widgets")
+    for uiFile in sorted(Path("src_add/widgets").glob("*.ui")):
+        pyFile = widgetDirOut / f"{uiFile.stem}_ui.py"
+        runMW(c, f"uv run pyside6-uic {uiFile} -o {pyFile}")
     printMW("building widgets finished\n")
 
 

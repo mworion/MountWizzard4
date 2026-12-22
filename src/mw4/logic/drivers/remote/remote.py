@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import HasMessaging
 from mw4.base.driverProtocol import FrameworkDriver
 from mw4.base.signalsDevices import Signals
@@ -12,7 +12,7 @@ from typing import Any
 
 @dataclass
 class DeviceConfigRemote:
-    deviceName: str = field(default="TCP")
+    deviceName: str = "TCP"
 
 
 class Remote:

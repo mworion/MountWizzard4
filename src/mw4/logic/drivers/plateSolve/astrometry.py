@@ -3,7 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base import platformInfo
 from mw4.logic.fits.fitsFunction import getHintFromImageFile
 from mw4.mountcontrol.convertGui import convertToDMS, convertToHMS
@@ -13,12 +13,12 @@ from typing import Any, ClassVar
 
 @dataclass
 class DeviceConfigASTROMETRY:
-    deviceName: str = field(default="")
-    searchRadius: int = field(default=20)
-    timeout: int = field(default=30)
-    appPath: str = field(default="")
-    indexPath: str = field(default="")
-    apiKey: str = field(default="")
+    deviceName: str = ""
+    searchRadius: int = 20
+    timeout: int = 30
+    appPath: str = ""
+    indexPath: str = ""
+    apiKey: str = ""
 
 
 class Astrometry:

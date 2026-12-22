@@ -4,7 +4,7 @@
 import csv
 import logging
 import PySide6.QtCore
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import AppProtocol
 from pathlib import Path
 from typing import Any, ClassVar
@@ -12,8 +12,8 @@ from typing import Any, ClassVar
 
 @dataclass
 class DeviceConfigMeasureCSV:
-    deviceName: str = field(default="csv")
-    filePath: str = field(default="")
+    deviceName: str = "csv"
+    filePath: str = ""
 
 
 class MeasureDataCSV(PySide6.QtCore.QObject):

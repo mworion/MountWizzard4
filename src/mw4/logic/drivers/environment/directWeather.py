@@ -4,7 +4,7 @@
 import contextlib
 import logging
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import HasDevices
 from mw4.base.driverProtocol import FrameworkDriver
 from mw4.base.signalsDevices import Signals
@@ -14,7 +14,7 @@ from typing import Any
 
 @dataclass
 class DeviceConfigDirectWeather:
-    deviceName: str = field(default="On Mount")
+    deviceName: str = "On Mount"
 
 
 class DirectWeather:

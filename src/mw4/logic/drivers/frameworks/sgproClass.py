@@ -22,9 +22,9 @@ class CommandItem:
 
 @dataclass
 class DeviceConfigSGPro:
-    deviceName: str = field(default="")
-    hostAddress: str = field(default="127.0.0.1")
-    port: int = field(default=59590)
+    deviceName: str = ""
+    hostAddress: str = "127.0.0.1"
+    port: int = 59590
 
 
 class SGProClass(DriverData):

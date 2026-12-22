@@ -4,7 +4,7 @@
 import json
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base import platformInfo
 from mw4.base.tpool import Worker, startWorker
 from mw4.logic.drivers.frameworks.alpacaAscomCommon import AlpacaAscomCommon
@@ -17,7 +17,7 @@ if platformInfo.IS_WINDOWS:
 
 @dataclass
 class DeviceConfigAscom:
-    deviceName: str = field(default="")
+    deviceName: str = ""
 
 
 class AscomClass(AlpacaAscomCommon):

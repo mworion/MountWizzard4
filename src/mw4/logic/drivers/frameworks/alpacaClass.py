@@ -11,7 +11,7 @@ from alpaca.focuser import Focuser as AlpycaFocuser
 from alpaca.observingconditions import ObservingConditions as AlpycaObsConditions
 from alpaca.switch import Switch as AlpycaSwitch
 from alpaca.telescope import Telescope as AlpycaTelescope
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.tpool import Worker, startWorker
 from mw4.logic.drivers.frameworks.alpacaAscomCommon import AlpacaAscomCommon
 from typing import Any, ClassVar
@@ -19,13 +19,13 @@ from typing import Any, ClassVar
 
 @dataclass
 class DeviceConfigAlpaca:
-    deviceName: str = field(default="")
-    hostAddress: str = field(default="127.0.0.1")
-    port: int = field(default=11111)
-    protocol: str = field(default="http")
-    loadConfig: bool = field(default=False)
-    apiVersion: int = field(default=1)
-    number: int = field(default=0)
+    deviceName: str = ""
+    hostAddress: str = "127.0.0.1"
+    port: int = 11111
+    protocol: str = "http"
+    loadConfig: bool = False
+    apiVersion: int = 1
+    number: int = 0
 
 
 class AlpacaClass(AlpacaAscomCommon):

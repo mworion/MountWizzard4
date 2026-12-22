@@ -4,7 +4,7 @@
 import logging
 import threading
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.appProtocol import AppProtocol
 from mw4.base.driverProtocol import FrameworkDriver
 from mw4.base.tpool import Worker, startWorker
@@ -29,16 +29,16 @@ from typing import Any, Final
 
 @dataclass
 class DeviceConfigMount:
-    deviceName: str = field(default="10micron")
-    hostAddress: str = field(default="127.0.0.1")
-    port: int = field(default=3492)
-    MAC: str = field(default="00:00:00:00:00:00")
-    syncTimeNone: bool = field(default=True)
-    syncTimeCont: bool = field(default=False)
-    syncTimeNotTrack: bool = field(default=False)
-    wolAutomatic: bool = field(default=False)
-    wolBroadcast: str = field(default="255.255.255.255")
-    wolPort: int = field(default=9)
+    deviceName: str = "10micron"
+    hostAddress: str = "127.0.0.1"
+    port: int = 3492
+    MAC: str = "00:00:00:00:00:00"
+    syncTimeNone: bool = True
+    syncTimeCont: bool = False
+    syncTimeNotTrack: bool = False
+    wolAutomatic: bool = False
+    wolBroadcast: str = "255.255.255.255"
+    wolPort: int = 9
 
 
 class MountDevice(QObject):

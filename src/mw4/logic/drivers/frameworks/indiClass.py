@@ -4,7 +4,7 @@
 import asyncio
 import logging
 import queue
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from indipyclient.queclient import EventItem, QueClient, runqueclient
 from mw4.base.appProtocol import AppProtocol
 from mw4.base.tpool import Worker, startWorker
@@ -17,12 +17,12 @@ from typing import Any
 
 @dataclass
 class DeviceConfigIndi:
-    deviceName: str = field(default="")
-    hostAddress: str = field(default="127.0.0.1")
-    port: int = field(default=7624)
-    protocol: str = field(default="http")
-    loadConfig: bool = field(default=False)
-    showMessage: bool = field(default=False)
+    deviceName: str = ""
+    hostAddress: str = "127.0.0.1"
+    port: int = 7624
+    protocol: str = "http"
+    loadConfig: bool = False
+    showMessage: bool = False
 
 
 class IndiClass:

@@ -4,7 +4,7 @@
 import json
 import logging
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from mw4.base.httpClient import safeRequest
 from mw4.base.tpool import Worker, startWorker
 from pathlib import Path
@@ -14,9 +14,9 @@ from typing import Any
 
 @dataclass
 class DeviceConfigOnlineWeather:
-    deviceName: str = field(default="OnlineWeather")
-    hostAddress: str = field(default="")
-    apiKey: str = field(default="")
+    deviceName: str = "OnlineWeather"
+    hostAddress: str = ""
+    apiKey: str = ""
 
 
 class SensorWeatherOnline(QObject):

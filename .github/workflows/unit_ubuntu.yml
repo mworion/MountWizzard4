@@ -23,24 +23,19 @@ concurrency:
 on:
   push:
     # Run this action on the trigger event when specific files are touched
-    paths:
+    paths: &paths
       - 'src/mw4/**'
+      - 'tests/conftest.py'
+      - 'tests/testData/**'
       - 'tests/unit_tests/**'
       - 'pyproject.toml'
+      - 'uv.lock'
       - '.github/workflows/unit_ubuntu.yml'
-      - '.github/actions/install_ubuntu_head/action.yml'
-      - '.github/actions/build_package_uv/action.yml'
       - '.github/actions/setup_test/action.yml'
+  pull_request:
+    paths: *paths
 
 jobs:
-  build_package:
-    runs-on: ubuntu-24.04
-
-    steps:
-      - uses: actions/checkout@v6
-      - name: build package
-        uses: ./.github/actions/build_package_uv
-
   lint:
     runs-on: ubuntu-24.04
 
@@ -54,87 +49,26 @@ jobs:
           uv run ruff check src tests
           uv run pyrefly check
           uv run lint-imports
-        
-  run_tests_ubuntu_0:
-    needs: build_package
-    runs-on: ubuntu-24.04
-    env:
-      QT_QPA_PLATFORM: offscreen
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/base
-          uv run pytest tests/unit_tests/logic/*
-          uv run pytest tests/unit_tests/mountcontrol
-          uv run pytest tests/unit_tests/gui/utilities
-          uv run pytest tests/unit_tests/gui/styles
-        
-  run_tests_ubuntu_1:
-    needs: build_package
-    runs-on: ubuntu-24.04
-    env:
-      QT_QPA_PLATFORM: offscreen
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/extWindows/video
-          uv run pytest tests/unit_tests/gui/extWindows/image
-          uv run pytest tests/unit_tests/gui/extWindows/hemisphere
-          uv run pytest tests/unit_tests/gui/extWindows/simulator
 
-  run_tests_ubuntu_2:
-    needs: build_package
+  run_tests_ubuntu:
     runs-on: ubuntu-24.04
     env:
       QT_QPA_PLATFORM: offscreen
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/mainWaddon
-          uv run pytest tests/unit_tests/gui/extWindows
-          uv run pytest tests/unit_tests/gui/mainWindow
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: '3.12'
+            cov: ''
+          # enforces fail_under from pyproject.toml
+          - python-version: '3.14'
+            cov: '--cov'
 
-  run_tests_ubuntu_3:
-    needs: build_package
-    runs-on: ubuntu-24.04
-    env:
-      QT_QPA_PLATFORM: offscreen
-    
     steps:
       - uses: actions/checkout@v6
-      - name: install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
       - name: install package
         uses: ./.github/actions/setup_test
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/test_mainApp.py
-          uv run pytest tests/unit_tests/test_cli.py
-          uv run pytest tests/unit_tests/test_loader.py
-          uv run pytest tests/unit_tests/test___main__.py
+        run: uv run pytest tests/unit_tests ${{ matrix.cov }}

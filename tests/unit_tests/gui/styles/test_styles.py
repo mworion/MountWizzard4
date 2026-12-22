@@ -4,6 +4,7 @@
 
 import hashlib
 import json
+import os
 import pytest
 import re
 from importlib.resources import files
@@ -240,7 +241,7 @@ def test_renderedStyleMatchesGolden(function):
         function.transparency = float(transparency)
         with patchPlatform(system):
             rendered = function.renderStyle(function.styleTemplate())
-        rendered = rendered.replace(iconDir, "<ICON>")
+        rendered = rendered.replace(f"{iconDir}{os.sep}", "<ICON>/")
         assert hashlib.sha256(rendered.encode()).hexdigest() == digest, key
     function.colorSet = 0
     function.transparency = 1.0

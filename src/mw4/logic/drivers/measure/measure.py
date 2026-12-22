@@ -63,8 +63,8 @@ class MeasureData:
     def checkStart(self) -> None:
         if self.shorteningStart and len(self.data["time"]) > 2:
             self.shorteningStart = False
-            for measure in self.data:
-                self.data[measure] = np.delete(self.data[measure], range(2))
+            for item in self.data:
+                self.data[item] = np.delete(self.data[item], range(2))
 
     def checkSize(self) -> None:
         if len(self.data["time"]) < self.MAXSIZE:

@@ -6,6 +6,7 @@ import logging
 import os
 import pytest
 import runpy
+from logging.handlers import RotatingFileHandler
 from mw4.base import loggerMW
 from mw4.base.loggerMW import LoggerWriter, setupLogging
 from pathlib import Path
@@ -13,18 +14,23 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 
+def removeLogFiles():
+    # Windows cannot delete a log file as long as a handler keeps it open
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, RotatingFileHandler):
+            root.removeHandler(handler)
+            handler.close()
+    for logFile in Path("./log").glob("*.log"):
+        logFile.unlink()
+
+
 @pytest.fixture
 def clean_log_directory():
     """Fixture to ensure the log directory is clean before each test."""
-    log_dir = Path("./log")
-    if log_dir.exists():
-        for log_file in log_dir.glob("*.log"):
-            log_file.unlink()
+    removeLogFiles()
     yield
-    # Cleanup after test
-    if log_dir.exists():
-        for log_file in log_dir.glob("*.log"):
-            log_file.unlink()
+    removeLogFiles()
 
 
 def test_set_defaults_noop():

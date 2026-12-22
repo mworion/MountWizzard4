@@ -15,144 +15,40 @@
 #
 ###########################################################
 name: unit_win
-
 concurrency:
   group: "${{ github.ref }}-${{ github.workflow }}"
   cancel-in-progress: true
 
-env:
-  cov: '--cov --cov-append --cov-config=pyproject.toml --cov-fail-under=0 --cov-report xml:coverage.xml'
-
 on:
   push:
     # Run this action on the trigger event when specific files are touched
-    paths:
+    paths: &paths
       - 'src/mw4/**'
+      - 'tests/conftest.py'
+      - 'tests/testData/**'
       - 'tests/unit_tests/**'
       - 'pyproject.toml'
+      - 'uv.lock'
       - '.github/workflows/unit_win.yml'
-      - '.github/actions/build_package_uv/action.yml'
       - '.github/actions/setup_test/action.yml'
-      - '.github/actions/setup_test_cov/action.yml'
+  pull_request:
+    paths: *paths
 
 jobs:
-  build_package:
-    runs-on: 'ubuntu-latest'
-
-    steps:
-      - uses: actions/checkout@v6
-      - name: build package
-        uses: ./.github/actions/build_package_uv
-
-  run_tests_windows_0:
-    needs: build_package
-    runs-on: windows-latest
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test_cov
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/test_mainApp.py ${{env.cov}}
-          uv run pytest tests/unit_tests/test_cli.py ${{env.cov}}
-          uv run pytest tests/unit_tests/test_loader.py ${{env.cov}}
-          uv run pytest tests/unit_tests/test___main__.py ${{env.cov}}
-
-      - name: upload
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage.xml
-          flags: run_tests_windows_0
-          name: codecov-umbrella
-          env_vars: OS,PYTHON
-          override_branch: ${{env.branch}}
-  
-  run_tests_windows_1:
-    needs: build_package
-    runs-on: windows-latest
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test_cov
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/mainWindow ${{env.cov}}
-      - name: upload
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage.xml
-          flags: run_tests_windows_1
-          name: codecov-umbrella
-          env_vars: OS,PYTHON
-          override_branch: ${{env.branch}}
-
-  run_tests_windows_2:
-    needs: build_package
+  run_tests_windows:
     runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v6
       - name: install package
-        uses: ./.github/actions/setup_test_cov
+        uses: ./.github/actions/setup_test
+      # one single call: PowerShell only reports the exit code of the last command
       - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/base ${{env.cov}}
-          uv run pytest tests/unit_tests/logic ${{env.cov}}
-          uv run pytest tests/unit_tests/mountcontrol ${{env.cov}}
+        run: uv run pytest tests/unit_tests --cov --cov-fail-under=0 --cov-report xml:coverage.xml
       - name: upload
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.xml
-          flags: run_tests_windows_2
+          flags: run_tests_windows
           name: codecov-umbrella
-          env_vars: OS,PYTHON
-          override_branch: ${{env.branch}}
-
-  run_tests_windows_3:
-    needs: build_package
-    runs-on: windows-latest
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test_cov
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/extWindows ${{env.cov}}
-      - name: upload
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage.xml
-          flags: run_tests_windows_3
-          name: codecov-umbrella
-          env_vars: OS,PYTHON
-          override_branch: ${{env.branch}}
-
-  run_tests_windows_4:
-    needs: build_package
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test_cov
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/utilities ${{env.cov}}
-          uv run pytest tests/unit_tests/gui/styles ${{env.cov}}
-          uv run pytest tests/unit_tests/gui/mainWaddon ${{env.cov}}
-      - name: upload
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage.xml
-          flags: run_tests_windows_4
-          name: codecov-umbrella
-          env_vars: OS,PYTHON
-          override_branch: ${{env.branch}}

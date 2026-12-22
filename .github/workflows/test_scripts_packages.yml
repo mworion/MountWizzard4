@@ -22,13 +22,13 @@ concurrency:
 env:
   wid: 'src_add/widgets/'
   widDest: 'src/mw4/gui/widgets/'
-  uic: 'uv run pyside6-uic'
 
 on:
   push:
     paths:
       - 'pyproject.toml'
-      - 'support/**'
+      - 'uv.lock'
+      - 'src_add/widgets/**'
       - '.github/workflows/test_scripts_packages.yml'
 
 jobs:
@@ -45,23 +45,9 @@ jobs:
 
     - name: build_widgets_resource
       run: |
-        uv venv -p 3.14
-        uv pip install PySide6
-        ${{env.uic}} ${{env.wid}}devicePopup.ui -o ${{env.widDest}}devicePopup_ui.py
-        ${{env.uic}} ${{env.wid}}downloadPopup.ui -o ${{env.widDest}}downloadPopup_ui.py
-        ${{env.uic}} ${{env.wid}}uploadPopup.ui -o ${{env.widDest}}uploadPopup_ui.py
-        ${{env.uic}} ${{env.wid}}hemisphere.ui -o ${{env.widDest}}hemisphere_ui.py
-        ${{env.uic}} ${{env.wid}}image.ui -o ${{env.widDest}}image_ui.py
-        ${{env.uic}} ${{env.wid}}keypad.ui -o ${{env.widDest}}keypad_ui.py
-        ${{env.uic}} ${{env.wid}}main.ui -o ${{env.widDest}}main_ui.py
-        ${{env.uic}} ${{env.wid}}measure.ui -o ${{env.widDest}}measure_ui.py
-        ${{env.uic}} ${{env.wid}}message.ui -o ${{env.widDest}}message_ui.py
-        ${{env.uic}} ${{env.wid}}setting.ui -o ${{env.widDest}}setting_ui.py
-        ${{env.uic}} ${{env.wid}}satelliteHor.ui -o ${{env.widDest}}satelliteHor_ui.py
-        ${{env.uic}} ${{env.wid}}satelliteMap.ui -o ${{env.widDest}}satelliteMap_ui.py
-        ${{env.uic}} ${{env.wid}}analyse.ui -o ${{env.widDest}}analyse_ui.py
-        ${{env.uic}} ${{env.wid}}simulator.ui -o ${{env.widDest}}simulator_ui.py
-        ${{env.uic}} ${{env.wid}}material.ui -o ${{env.widDest}}material_ui.py
+        for ui in ${{env.wid}}*.ui; do
+          uv run pyside6-uic "$ui" -o "${{env.widDest}}$(basename "$ui" .ui)_ui.py"
+        done
 
     - name: build_package
       run: |
@@ -79,6 +65,7 @@ jobs:
     needs: [build_widgets_resource]
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       max-parallel: 4
       matrix:
         os: [windows-2022, windows-2025]
@@ -97,17 +84,21 @@ jobs:
           path: dist
           
       - name: MountWizzard4
-        continue-on-error: true
-        run: |                  
+        shell: bash
+        run: |
           uv venv -p ${{ matrix.python-version }}
           uv pip install dist/mountwizzard4.tar.gz
           uv run mw4 -t 1
 
 
+  # no checkout here: "uv run" would start the source tree instead of the package
   install_package_ubuntu:
     needs: [build_widgets_resource]
     runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
     strategy:
+      fail-fast: false
       max-parallel: 4
       matrix:
         os: [ubuntu-24.04, ubuntu-26.04]
@@ -119,12 +110,10 @@ jobs:
           name: dist
           path: dist
 
-      - uses: actions/checkout@v6
-
       - name: install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0 libva2 libva-drm2
 
       - name: install uv
         uses: astral-sh/setup-uv@v8.2.0
@@ -133,7 +122,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
   
       - name: MountWizzard4
-        continue-on-error: true
         run: |
           uv venv -p ${{ matrix.python-version }}
           uv pip install dist/mountwizzard4.tar.gz
@@ -144,6 +132,7 @@ jobs:
     needs: [build_widgets_resource]
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       max-parallel: 6
       matrix:
         os: [macos-15, macos-15-intel, macos-26]
@@ -162,9 +151,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           
       - name: MountWizzard4
-        continue-on-error: true
         run: |
           uv venv -p ${{ matrix.python-version }}
           uv pip install dist/mountwizzard4.tar.gz
           uv run mw4 -t 1
- 

@@ -19,79 +19,29 @@ name: unit_macOS
 concurrency:
   group: "${{ github.ref }}-${{ github.workflow }}"
   cancel-in-progress: true
-  
+
 on:
   push:
     # Run this action on the trigger event when specific files are touched
-    paths:
+    paths: &paths
       - 'src/mw4/**'
+      - 'tests/conftest.py'
+      - 'tests/testData/**'
       - 'tests/unit_tests/**'
       - 'pyproject.toml'
+      - 'uv.lock'
       - '.github/workflows/unit_macOS.yml'
-      - '.github/actions/build_package_uv/action.yml'
       - '.github/actions/setup_test/action.yml'
+  pull_request:
+    paths: *paths
 
 jobs:
-  build_package:
-    runs-on: 'ubuntu-latest'
-
-    steps:
-      - uses: actions/checkout@v6
-      - name: build package
-        uses: ./.github/actions/build_package_uv
-
-  run_tests_macos_0:
-    needs: build_package
+  run_tests_macos:
     runs-on: macos-15
-    
+
     steps:
       - uses: actions/checkout@v6
       - name: install package
         uses: ./.github/actions/setup_test
       - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/base
-          uv run pytest tests/unit_tests/logic
-          uv run pytest tests/unit_tests/mountcontrol
-          uv run pytest tests/unit_tests/gui/utilities
-          uv run pytest tests/unit_tests/gui/styles
-
-  run_tests_macos_1:
-    needs: build_package
-    runs-on: macos-15
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/extWindows
-
-  run_tests_macos_2:
-    needs: build_package
-    runs-on: macos-15
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/gui/mainWaddon
-          uv run pytest tests/unit_tests/gui/mainWindow
-
-  run_tests_macos_3:
-    needs: build_package
-    runs-on: macos-15
-    
-    steps:
-      - uses: actions/checkout@v6
-      - name: install package
-        uses: ./.github/actions/setup_test
-      - name: running_unit_tests
-        run: |
-          uv run pytest tests/unit_tests/test_mainApp.py
-          uv run pytest tests/unit_tests/test_cli.py
-          uv run pytest tests/unit_tests/test_loader.py
-          uv run pytest tests/unit_tests/test___main__.py
+        run: uv run pytest tests/unit_tests

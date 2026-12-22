@@ -254,6 +254,13 @@ def test_handleDeviceConnect_fail(function):
     assert function.deviceConnected is False
 
 
+def test_handleDeviceConnect_stopsAfterMaxRetries(function):
+    function.setDeviceProp = mock.MagicMock()
+    with mock.patch.object(function, "retries", function.MAX_RETRIES):
+        function.handleDeviceConnect()
+    function.setDeviceProp.assert_not_called()
+
+
 def test_handleDeviceConnect_success(function):
     # arrange — reset signal mock, restore original getDeviceProp
     function.signals.reset_mock()

@@ -15,16 +15,28 @@
 #
 ###########################################################
 name: setup test
-description: download package install and install test environment
+description: install system libraries (Linux), uv and the locked test environment
+
+inputs:
+  python-version:
+    description: python version used for the environment
+    default: '3.14'
 
 runs:
   using: 'composite'
   steps:
+    - name: install system dependencies
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0 libva2 libva-drm2
+      shell: bash
+
     - name: install uv
       uses: astral-sh/setup-uv@v8.2.0
       with:
         enable-cache: true
-        python-version: '3.14'
+        python-version: ${{ inputs.python-version }}
 
     - name: install package
       run: |

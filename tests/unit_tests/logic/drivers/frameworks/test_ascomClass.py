@@ -6,7 +6,6 @@ import pytest
 import queue
 import subprocess
 import threading
-import time
 from mw4.base import platformInfo
 from mw4.base.signalsDevices import Signals
 from mw4.logic.drivers.frameworks.alpacaAscomCommon import CommandItem
@@ -200,37 +199,6 @@ def test_processCommandQueue_queueEmpty(function):
         function.processCommandQueue()
 
 
-def test_connectDevice_allFail(function):
-    with (
-        mock.patch.object(time, "sleep"),
-        mock.patch.object(function, "setDeviceProp"),
-        mock.patch.object(function, "getDeviceProp", return_value=False),
-    ):
-        result = function.connectDevice()
-    assert not result
-    assert not function.deviceConnected
-
-
-def test_connectDevice_firstSuccess(function):
-    with (
-        mock.patch.object(function, "setDeviceProp"),
-        mock.patch.object(function, "getDeviceProp", return_value=True),
-    ):
-        result = function.connectDevice()
-    assert result
-
-
-def test_connectDevice_retriesThenSuccess(function):
-    responses = [False, False, True]
-    with (
-        mock.patch.object(time, "sleep"),
-        mock.patch.object(function, "setDeviceProp"),
-        mock.patch.object(function, "getDeviceProp", side_effect=responses),
-    ):
-        result = function.connectDevice()
-    assert result
-
-
 def test_getInitialConfig(function):
     with mock.patch.object(function, "getAndStoreDeviceProp") as m:
         function.getInitialConfig()
@@ -242,14 +210,18 @@ def test_pollData(function):
 
 
 def test_handleDeviceConnect_fail(function):
-    with mock.patch.object(function, "connectDevice", return_value=False):
+    with (
+        mock.patch.object(function, "setDeviceProp"),
+        mock.patch.object(function, "getDeviceProp", return_value=False),
+    ):
         function.handleDeviceConnect()
     assert not function.deviceConnected
 
 
 def test_handleDeviceConnect_success(function):
     with (
-        mock.patch.object(function, "connectDevice", return_value=True),
+        mock.patch.object(function, "setDeviceProp"),
+        mock.patch.object(function, "getDeviceProp", return_value=True),
         mock.patch.object(function, "getInitialConfig") as m,
     ):
         function.handleDeviceConnect()

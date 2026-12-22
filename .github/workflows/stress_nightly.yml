@@ -11,18 +11,17 @@ on:
 jobs:
   run_stress_tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       QT_QPA_PLATFORM: offscreen
 
     steps:
       - uses: actions/checkout@v6
-      - name: install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libpulse0
       - name: install package
         uses: ./.github/actions/setup_test
       - name: running_stress_tests
-        run: |
-          # 
-          # uv run pytest tests/stress_tests -m "slow and integration"
+        env:
+          N_CYCLES: '20'
+          MW4_TEST_MOUNT: ''
+          MW4_TEST_HEADLESS: '1'
+        run: uv run pytest tests/stress_tests/test_loader_subprocess.py

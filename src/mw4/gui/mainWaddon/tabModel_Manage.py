@@ -107,7 +107,7 @@ class ModelManage(TabAddon):
 
     @Slot()
     def showModelPosition(self) -> None:
-        model = self.app.dReg.mount.model
+        model = self.app.dReg.mount.instance.model
         if not model.numberStars or not model.starList:
             self.ui.modelPositions.p[0].clear()
             return
@@ -128,12 +128,14 @@ class ModelManage(TabAddon):
             reverse=True,
             tip="PointNo: {data[0]}\nErrorRMS: {data[1]:0.1f}".format,
         )
-        self.ui.modelPositions.plotLoc(self.app.dReg.mount.obsSite.location.latitude.degrees)
+        self.ui.modelPositions.plotLoc(
+            self.app.dReg.mount.instance.obsSite.location.latitude.degrees
+        )
         self.ui.modelPositions.scatterItem.sigClicked.connect(self.pointClicked)
 
     @Slot()
     def showErrorAscending(self) -> None:
-        model = self.app.dReg.mount.model
+        model = self.app.dReg.mount.instance.model
         error = np.array([star.errorRMS for star in model.starList])
         if len(error) == 0:
             self.ui.errorAscending.p[0].clear()
@@ -149,7 +151,7 @@ class ModelManage(TabAddon):
 
     @Slot()
     def showErrorDistribution(self) -> None:
-        model = self.app.dReg.mount.model
+        model = self.app.dReg.mount.instance.model
         error = np.array([x.errorRMS for x in model.starList])
         if len(error) == 0:
             self.ui.errorDistribution.p[0].clear()
@@ -184,7 +186,7 @@ class ModelManage(TabAddon):
             self.msg.emit(2, "Model", "Manage error", "No model name selected")
             return
         modelName = self.ui.nameList.currentItem().text()
-        if not self.app.dReg.mount.model.loadName(modelName):
+        if not self.app.dReg.mount.instance.model.loadName(modelName):
             self.msg.emit(2, "Model", "Manage error", f"Model load failed: {modelName}")
             return
         self.msg.emit(0, "Model", "Manage", f"Model loaded: {modelName}")
@@ -196,7 +198,7 @@ class ModelManage(TabAddon):
             self.msg.emit(2, "Model", "Manage error", "No model name given")
             return
 
-        if not self.app.dReg.mount.model.storeName(modelName):
+        if not self.app.dReg.mount.instance.model.storeName(modelName):
             self.msg.emit(2, "Model", "Manage error", f"Model cannot be saved {modelName}")
             return
         self.msg.emit(0, "Model", "Manage", f"Model saved: {modelName}")
@@ -213,7 +215,7 @@ class ModelManage(TabAddon):
         ):
             return
 
-        if not self.app.dReg.mount.model.deleteName(modelName):
+        if not self.app.dReg.mount.instance.model.deleteName(modelName):
             self.msg.emit(2, "Model", "Manage error", f"Model cannot be deleted {modelName}")
             return
         self.msg.emit(0, "Model", "Manage", f"Model deleted: {modelName}")
@@ -229,7 +231,7 @@ class ModelManage(TabAddon):
         self.app.dReg.mount.instance.signals.getModelDone.disconnect(self.clearRefreshModel)
         self.msg.emit(0, "Model", "Manage", "Model data refreshed")
         self.fittedModelPath, pointsOut = findFittingModel(
-            self.app.dReg.mount.model, self.app.mwGlob["modelDir"]
+            self.app.dReg.mount.instance.model, self.app.mwGlob["modelDir"]
         )
         if not self.fittedModelPath.is_file():
             self.ui.originalModel.setText("No fitting model file found")
@@ -239,7 +241,7 @@ class ModelManage(TabAddon):
                 self.fittedModelPath,
                 self.app.mwGlob["modelDir"],
                 pointsOut,
-                self.app.dReg.mount.model,
+                self.app.dReg.mount.instance.model,
             )
         if self.fittedModelPath.is_file():
             self.msg.emit(0, "Model", "Manage", f"Found: {self.fittedModelPath.stem}")
@@ -261,14 +263,14 @@ class ModelManage(TabAddon):
     def clearModel(self) -> None:
         if not MWMessageDialog.question(self.mainW, "Clear model", "Clear actual alignment model"):
             return
-        if not self.app.dReg.mount.model.clearModel():
+        if not self.app.dReg.mount.instance.model.clearModel():
             self.msg.emit(2, "Model", "Manage error", "Actual model cannot be cleared")
             return
         self.msg.emit(0, "Model", "Manage", "Actual model cleared")
         self.refreshModel()
 
     def deleteWorstPoint(self) -> None:
-        model = self.app.dReg.mount.model
+        model = self.app.dReg.mount.instance.model
         if not model.numberStars:
             return
         result = deleteWorstStar(model)
@@ -351,13 +353,13 @@ class ModelManage(TabAddon):
             return
 
         index = points[0].data()[0]
-        error = self.app.dReg.mount.model.starList[index].errorRMS
+        error = self.app.dReg.mount.instance.model.starList[index].errorRMS
         text = f"Do you want to delete \npoint {index:3.0f}"
         text += f"\nRMS of {error:5.1f} arcsec"
 
         if not MWMessageDialog.question(self.mainW, "Deleting point", text):
             return
-        if not self.app.dReg.mount.model.deletePoint(index):
+        if not self.app.dReg.mount.instance.model.deletePoint(index):
             self.msg.emit(2, "Model", "Manage error", f"Point {index:3.0f} cannot be deleted")
             return
 

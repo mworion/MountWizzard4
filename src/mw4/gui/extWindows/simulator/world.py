@@ -24,9 +24,9 @@ class SimulatorWorld(QObject):
         """
         :return:
         """
-        north = self.app.dReg.mount.geometry.offNorth * 1000
-        east = self.app.dReg.mount.geometry.offEast * 1000
-        vertical = self.app.dReg.mount.geometry.offVert * 1000
+        north = self.app.dReg.mount.instance.geometry.offNorth * 1000
+        east = self.app.dReg.mount.instance.geometry.offEast * 1000
+        vertical = self.app.dReg.mount.instance.geometry.offVert * 1000
         scale = (960 + vertical) / 960
 
         translation = QVector3D(north, -east, 0)

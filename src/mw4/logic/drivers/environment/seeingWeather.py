@@ -35,7 +35,7 @@ class SeeingWeather(QObject):
         self.app = app
         self.threadPool = app.threadPool
         self.signals = SeeingWeatherSignals()
-        self.location = self.app.dReg.mount.location
+        self.location = self.app.dReg.mount.instance.obsSite.location
         self.b: str = ""
         self.framework: str = ""
         self.run: dict[str, FrameworkDriver] = {"seeing": self}
@@ -97,7 +97,7 @@ class SeeingWeather(QObject):
         filePath = self.app.mwGlob["dataDir"] / fileName
         if not filePath.is_file():
             return True
-        ageData = self.app.dReg.mount.obsSite.loader.days_old(fileName)
+        ageData = self.app.dReg.mount.instance.obsSite.loader.days_old(fileName)
         return not ageData < hours / 24
 
     def getSeeingData(self, url: Path) -> None:

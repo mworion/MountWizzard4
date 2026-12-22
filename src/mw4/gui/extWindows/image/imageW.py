@@ -267,7 +267,7 @@ class ImageWindow(MWidget):
         if not self.app.dReg.camera.stat:
             self.msg.emit(2, "Image", "Error", "No camera connected")
             return False
-        timeString = self.app.dReg.mount.obsSite.timeJD.utc_strftime("%Y-%m-%d-%H-%M-%S")
+        timeString = self.app.dReg.mount.instance.obsSite.timeJD.utc_strftime("%Y-%m-%d-%H-%M-%S")
         if self.ui.timeTagImage.isChecked():
             self.imageFileName = self.app.mwGlob["imageDir"] / (timeString + "-exposure.fits")
         else:
@@ -388,7 +388,7 @@ class ImageWindow(MWidget):
 
         ra, dec = getCoordinatesFromHeader(getImageHeader(self.imageFileName))
         self.app.signals.ui.operationRunning.emit(OperationStatus.MODEL_SYNC)
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         raJNow, decJNow = J2000ToJNow(ra, dec, obs.timeJD)
         with self.app.dReg.mount.instance.targetLock:
             obs.setTargetRaDec(raJNow, decJNow)

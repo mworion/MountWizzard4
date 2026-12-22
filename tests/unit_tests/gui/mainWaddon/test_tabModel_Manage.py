@@ -356,7 +356,10 @@ def test_clearRefreshModel_withPointsToRemove(function):
     ):
         function.clearRefreshModel()
     writeOptimized.assert_called_once_with(
-        fittedModelPath, function.app.mwGlob["modelDir"], pointsOut, function.app.dReg.mount.model
+        fittedModelPath,
+        function.app.mwGlob["modelDir"],
+        pointsOut,
+        function.app.dReg.mount.instance.model,
     )
     assert function.fittedModelPath == optimizedModelPath
     sendAnalyse.assert_called_once()

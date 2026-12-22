@@ -102,7 +102,7 @@ def test_reloadDeltaT(function, success):
         "mw4.gui.mainWaddon.tabTools_IERSTime.reloadDeltaT", return_value=success
     ) as reload:
         assert function.runnerReloadDeltaT() is success
-        reload.assert_called_once_with(function.app.dReg.mount.obsSite)
+        reload.assert_called_once_with(function.app.dReg.mount.instance.obsSite)
 
 
 def test_loadTimeDataFromSourceURLs_1(function):

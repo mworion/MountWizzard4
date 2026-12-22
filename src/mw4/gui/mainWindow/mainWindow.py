@@ -221,7 +221,7 @@ class MainWindow(MWidget):
     @Slot()
     def setEnvironDeviceStats(self) -> None:
         isManual = self.ui.refracManual.isChecked()
-        if self.app.dReg.mount.setting.statusRefraction != 1:
+        if self.app.dReg.mount.instance.setting.statusRefraction != 1:
             self.app.dReg.setStat("refraction", None)
             self.ui.refractionConnected.setText("Refraction")
         elif isManual:
@@ -283,8 +283,8 @@ class MainWindow(MWidget):
 
     @Slot()
     def updateTwilightAndDisk(self) -> None:
-        f = dark_twilight_day(self.app.ephemeris, self.app.dReg.mount.location)
-        self.twilightText = TWILIGHTS[int(f(self.app.dReg.mount.obsSite.ts.now()))]
+        f = dark_twilight_day(self.app.ephemeris, self.app.dReg.mount.instance.obsSite.location)
+        self.twilightText = TWILIGHTS[int(f(self.app.dReg.mount.instance.obsSite.ts.now()))]
         diskUsage = shutil.disk_usage(self.app.mwGlob["workDir"])
         self.diskFreePct = int(diskUsage[2] / diskUsage[0] * 100)
 
@@ -299,7 +299,7 @@ class MainWindow(MWidget):
     @Slot(ObsSite)
     def updateStatusGUI(self, obs: ObsSite) -> None:
         self.ui.mountText.setText(obs.statusText())
-        obsSite = self.app.dReg.mount.obsSite
+        obsSite = self.app.dReg.mount.instance.obsSite
         statusFlags = (
             (self.ui.tracking, obsSite.isTracking),
             (self.ui.park, obsSite.isParked),

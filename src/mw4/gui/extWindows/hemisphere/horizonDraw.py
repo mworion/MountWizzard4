@@ -169,13 +169,15 @@ class HorizonDraw(MWidget):
 
     def addActualPosition(self) -> None:
         vb = self.ui.horizon.p[0].getViewBox()
-        az = self.app.dReg.mount.obsSite.Az
-        alt = self.app.dReg.mount.obsSite.Alt
+        az = self.app.dReg.mount.instance.obsSite.Az
+        alt = self.app.dReg.mount.instance.obsSite.Alt
         az = az.degrees
         alt = alt.degrees
-        index = vb.getNearestPointIndex(QPointF(az, alt))
+        # pyrefly: ignore[bad-argument-type]
+        point = QPointF(az, alt)
+        index = vb.getNearestPointIndex(point)
         if index is not None:
-            vb.addUpdate(index, QPointF(az, alt))
+            vb.addUpdate(index, point)
 
     def prepareView(self) -> None:
         plotItem = self.ui.horizon.p[0]
@@ -201,7 +203,7 @@ class HorizonDraw(MWidget):
 
     @Slot()
     def drawPointer(self) -> None:
-        obsSite = self.app.dReg.mount.obsSite
+        obsSite = self.app.dReg.mount.instance.obsSite
         alt = obsSite.Alt.degrees
         az = obsSite.Az.degrees
         self.pointerHor.setData(x=[az], y=[alt])

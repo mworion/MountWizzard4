@@ -14,8 +14,8 @@ class SlewInterface:
         self.msg = parent.msg
 
     def slewSelectedTargetWithDome(self, slewType: str = "normal") -> bool:
-        azimuthT = self.app.dReg.mount.obsSite.AzTarget
-        altitudeT = self.app.dReg.mount.obsSite.AltTarget
+        azimuthT = self.app.dReg.mount.instance.obsSite.AzTarget
+        altitudeT = self.app.dReg.mount.instance.obsSite.AltTarget
 
         if self.app.dReg.dome.stat:
             delta = self.app.dReg.dome.instance.slewDome(altitudeT.degrees, azimuthT.degrees)
@@ -24,7 +24,7 @@ class SlewInterface:
             text += f", az: {azimuthT.degrees:3.1f} delta: {delta:3.1f}"
             self.app.signals.ui.msg.emit(0, "Tools", "Slewing dome", text)
 
-        suc = self.app.dReg.mount.obsSite.startSlewing(slewType=slewType)
+        suc = self.app.dReg.mount.instance.obsSite.startSlewing(slewType=slewType)
         if suc:
             self.msg.emit(0, "Tools", "Slewing mount", "Slew to target")
         else:
@@ -33,7 +33,7 @@ class SlewInterface:
 
     def slewTargetAltAz(self, alt: Angle, az: Angle, slewType: str = "normal") -> bool:
         with self.app.dReg.mount.instance.targetLock:
-            if self.app.dReg.mount.obsSite.setTargetAltAz(alt, az):
+            if self.app.dReg.mount.instance.obsSite.setTargetAltAz(alt, az):
                 return self.slewSelectedTargetWithDome(slewType=slewType)
 
         t = f"Cannot slew to Az:[{az.degrees:3.1f}], Alt:[{alt.degrees:3.1f}]"
@@ -43,7 +43,7 @@ class SlewInterface:
     def slewTargetRaDec(
         self, ra: Angle, dec: Angle, slewType: str = "normal", epoch: str = "J2000"
     ) -> bool:
-        timeJD = self.app.dReg.mount.obsSite.timeJD
+        timeJD = self.app.dReg.mount.instance.obsSite.timeJD
         if epoch == "J2000":
             raJNow, decJNow = J2000ToJNow(ra, dec, timeJD)
         else:
@@ -51,7 +51,7 @@ class SlewInterface:
             decJNow = dec
 
         with self.app.dReg.mount.instance.targetLock:
-            if self.app.dReg.mount.obsSite.setTargetRaDec(raJNow, decJNow):
+            if self.app.dReg.mount.instance.obsSite.setTargetRaDec(raJNow, decJNow):
                 return self.slewSelectedTargetWithDome(slewType=slewType)
 
         t = f"Cannot slew to RA:[{raJNow.hours:3.1f}], "

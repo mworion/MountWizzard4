@@ -181,7 +181,7 @@ class Almanac(TabAddon):
     def calcTwilightData(
         self, ts: Timescale, location: GeographicPosition, tWinL: int, tWinH: int
     ) -> tuple[Any, Any]:
-        timeJD = self.app.dReg.mount.obsSite.timeJD
+        timeJD = self.app.dReg.mount.instance.obsSite.timeJD
         return calcTwilightData(self.app.ephemeris, ts, timeJD, location, tWinL, tWinH)
 
     def runnerCalcTwilightDataPlot(
@@ -191,13 +191,13 @@ class Almanac(TabAddon):
         return ts, t, e
 
     def showTwilightDataPlot(self) -> None:
-        location = self.app.dReg.mount.obsSite.location
+        location = self.app.dReg.mount.instance.obsSite.location
         if location is None:
             return
         timeWindow = TWILIGHT_PLOT_DAYS
         t = f"Twilight passes for: 6 months {self.app.timeMgr.timeZoneString()}"
         self.ui.almanacGroup.setTitle(t)
-        ts = self.app.dReg.mount.obsSite.ts
+        ts = self.app.dReg.mount.instance.obsSite.ts
         changeStyleDynamic(self.ui.almanacGroup, "run", "true")
         self.workerCalcTwilightDataPlot = startWorker(
             self.workerCalcTwilightDataPlot,
@@ -210,11 +210,11 @@ class Almanac(TabAddon):
         )
 
     def showTwilightDataList(self) -> None:
-        location = self.app.dReg.mount.obsSite.location
+        location = self.app.dReg.mount.instance.obsSite.location
         if location is None:
             return
 
-        ts = self.app.dReg.mount.obsSite.ts
+        ts = self.app.dReg.mount.instance.obsSite.ts
         result = self.calcTwilightData(ts, location, 0, 1)
         self.twilightTime, self.twilightEvents = result
         self.listTwilightData(
@@ -223,7 +223,7 @@ class Almanac(TabAddon):
         )
 
     def calcMoonPhase(self) -> MoonPhaseData:
-        obsSite = self.app.dReg.mount.obsSite
+        obsSite = self.app.dReg.mount.instance.obsSite
         return calcMoonPhase(self.app.ephemeris, obsSite.ts, obsSite.timeJD, obsSite.location)
 
     def generateMoonMask(self, pixmap: QPixmap, mpDegree: float) -> QPixmap:

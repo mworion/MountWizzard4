@@ -93,7 +93,7 @@ class SettMount(QObject):
 
     @Slot(object)
     def setMountCapabilities(self, firmware: Firmware) -> None:
-        self.ui.GroupWOL.setEnabled(self.app.dReg.mount.firmware.isHW2012())
+        self.ui.GroupWOL.setEnabled(self.app.dReg.mount.instance.firmware.isHW2012())
 
     def mountBoot(self) -> None:
         bootMount(self.app)

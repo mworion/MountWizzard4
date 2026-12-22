@@ -71,7 +71,7 @@ class EnvironSeeing(TabAddon):
         self.ui.seeing.setVisible(False)
 
     def addSkyfieldTimeObject(self, data: dict) -> None:
-        ts = self.app.dReg.mount.obsSite.ts
+        ts = self.app.dReg.mount.instance.obsSite.ts
         data["time"] = []
 
         # external meteoblue data; keep the tolerant truncation
@@ -140,7 +140,7 @@ class EnvironSeeing(TabAddon):
         if "hourly" not in self.app.dReg.seeingWeather.data:
             return
         self.ui.seeingGroup.setTitle("Seeing data " + self.app.timeMgr.timeZoneString())
-        ts = self.app.dReg.mount.obsSite.ts
+        ts = self.app.dReg.mount.instance.obsSite.ts
         seeTab = self.ui.seeing
         data = self.app.dReg.seeingWeather.data["hourly"]
         self.addSkyfieldTimeObject(data)

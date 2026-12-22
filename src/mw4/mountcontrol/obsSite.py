@@ -77,7 +77,7 @@ class ObsSite(ObsSiteCommands):
         self.parent = parent
         self.pathToData = parent.pathToData
         self.verbose = verbose
-        self.loader: Loader | None = None
+        self.loader: Loader = load
         self.flipped: bool = False
         self._location: GeographicPosition = wgs84.latlon(
             latitude_degrees=0, longitude_degrees=0, elevation_m=0

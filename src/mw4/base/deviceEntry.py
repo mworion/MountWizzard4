@@ -23,52 +23,13 @@ class DeviceEntry[T]:
         return self.requireInstance().signals
 
     @property
-    def data(self) -> Any:
+    def data(self) -> dict[str, Any]:
         return self.requireInstance().data
 
     @property
-    def run(self) -> Any:
+    def run(self) -> dict[str, Any]:
         return self.requireInstance().run
 
     @property
-    def framework(self) -> Any:
+    def framework(self) -> str:
         return self.requireInstance().framework
-
-    @property
-    def obsSite(self) -> Any:
-        return self.requireInstance().obsSite
-
-    @property
-    def setting(self) -> Any:
-        return self.requireInstance().setting
-
-    @property
-    def location(self) -> Any:
-        return self.requireInstance().obsSite.location
-
-    @property
-    def timeJD(self) -> Any:
-        return self.requireInstance().obsSite.timeJD
-
-    @property
-    def model(self) -> Any:
-        return self.requireInstance().model
-
-    @property
-    def geometry(self) -> Any:
-        return self.requireInstance().geometry
-
-    @property
-    def firmware(self) -> Any:
-        return self.requireInstance().firmware
-
-    @property
-    def satellite(self) -> Any:
-        return self.requireInstance().satellite
-
-    @property
-    def config(self) -> Any:
-        instance = self.requireInstance()
-        if not instance.framework:
-            raise AttributeError(f"Device '{self.name}' instance.framework is None")
-        return instance.run[instance.framework].config

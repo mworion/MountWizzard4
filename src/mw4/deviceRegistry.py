@@ -25,7 +25,7 @@ from mw4.logic.drivers.remote.remote import Remote
 from mw4.logic.drivers.telescope.telescope import Telescope
 from mw4.mountcontrol.mount import MountDevice
 from PySide6.QtCore import QObject, Slot
-from typing import Any, Literal, overload
+from typing import Any
 
 
 class DeviceRegistry(QObject):
@@ -176,72 +176,6 @@ class DeviceRegistry(QObject):
     # Mapping protocol — keeps membership tests and dynamic key lookups working
     def __iter__(self) -> Iterator[str]:
         return iter(self.d)
-
-    @overload
-    def __getitem__(self, name: Literal["mount"]) -> DeviceEntry[MountDevice]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["camera"]) -> DeviceEntry[Camera]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["cover"]) -> DeviceEntry[Cover]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["directWeather"]) -> DeviceEntry[DirectWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["dome"]) -> DeviceEntry[Dome]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["filter"]) -> DeviceEntry[Filter]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["focuser"]) -> DeviceEntry[Focuser]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["hidController"]) -> DeviceEntry[HidController]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["lightPanel"]) -> DeviceEntry[LightPanel]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["measure"]) -> DeviceEntry[MeasureData]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["plateSolve"]) -> DeviceEntry[PlateSolve]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["power"]) -> DeviceEntry[PegasusUPB]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["relay"]) -> DeviceEntry[KMRelay]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["refraction"]) -> DeviceEntry[None]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["remote"]) -> DeviceEntry[Remote]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["seeingWeather"]) -> DeviceEntry[SeeingWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["sensor1Weather"]) -> DeviceEntry[SensorWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["sensor2Weather"]) -> DeviceEntry[SensorWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["sensor3Weather"]) -> DeviceEntry[SensorWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["sensor4Weather"]) -> DeviceEntry[SensorWeather]: ...
-
-    @overload
-    def __getitem__(self, name: Literal["telescope"]) -> DeviceEntry[Telescope]: ...
-
-    @overload
-    def __getitem__(self, name: str) -> DeviceEntry[Any]: ...
 
     def __getitem__(self, name: str) -> DeviceEntry[Any]:
         return self.d[name]

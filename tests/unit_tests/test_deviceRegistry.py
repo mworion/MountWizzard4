@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from mw4.base.deviceEntry import DeviceEntry
 from mw4.deviceRegistry import DeviceRegistry
 from pathlib import Path
-from typing import get_args, get_overloads, get_type_hints
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
@@ -31,54 +30,6 @@ def test_deviceEntryDataPropertyRaisesWhenInstanceNone() -> None:
     entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
     with pytest.raises(AttributeError):
         _ = entry.data
-
-
-def test_deviceEntryObsSitePropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.obsSite
-
-
-def test_deviceEntrySettingPropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.setting
-
-
-def test_deviceEntryLocationPropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.location
-
-
-def test_deviceEntryTimeJDPropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.timeJD
-
-
-def test_deviceEntryModelPropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.model
-
-
-def test_deviceEntryGeometryPropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.geometry
-
-
-def test_deviceEntryFirmwarePropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.firmware
-
-
-def test_deviceEntrySatellitePropertyRaisesWhenInstanceNone() -> None:
-    entry = DeviceEntry(name="refraction", instance=None, deviceType=None, isConfigurable=False)
-    with pytest.raises(AttributeError):
-        _ = entry.satellite
 
 
 # DeviceRegistry — population
@@ -702,6 +653,15 @@ def typedNames(registry: DeviceRegistry) -> set[str]:
     return set(registry.d)
 
 
+def test_everyDeviceHasTypedProperty(registry: DeviceRegistry) -> None:
+    properties = {
+        name
+        for name, value in vars(DeviceRegistry).items()
+        if isinstance(value, property) and name in registry.d
+    }
+    assert properties == typedNames(registry)
+
+
 def test_typedAttributeIsSameObjectAsDictEntry(registry: DeviceRegistry) -> None:
     for name in typedNames(registry):
         assert getattr(registry, name) is registry.d[name]
@@ -712,21 +672,6 @@ def test_typedAttributeFollowsReplacedEntry(registry: DeviceRegistry) -> None:
     entry = DeviceEntry(name="camera", instance=None, deviceType=None, isConfigurable=False)
     registry.d["camera"] = entry
     assert registry.camera is entry
-
-
-def test_typedAttributesMatchSpecAndOverloads(registry: DeviceRegistry) -> None:
-    properties = {
-        name
-        for name, value in vars(DeviceRegistry).items()
-        if isinstance(value, property) and name in registry.d
-    }
-    assert properties == typedNames(registry)
-    literals = {
-        arg
-        for overload in get_overloads(DeviceRegistry.__getitem__)
-        for arg in get_args(get_type_hints(overload)["name"])
-    }
-    assert literals == typedNames(registry)
 
 
 def test_noLiteralLookupsInSource() -> None:

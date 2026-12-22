@@ -73,7 +73,8 @@ class MeasureData:
     def measureTask(self) -> None:
         self.checkStart()
         self.checkSize()
-        timeStamp = self.app.dReg.mount.obsSite.timeJD.utc_datetime().replace(tzinfo=None)
+        # pyrefly: ignore[missing-attribute]
+        timeStamp = self.app.dReg.mount.instance.obsSite.timeJD.utc_datetime().replace(tzinfo=None)
         # read all values first, so an error cannot leave series of different length
         sample: dict[str, Any] = {"time": np.datetime64(timeStamp)}
         for name, device in self.measuredDevices.items():

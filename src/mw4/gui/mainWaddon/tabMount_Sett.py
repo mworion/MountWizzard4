@@ -88,7 +88,9 @@ class MountSett(TabAddon):
         self.msg = mainW.app.signals.ui.msg
         self.ui = mainW.ui
         self.typeConnectionTexts = ["RS-232", "GPS/RS-232", "LAN", "WiFi"]
-        self.controller = MountSettingsController(self.app.dReg.mount.setting, self.msg.emit)
+        self.controller = MountSettingsController(
+            self.app.dReg.mount.instance.setting, self.msg.emit
+        )
         self.mountConnected = self.app.dReg.mount.instance.mountIsUp
         self.pointReceived = False
 
@@ -118,7 +120,7 @@ class MountSett(TabAddon):
         clickable(self.ui.statusRefraction).connect(self.setRefraction)
         clickable(self.ui.settleTimeMount).connect(self.setSettleTimeMount)
         self.app.dReg.mount.signals.firmwareDone.connect(self.setWOLorAPO)
-        self.updateLocGUI(self.app.dReg.mount.obsSite)
+        self.updateLocGUI(self.app.dReg.mount.instance.obsSite)
         if not self.mountConnected:
             self.clearMountDisplay()
 
@@ -200,7 +202,7 @@ class MountSett(TabAddon):
             changeStyleDynamic(ui, "color", "")
 
     def updateTrackingGui(self, sett: Setting) -> None:
-        obsSite = self.app.dReg.mount.obsSite
+        obsSite = self.app.dReg.mount.instance.obsSite
         mode = activeTrackingMode(obsSite.status, obsSite.isFollowingSatellite, sett)
         if mode == "unchanged":
             return
@@ -257,15 +259,15 @@ class MountSett(TabAddon):
     def setLocationValues(
         self, lat: Angle | None = None, lon: Angle | None = None, elev: float | None = None
     ) -> None:
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         topo, text = buildLocation(obs.location, lat, lon, elev)
         if self.app.dReg.mount.stat:
             obs.setLocation(topo)
             self.app.dReg.mount.instance.getLocation()
         else:
             obs.location = topo
-            self.updateLocGUI(self.app.dReg.mount.obsSite)
-            self.app.dReg.mount.signals.locationDone.emit(self.app.dReg.mount.obsSite)
+            self.updateLocGUI(self.app.dReg.mount.instance.obsSite)
+            self.app.dReg.mount.signals.locationDone.emit(self.app.dReg.mount.instance.obsSite)
         self.msg.emit(0, "Mount", "Setting", text)
 
     def setLongitude(self) -> None:
@@ -293,7 +295,7 @@ class MountSett(TabAddon):
         self.setLocationValues(lat=value)
 
     def setElevation(self) -> bool:
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         value, ok = MWInputDialog.getDouble(
             self.mainW,
             "Set Site Elevation",
@@ -376,4 +378,8 @@ class MountSett(TabAddon):
         if conn.rttGeneration == conn.connectionGeneration:
             guiSetText(self.ui.rtt, "4.1f", conn.rtt * 1000)
         if self.pointReceived:
-            guiSetText(self.ui.timeUTC, "s", self.app.dReg.mount.timeJD.utc_strftime("%H:%M:%S"))
+            guiSetText(
+                self.ui.timeUTC,
+                "s",
+                self.app.dReg.mount.instance.obsSite.timeJD.utc_strftime("%H:%M:%S"),
+            )

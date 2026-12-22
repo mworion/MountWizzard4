@@ -47,7 +47,7 @@ class Park(TabAddon):
     @Slot()
     def parkAtPos(self) -> None:
         self.app.dReg.mount.signals.slewed.disconnect(self.parkAtPos)
-        if not self.app.dReg.mount.obsSite.parkOnActualPosition():
+        if not self.app.dReg.mount.instance.obsSite.parkOnActualPosition():
             self.msg.emit(2, "Mount", "Command", "Cannot park at current position")
 
     def slewToPark(self, index: int) -> None:
@@ -55,7 +55,7 @@ class Park(TabAddon):
         altValue = Angle(degrees=config.get(f"ParkAlt{index:1d}"))
         azValue = Angle(degrees=config.get(f"ParkAz{index:1d}"))
         parkTextValue = config.get(f"ParkText{index:1d}")
-        obsSite = self.app.dReg.mount.obsSite
+        obsSite = self.app.dReg.mount.instance.obsSite
         with self.app.dReg.mount.instance.targetLock:
             suc = obsSite.setTargetAltAz(altValue, azValue) and obsSite.startSlewing(
                 slewType="notrack"

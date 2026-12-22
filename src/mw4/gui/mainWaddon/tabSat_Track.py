@@ -123,7 +123,7 @@ class SatTrack(SatData):
     @Slot()
     def enableGuiFunctions(self) -> None:
         useInternal = self.ui.useInternalSatCalc.isChecked()
-        availableInternal = self.app.dReg.mount.firmware.checkNewer("3")
+        availableInternal = self.app.dReg.mount.instance.firmware.checkNewer("3")
         if availableInternal is None:
             return
 
@@ -190,8 +190,8 @@ class SatTrack(SatData):
     def runnerShowSatPasses(self) -> None:
         if not self.satellite:
             return
-        obsSite = self.app.dReg.mount.obsSite
-        setting = self.app.dReg.mount.setting
+        obsSite = self.app.dReg.mount.instance.obsSite
+        setting = self.app.dReg.mount.instance.setting
         self.satOrbits = calcSatPasses(self.satellite, obsSite, setting)
 
     @Slot()
@@ -235,14 +235,14 @@ class SatTrack(SatData):
         epochText = self.satellite.epoch.utc_strftime("%Y-%m-%d, %H:%M")
         self.ui.satelliteEpoch.setText(epochText)
 
-        now = self.app.dReg.mount.obsSite.ts.now()
+        now = self.app.dReg.mount.instance.obsSite.ts.now()
         days = now - self.satellite.epoch
         self.ui.satelliteDataAge.setText(f"{days:2.2f}")
 
         changeStyleDynamic(self.ui.satelliteDataAge, "color", dataAgeColor(days))
 
     def programSatToMount(self, satName: str) -> None:
-        satellite = self.app.dReg.mount.satellite
+        satellite = self.app.dReg.mount.instance.satellite
         self.msg.emit(0, "TLE", "Program", f"Upload satellite: {satName}")
         line1, line2 = export_tle(self.satellites.objects[satName].model)
         suc = satellite.setTLE(line0=satName, line1=line1, line2=line2)
@@ -276,8 +276,8 @@ class SatTrack(SatData):
             changeStyleDynamic(self.ui.startSatelliteTracking, "run", "false")
             return
 
-        now = self.app.dReg.mount.obsSite.ts.now()
-        location = self.app.dReg.mount.obsSite.location
+        now = self.app.dReg.mount.instance.obsSite.ts.now()
+        location = self.app.dReg.mount.instance.obsSite.location
         self.app.signals.model.updateSatellite.emit(now, location)
 
     def selectStartEnd(self) -> tuple[float, float]:
@@ -321,7 +321,7 @@ class SatTrack(SatData):
     @Slot()
     def changeUnitTimeUTC(self) -> None:
         self.showSatPasses()
-        self.updateSatelliteTrackGui(self.app.dReg.mount.satellite.tleParams)
+        self.updateSatelliteTrackGui(self.app.dReg.mount.instance.satellite.tleParams)
 
     @Slot(TLEParams)
     def updateSatelliteTrackGui(self, tleParams: TLEParams) -> None:
@@ -365,7 +365,7 @@ class SatTrack(SatData):
 
     @Slot(ObsSite)
     def toggleTrackingOffset(self, obs: ObsSite) -> None:
-        if not self.app.dReg.mount.firmware.checkNewer("3"):
+        if not self.app.dReg.mount.instance.firmware.checkNewer("3"):
             return
 
         if obs.status == 10:
@@ -391,6 +391,8 @@ class SatTrack(SatData):
         valT = self.ui.satOffTime.value()
         valR = self.ui.satOffRa.value()
         valD = self.ui.satOffDec.value()
-        suc = self.app.dReg.mount.satellite.setTrackingOffsets(Time=valT, RA=valR, DECcorr=valD)
+        suc = self.app.dReg.mount.instance.satellite.setTrackingOffsets(
+            Time=valT, RA=valR, DECcorr=valD
+        )
         if not suc:
             self.msg.emit(2, "TLE", "Command error", "Cannot change offset")

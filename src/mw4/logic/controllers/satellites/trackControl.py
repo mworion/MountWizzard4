@@ -2,13 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 from collections.abc import Callable
+from mw4.base.deviceEntry import DeviceEntry
+from mw4.mountcontrol.mount import MountDevice
 from typing import Any
 
 
 class SatelliteTrackController:
     """Mount state transitions for satellite tracking, without any GUI dependency."""
 
-    def __init__(self, mount: Any, dome: Any, notify: Callable[[int, str, str, str], Any]) -> None:
+    def __init__(
+        self,
+        mount: DeviceEntry[MountDevice],
+        dome: Any,
+        notify: Callable[[int, str, str, str], Any],
+    ) -> None:
         self.mount = mount
         self.dome = dome
         self.notify = notify
@@ -19,7 +26,7 @@ class SatelliteTrackController:
             self.notify(2, "TLE", "Program", "Mount is not online")
             return False
 
-        obsSite = self.mount.obsSite
+        obsSite = self.mount.instance.obsSite
         if obsSite.isParked:
             if obsSite.unpark():
                 self.notify(0, "TLE", "Command", "Mount unparked")
@@ -27,13 +34,13 @@ class SatelliteTrackController:
                 self.notify(2, "TLE", "Command error", "Cannot unpark mount")
 
         self.dome.instance.avoidFirstOvershoot()
-        suc, message = self.mount.satellite.slewTLE()
+        suc, message = self.mount.instance.satellite.slewTLE()
         if not suc:
             self.notify(2, "TLE", "Command error", f"{message}")
             return False
 
         self.notify(0, "TLE", "Command ", f"{message}")
-        self.mount.satellite.setTrackingOffsets()
+        self.mount.instance.satellite.setTrackingOffsets()
         return True
 
     def stop(self) -> bool:
@@ -42,7 +49,7 @@ class SatelliteTrackController:
             self.notify(2, "TLE", "Command", "Mount is not online")
             return False
 
-        if not self.mount.obsSite.startTracking():
+        if not self.mount.instance.obsSite.startTracking():
             self.notify(2, "TLE", "Command", "Cannot stop tracking")
             return False
 

@@ -189,7 +189,7 @@ class Dome(DeviceFacade[AppProtocol, DomeDriver]):
             self.log.debug("First overshoot disabled: [%s]", az)
             return az
 
-        direction = self.app.dReg.mount.obsSite.AzDirection
+        direction = self.app.dReg.mount.instance.obsSite.AzDirection
         if direction is None:
             self.log.info("Overshoot discarded no direction: [%s]", az)
             return az

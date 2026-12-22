@@ -76,7 +76,7 @@ class IERSTime(TabAddon):
 
     def runnerReloadDeltaT(self) -> bool:
         self.msg.emit(1, "IERS", "Upload", "Successfully uploaded")
-        return reloadDeltaT(self.app.dReg.mount.obsSite)
+        return reloadDeltaT(self.app.dReg.mount.instance.obsSite)
 
     def loadTimeDataFromSourceURLs(self) -> None:
         if not self.app.isOnline:

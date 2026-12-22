@@ -16,7 +16,8 @@ def makeController(stat=True, parked=False, unpark=True, slew=(True, "ok"), trac
     satellite = SimpleNamespace(
         slewTLE=mock.Mock(return_value=slew), setTrackingOffsets=mock.Mock()
     )
-    mount = SimpleNamespace(stat=stat, obsSite=obsSite, satellite=satellite)
+    instance = SimpleNamespace(obsSite=obsSite, satellite=satellite)
+    mount = SimpleNamespace(stat=stat, instance=instance)
     dome = SimpleNamespace(instance=SimpleNamespace(avoidFirstOvershoot=mock.Mock()))
     notify = mock.Mock()
     return SatelliteTrackController(mount, dome, notify), mount, dome, notify
@@ -26,7 +27,7 @@ def test_start_offline():
     controller, mount, _, notify = makeController(stat=False)
     assert not controller.start()
     notify.assert_called_once_with(2, "TLE", "Program", "Mount is not online")
-    mount.satellite.slewTLE.assert_not_called()
+    mount.instance.satellite.slewTLE.assert_not_called()
 
 
 def test_start_slewFailure():
@@ -34,15 +35,15 @@ def test_start_slewFailure():
     assert not controller.start()
     dome.instance.avoidFirstOvershoot.assert_called_once()
     notify.assert_called_once_with(2, "TLE", "Command error", "bad")
-    mount.satellite.setTrackingOffsets.assert_not_called()
+    mount.instance.satellite.setTrackingOffsets.assert_not_called()
 
 
 def test_start_success():
     controller, mount, _, notify = makeController()
     assert controller.start()
     notify.assert_called_once_with(0, "TLE", "Command ", "ok")
-    mount.obsSite.unpark.assert_not_called()
-    mount.satellite.setTrackingOffsets.assert_called_once()
+    mount.instance.obsSite.unpark.assert_not_called()
+    mount.instance.satellite.setTrackingOffsets.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -55,7 +56,7 @@ def test_start_success():
 def test_start_parked(unpark, expected):
     controller, mount, _, notify = makeController(parked=True, unpark=unpark)
     assert controller.start()
-    mount.obsSite.unpark.assert_called_once()
+    mount.instance.obsSite.unpark.assert_called_once()
     assert notify.call_args_list[0] == mock.call(*expected)
 
 

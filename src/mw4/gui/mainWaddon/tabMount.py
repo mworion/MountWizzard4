@@ -75,7 +75,7 @@ class Mount(TabAddon):
             self.changeTracking()
 
     def changeTracking(self) -> None:
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         if obs.status == 0:
             if obs.stopTracking():
                 self.msg.emit(0, "Mount", "Command", "Stopped tracking")
@@ -93,7 +93,7 @@ class Mount(TabAddon):
             self.changePark()
 
     def changePark(self) -> None:
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         if obs.status == 5:
             if obs.unpark():
                 self.msg.emit(0, "Mount", "Command", "Mount unpark")
@@ -106,19 +106,19 @@ class Mount(TabAddon):
                 self.msg.emit(2, "Mount", "Command", "Cannot park mount")
 
     def setLunarTracking(self) -> None:
-        if self.app.dReg.mount.setting.setLunarTracking():
+        if self.app.dReg.mount.instance.setting.setLunarTracking():
             self.msg.emit(0, "Mount", "Command", "Tracking set to Lunar")
         else:
             self.msg.emit(2, "Mount", "Command", "Cannot set tracking to Lunar")
 
     def setSiderealTracking(self) -> None:
-        if self.app.dReg.mount.setting.setSiderealTracking():
+        if self.app.dReg.mount.instance.setting.setSiderealTracking():
             self.msg.emit(0, "Mount", "Command", "Tracking set to Sidereal")
         else:
             self.msg.emit(2, "Mount", "Command", "Cannot set tracking to Sidereal")
 
     def setSolarTracking(self) -> None:
-        if self.app.dReg.mount.setting.setSolarTracking():
+        if self.app.dReg.mount.instance.setting.setSolarTracking():
             self.msg.emit(0, "Mount", "Command", "Tracking set to Solar")
         else:
             self.msg.emit(2, "Mount", "Command", "Cannot set tracking to Solar")
@@ -129,7 +129,7 @@ class Mount(TabAddon):
             self.flipMount()
 
     def flipMount(self) -> None:
-        if self.app.dReg.mount.obsSite.flip():
+        if self.app.dReg.mount.instance.obsSite.flip():
             self.msg.emit(0, "Mount", "Command", "Mount flipped")
         else:
             self.msg.emit(2, "Mount", "Command", "Cannot flip mount")
@@ -140,7 +140,7 @@ class Mount(TabAddon):
             self.stop()
 
     def stop(self) -> None:
-        if self.app.dReg.mount.obsSite.stop():
+        if self.app.dReg.mount.instance.obsSite.stop():
             self.msg.emit(0, "Mount", "Command", "Mount stopped")
         else:
             self.msg.emit(2, "Mount", "Command", "Cannot stop mount")

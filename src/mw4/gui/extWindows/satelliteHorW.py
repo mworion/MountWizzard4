@@ -18,7 +18,7 @@ class SatelliteHorizonWindow(MWidget):
     def __init__(self, app: AppProtocol, title: str) -> None:
         super().__init__()
         self.app = app
-        self.obsSite = app.dReg.mount.obsSite
+        self.obsSite = app.dReg.mount.instance.obsSite
         self.threadPool = app.threadPool
         self.ui = satelliteHor_ui.Ui_SatelliteHorizonDialog()
         self.ui.setupUi(self.ws)
@@ -179,6 +179,7 @@ class SatelliteHorizonWindow(MWidget):
             alt, az, _ = (self.satellite - self.obsSite.location).at(vecT).altaz()
 
             for slc in self.unlinkWrap(az.degrees):
+                # pyrefly: ignore[bad-index]
                 pd = pg.PlotDataItem(x=az.degrees[slc], y=alt.degrees[slc], pen=self.pens[2 * i])
                 plotItem.addItem(pd)
 
@@ -187,7 +188,10 @@ class SatelliteHorizonWindow(MWidget):
             alt, az, _ = (self.satellite - self.obsSite.location).at(vecT).altaz()
             for slc in self.unlinkWrap(az.degrees):
                 pd = pg.PlotDataItem(
-                    x=az.degrees[slc], y=alt.degrees[slc], pen=self.pens[2 * i + 1]
+                    # pyrefly: ignore[bad-index]
+                    x=az.degrees[slc],
+                    y=alt.degrees[slc],
+                    pen=self.pens[2 * i + 1],
                 )
                 plotItem.addItem(pd)
 

@@ -34,7 +34,7 @@ def function(qapp, makeApp):
     mount_time_mock.timeGeneration = 0
     mount_time_mock.rttGeneration = 0
     mainW.app.dReg.mount.instance.mountTimeConn = mount_time_mock
-    mainW.app.dReg.mount.setting.staticRead = True
+    mainW.app.dReg.mount.instance.setting.staticRead = True
 
     window = MountSett(mainW)
     window.mountConnected = True

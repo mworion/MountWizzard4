@@ -114,7 +114,7 @@ class ModelData(QObject):
         self.modelRunKey = nextKey or ""
         if self.cancelBatch or self.endBatch or nextKey is None:
             return
-        mount = self.app.dReg.mount
+        mount = self.app.dReg.mount.instance
         dome = self.app.dReg.dome
         point = self.modelBuildData[nextKey]
         altitude = point["altitude"]
@@ -123,7 +123,7 @@ class ModelData(QObject):
         self.domeSlewed = False
         self.slewPending = False
         self.statusSlew.emit([nextKey, altitude.degrees, azimuth.degrees])
-        with mount.instance.targetLock:
+        with mount.targetLock:
             canSlew = mount.obsSite.setTargetAltAz(altitude, azimuth)
             if canSlew:
                 self.slewPending = True
@@ -167,7 +167,7 @@ class ModelData(QObject):
 
     def addMountDataToModelBuildData(self) -> None:
         item = self.modelBuildData[self.modelRunKey]
-        obs = self.app.dReg.mount.obsSite
+        obs = self.app.dReg.mount.instance.obsSite
         t = f"{'Add mount data':15s}: {self.modelRunKey}, RA: {obs.raJNow}, "
         t += f"DEC: {obs.decJNow}, Jd: {obs.timeJD}"
         self.log.debug(t)

@@ -8,22 +8,21 @@
 ## 1. Summary
 
 **22 of 30 original findings are completed**, including all critical ones. CI runs the complete suite
-on three platforms and enforces coverage, but the latest Ubuntu Python 3.12 test job failed. The layer
-rules hold without exceptions.
+on three platforms and enforces coverage. The irregular crash of the Ubuntu Python 3.12 job is corrected
+locally, the CI run is pending. The layer rules hold without exceptions.
 
 The first test-improvement batch uncovered additional defects, including three mount-safety issues.
-B-1 through B-18 were subsequently addressed; B-19 through B-21 are implemented and have focused
-regressions, with Ubuntu CI for the latest changes still pending.
+B-1 through B-22 are corrected and covered by tests. Ubuntu CI for the latest changes is still pending.
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
 | Simplicity | Good | **Very good** | - |
-| Readability | Good | **Very good** | Remaining T-2 smoke-test checks |
+| Readability | Good | **Very good** | 1049 test names without meaning (T-3) |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
-| Testability | Fair | Fair | An approximate scan finds 487 test functions without explicit checks (T-2) |
-| CI | **Poor** | **Needs attention** | Latest Ubuntu 3.12 test job failed |
+| Testability | Fair | Fair | 397 test functions without explicit checks (T-2) |
+| CI | **Poor** | **Needs attention** | Confirm the correction of the Ubuntu 3.12 crash |
 
 ## 2. Measured state
 
@@ -91,11 +90,15 @@ now stay unsorted; before, they were all removed.
 
 ### CI status
 
-The Ubuntu run for `894cda258` failed in both the Python 3.12 and 3.14 test jobs; lint passed.
-The job logs were unavailable to this review. A supplied Ubuntu traceback shows a segmentation fault
-during Qt/pyqtgraph garbage collection, but does not establish its cause or identify the run.
-The later run for `4f1d3d4ba`, which includes the B-19 test correction, passed lint and Python 3.14
-but failed Python 3.12. Its failure details were unavailable.
+Ubuntu with Python 3.12 failed irregularly: `4f1d3d4ba` and `9b5bfe7b0` failed, `c59adb1db` passed. The cause
+is a crash in PySide6: tests leave unreferenced pyqtgraph items, and the automatic garbage collection
+destroyed them while Qt was constructing another item. This gave a segmentation fault. The error `'list' object
+has no attribute 'addActions'` in `4f1d3d4ba` probably has the same cause. The crash was reproduced on macOS with
+Python 3.12.
+
+`tests/unit_tests/conftest.py` now collects garbage only between the test modules. With Python 3.12, a group of
+four test directories crashed in 9 of 12 runs before and in 0 of 15 runs after the change; the complete suite
+passed 8 of 8 runs. The confirmation by Ubuntu CI is still pending.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -177,25 +180,22 @@ Possible improvements:
 ### T-2 Many tests have no explicit check (High, ongoing)
 
 A test without a check produces coverage, but does not notice an error. At the start, 1395 of 5099 test
-functions (27 %) had no check. Earlier batches cover 40 files; the remaining work is now handled as
-a repository-wide cleanup without further batches.
+functions (27 %) had no check. 40 files are done.
 
-The first batch addressed an estimated 431 unchecked tests in eight files. The second addressed 209,
-the third 154, and the fourth 124. A mutation sample in the first batch found that the old tests caught
-1 of 14 inserted source errors, while the new tests caught all 14.
+Batches one to four covered 32 files. The next eight files (KM relay, keypad driver, keypad window,
+external windows, mount command, analysis, `qtHelpers`, `qtMain`) were first reported as completed although
+71 of their tests still had no check. They are rewritten now: of 20 errors inserted into the source, the
+old tests caught 3 and the new tests all 20.
 
-The remaining files are remeasured before the next batch. No source file is changed merely to make a
-test pass.
-The current approximate count is 487 tests without an explicit check and 1065 numbered names, across
-149 files. This syntax scan can miss checks in helpers or count smoke tests as unchecked.
-The remaining 487 approximate findings have not yet been converted into explicit behavior checks.
-No source file should be changed merely to make a test pass.
+Remaining: 397 tests without a check. The scan counts `assert`, `assert_*` calls and `pytest.raises`;
+it can miss checks in helpers. The earlier count of 487 came from a stricter scan and is not directly
+comparable. No source file is changed merely to make a test pass.
 
-### T-3 Test names do not explain the case (Medium, completed)
+### T-3 Test names do not explain the case (Medium, ongoing)
 
 Handled together with T-2. Names follow `test_method_expectedBehavior`, cases with the same structure use
-`pytest.mark.parametrize`. Repository-wide numbered test suffixes have been removed and replaced
-by descriptive names or unique variant names.
+`pytest.mark.parametrize`. The numbers are gone everywhere, but in 1049 names only because a script
+wrote `variantA` instead of `1`. These names still do not explain the case and need a real name.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -235,9 +235,10 @@ verified against a real device.
 | B-16 | `imageW.py:243, 247, 290` | Invalid images, disabled options and SOLVE status | **Corrected 2026-12-22** |
 | B-17 | `tabImage_Manage.py:135, 283, 325` | List display, filter preselection and focuser targets | **Corrected 2026-12-22** |
 | B-18 | `mountSettings.py:100, 168` | Horizon limit and switch preselection use wrong values | **Corrected 2026-12-22** |
-| B-19 | `gPlotBase.py` | Constant ISO data divides by zero | Fixed in `894cda258`; test corrected in `e4cbdb994` |
-| B-20 | `messageW.py` | Message window ignores its supplied title | Fixed in `894cda258` |
-| B-21 | `videoBase.py` | Failed frame grabs leave video marked running | Fixed in `894cda258`; real-thread regression in `4f1d3d4ba` |
+| B-19 | `gPlotBase.py:135` | Contour lines of constant data divide by zero when the color is selected, because minimum and maximum are equal | **Corrected 2026-12-22** |
+| B-20 | `messageW.py:27` | The message window ignores the title it is given and always shows "Message" | **Corrected 2026-12-22** |
+| B-21 | `videoBase.py:98` | If grabbing a frame fails, the video stops without a message, but the window still shows it as running | **Corrected 2026-12-22** |
+| B-22 | `qtMain.py:137` | `setWindowTitle` only sets the title bar, so `windowTitle()` is empty. Screenshots have no window name, and saving all windows can overwrite files within the same second | **Corrected 2026-12-22** |
 
 ## 10. Repository hygiene
 
@@ -252,9 +253,9 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Investigate the Ubuntu Python 3.12 failure | Small | Reliable cross-platform results |
+| 1 | Confirm the Ubuntu Python 3.12 correction in CI | Small | Reliable cross-platform results |
 | 2 | Test with a real mount and dome, check the first nightly run | Small | See the checklist below |
-| 3 | Finish T-2 behavior checks and complete T-3 | Large | T-3 numbering cleanup completed; T-2 repository-wide work ongoing |
+| 3 | T-2 and T-3, remaining files | Large | Tests notice errors |
 | 4 | Check remaining stress tests before adding them to the nightly job | Medium | Window handling is tested every night |
 | 5 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
 | 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
@@ -276,12 +277,12 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
-- T-3 repository-wide numbering cleanup: remaining numeric test suffixes were replaced across the unit-test tree
+- T-2 and T-3 fifth batch: KM relay, keypad, external-window, mount-command, analysis and Qt utility test modules now have real checks and clear names
 - T-2 and T-3 fourth batch: plot, seeing-weather, simulator, hemisphere, setting-device, image-stat, message and video test modules now have real checks and clear names
 - T-2 and T-3 third batch: satellite, astro, dome, weather, image and model test modules now have real checks and clear names
 - Dew point at 0% humidity is 0, without NumPy NaN warnings
 - T-2 and T-3 second batch: eight test modules now have real checks and clear names
-- B-1 through B-18 corrected and covered
+- B-1 through B-22 corrected and covered
 - Eight test files with real checks and clear names (T-2 and T-3, first batch)
 - Typed model points with a status enum (S-3)
 - CI reliable, coverage gate active, `reviewed` merged to `main`

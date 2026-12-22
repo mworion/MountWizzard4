@@ -1,11 +1,12 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
-import logging
 import pytest
+import re
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QSize, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
@@ -27,17 +28,29 @@ def function(qapp, makeApp):
     QCoreApplication.processEvents()
 
 
-def test_saveWindowAsPNG_captures_widget(function, makeApp):
-    class Save:
-        @staticmethod
-        def save(a):
-            return
+@pytest.mark.parametrize(
+    ("title", "name"),
+    [
+        ("Satellite Map", "Satellite_Map"),
+        ("Imaging:   m31.fits", "Imaging_m31.fits"),
+        ("Satellite SL-16 R/B", "Satellite_SL-16_R_B"),
+    ],
+)
+def test_saveWindowAsPNG_usesTitleAsValidFileName(function, tmp_path, title, name):
+    function.setWindowTitle(title)
+    with mock.patch.dict(function.app.mwGlob, {"logDir": tmp_path}):
+        function.saveWindowAsPNG(function)
+    (file,) = tmp_path.iterdir()
+    assert re.fullmatch(r"\d{4}(-\d{2}){5}-\d{6}-" + re.escape(name) + r"\.png", file.name)
 
-    window = QWidget()
-    window.app = makeApp()
-    window.log = logging.getLogger("MW4")
-    with mock.patch.object(QWidget, "grab", return_value=Save()):
-        function.saveWindowAsPNG(window)
+
+def test_saveAllWindowsAsPNG_keepsWindowsWithSameTitle(function, tmp_path):
+    function.setWindowTitle("Satellite ISS")
+    windows = {"map": SimpleNamespace(instance=function)}
+    function.app.mainW.externalWindows = SimpleNamespace(uiWindows=windows)
+    with mock.patch.dict(function.app.mwGlob, {"logDir": tmp_path}):
+        function.saveAllWindowsAsPNG(function)
+    assert len(list(tmp_path.iterdir())) == 2
 
 
 def test_saveAllWindowsAsPNG_captures_visible_windows(function, makeApp):
@@ -56,54 +69,47 @@ def test_saveAllWindowsAsPNG_captures_visible_windows(function, makeApp):
     assert save.call_args_list == [mock.call(window), mock.call(function)]
 
 
-def test_keyPressEvent_f10_saves_window(function):
-    class Key:
-        @staticmethod
-        def key():
-            return 16777268
-
-    with mock.patch.object(function, "saveWindowAsPNG"):
-        function.keyPressEvent(Key())
-
-
-def test_keyPressEvent_f11_saves_all_windows(function):
-    class Key:
-        @staticmethod
-        def key():
-            return 16777269
-
-    with mock.patch.object(function, "saveAllWindowsAsPNG"):
-        function.keyPressEvent(Key())
-
-
-def test_keyPressEvent_other_key_passes_to_qt(function):
-    class Key:
-        @staticmethod
-        def key():
-            return 1
-
-    with mock.patch.object(QWidget, "keyPressEvent"):
-        function.keyPressEvent(Key())
-
-
-def test_changeEvent_window_state_change_updates_title(function):
-    from PySide6.QtCore import QEvent
-
-    class MockEvent:
-        @staticmethod
-        def type():
-            return QEvent.Type.WindowStateChange
-
-        @staticmethod
-        def accept():
-            pass
-
+@pytest.mark.parametrize(
+    ("key", "target"),
+    [
+        (Qt.Key.Key_F5, "saveWindowAsPNG"),
+        (Qt.Key.Key_F6, "saveAllWindowsAsPNG"),
+        (Qt.Key.Key_A, "keyPressEvent"),
+    ],
+)
+def test_keyPressEvent_callsOnlyMatchingHandler(function, key, target):
+    event = mock.Mock(**{"key.return_value": key})
     with (
-        mock.patch.object(function, "windowState", return_value=0),
-        mock.patch.object(function.titleBar, "windowStateChanged"),
-        mock.patch.object(QMainWindow, "changeEvent"),
+        mock.patch.object(function, "saveWindowAsPNG") as saveWindow,
+        mock.patch.object(function, "saveAllWindowsAsPNG") as saveAll,
+        mock.patch.object(QMainWindow, "keyPressEvent") as parentEvent,
     ):
-        function.changeEvent(MockEvent())
+        function.keyPressEvent(event)
+    calls = {
+        "saveWindowAsPNG": saveWindow.call_args_list,
+        "saveAllWindowsAsPNG": saveAll.call_args_list,
+        "keyPressEvent": parentEvent.call_args_list,
+    }
+    assert calls.pop(target) == [mock.call(event if target == "keyPressEvent" else function)]
+    assert not any(calls.values())
+
+
+@pytest.mark.parametrize(
+    ("eventType", "updates"),
+    [(QEvent.Type.WindowStateChange, 1), (QEvent.Type.FontChange, 0)],
+)
+def test_changeEvent_updatesTitleBarOnlyForWindowState(function, eventType, updates):
+    event = mock.Mock(**{"type.return_value": eventType})
+    state = Qt.WindowState.WindowMaximized
+    with (
+        mock.patch.object(function, "windowState", return_value=state),
+        mock.patch.object(function.titleBar, "windowStateChanged") as stateChanged,
+        mock.patch.object(QMainWindow, "changeEvent") as parentEvent,
+    ):
+        function.changeEvent(event)
+    assert stateChanged.call_args_list == [mock.call(state)] * updates
+    parentEvent.assert_called_once_with(event)
+    event.accept.assert_called_once_with()
 
 
 def test_getEdges_right_edge(function):
@@ -291,37 +297,53 @@ def test_eventFilter_mouse_button_press_with_edges(function):
         assert result is True
 
 
-def test_wIcon_loads_named_icon(function):
+def test_wIcon_setsIconSizeAndAlignment(function):
     ui = QPushButton()
     function.wIcon(ui, "load")
+    assert not ui.icon().isNull()
+    assert ui.iconSize() == QSize(16, 16)
+    assert ui.property("alignLeft") is True
 
 
-def test_setPositionWindow_applies_saved_geometry(function):
-    config = {"winPosX": 100, "winPosY": 100, "height": 400, "width": 600}
-    function.setPositionWindow(config)
+def test_setPositionWindow_appliesStoredGeometry(function):
+    with (
+        mock.patch.object(function, "resize") as resize,
+        mock.patch.object(function, "move") as move,
+    ):
+        function.setPositionWindow({"winPosX": 100, "winPosY": 120, "height": 400, "width": 600})
+    resize.assert_called_once_with(600, 400)
+    move.assert_called_once_with(100, 120)
 
 
-def test_setPositionWindow_applies_default_size(function):
-    config = {"height": 300, "width": 500}
-    function.setPositionWindow(config)
+def test_setPositionWindow_centersWithoutStoredPosition(function):
+    geometry = QGuiApplication.primaryScreen().availableGeometry()
+    with (
+        mock.patch.object(function, "resize") as resize,
+        mock.patch.object(function, "move") as move,
+    ):
+        function.setPositionWindow({"height": 300, "width": 500})
+    resize.assert_called_once_with(500, 300)
+    move.assert_called_once_with(geometry.width() // 2 - 250, geometry.height() // 2 - 150)
 
 
-def test_positionWindow_linux_maximized(function):
-    """Test setPositionWindow on Linux with maximized window dimensions."""
-    max_height = function.maximumHeight()
-    max_width = function.maximumWidth()
-    config = {"height": max_height, "width": max_width}
-    with patchPlatform("Linux"):
+@pytest.mark.parametrize(
+    ("platform", "state"),
+    [
+        ("Linux", Qt.WindowState.WindowNoState),
+        ("Windows", Qt.WindowState.WindowNoState),
+        ("Darwin", Qt.WindowState.WindowMaximized),
+    ],
+)
+def test_setPositionWindow_maximizesOnlyOnMac(function, platform, state):
+    config = {"height": function.maximumHeight(), "width": function.maximumWidth()}
+    with (
+        patchPlatform(platform),
+        mock.patch.object(function, "setWindowState") as setWindowState,
+        mock.patch.object(function, "resize"),
+        mock.patch.object(function, "move"),
+    ):
         function.setPositionWindow(config)
-
-
-def test_positionWindow_macos_maximized(function):
-    """Test setPositionWindow on macOS with maximized window dimensions."""
-    max_height = function.maximumHeight()
-    max_width = function.maximumWidth()
-    config = {"height": max_height, "width": max_width}
-    with patchPlatform("Darwin"):
-        function.setPositionWindow(config)
+    setWindowState.assert_called_once_with(state)
 
 
 def test_getPositionWindow_returns_visible_geometry(function):
@@ -337,8 +359,9 @@ def test_getPositionWindow_returns_visible_geometry(function):
     assert result["width"] > 0
 
 
-def test_setWindowTitle_updates_title_bar(function):
+def test_setWindowTitle_updatesTitleBarAndNativeTitle(function):
     function.setWindowTitle("Test Window")
+    assert function.windowTitle() == "Test Window"
     assert function.titleBar.title.text() == "Test Window"
 
 

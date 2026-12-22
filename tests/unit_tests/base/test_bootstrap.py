@@ -166,7 +166,6 @@ def test_extract_data_files_copy():
     ):
         extractDataFiles(mwGlob=mwGlob)
     mock_copy.assert_called()
-    mock_copy.assert_called()
 
 
 @pytest.mark.skipif(not platformInfo.IS_WINDOWS, reason="Windows needed")

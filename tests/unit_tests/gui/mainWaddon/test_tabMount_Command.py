@@ -3,6 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 
 import pytest
+import re
 import webbrowser
 from mw4.gui.mainWaddon.tabMount_Command import MountCommand
 from mw4.gui.widgets.main_ui import Ui_MainWindow
@@ -24,87 +25,55 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(1000)
 
 
-def test_openCommandProtocol_opens_when_supported(function):
-    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
-        function.openCommandProtocol()
-    openBrowser.assert_called_once()
-
-
-def test_openCommandProtocol_handles_open_failure(function):
-    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
-        function.openCommandProtocol()
-    openBrowser.assert_called_once()
-
-
-def test_openUpdateTimeDelta_opens_when_supported(function):
-    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
-        function.openUpdateTimeDelta()
-    openBrowser.assert_called_once()
-
-
-def test_openUpdateTimeDelta_handles_open_failure(function):
-    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
-        function.openUpdateTimeDelta()
-    openBrowser.assert_called_once()
-
-
-def test_openUpdateFirmware_opens_when_supported(function):
-    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
-        function.openUpdateFirmware()
-    openBrowser.assert_called_once()
-
-
-def test_openUpdateFirmware_handles_open_failure(function):
-    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
-        function.openUpdateFirmware()
-    openBrowser.assert_called_once()
-
-
-def test_openMountDocumentation_opens_product_page_for_unknown_product(function):
-    function.app.mount.firmware.product = "tester"
-    with mock.patch.object(webbrowser, "open", return_value=True):
-        function.openMountDocumentation()
-
-
-def test_openMountDocumentation_opens_manual_for_10micron_product(function):
-    function.app.mount.firmware.product = "10micron GM1000HPS"
-    with mock.patch.object(webbrowser, "open", return_value=False):
-        function.openMountDocumentation()
-
-
-def test_openMountDocumentation_handles_success_for_10micron_product(function):
-    function.app.mount.firmware.product = "10micron GM1000HPS"
-    with mock.patch.object(webbrowser, "open", return_value=True):
-        function.openMountDocumentation()
-
-
-def test_commandRaw_handles_failed_status(function):
+@pytest.mark.parametrize(
+    ("method", "page", "text"),
+    [
+        ("openCommandProtocol", "manuals/command-protocol.pdf", "command protocol opened"),
+        ("openUpdateTimeDelta", "updatetime.html", "update time delta opened"),
+        ("openUpdateFirmware", "updatefirmware.html", "update firmware opened"),
+        ("openMountDocumentation", "manuals/GM1000HPS-en.pdf", "mount manual opened"),
+    ],
+)
+@pytest.mark.parametrize("success", [True, False])
+def test_openPage_opensMountUrlAndReportsResult(function, method, page, text, success):
+    mount = function.app.dReg.mount.instance
     with (
-        mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
+        mock.patch.object(mount.config, "hostAddress", "192.168.1.1"),
+        mock.patch.object(mount.firmware, "product", "10micron GM1000HPS"),
+        mock.patch.object(webbrowser, "open", return_value=success) as openBrowser,
+        mock.patch.object(function, "msg") as msg,
     ):
-        mock_instance = mock.MagicMock()
-        mock_instance.communicateRaw.return_value = (True, False, "")
-        mock_connection.return_value = mock_instance
-        function.commandRaw()
+        getattr(function, method)()
+    openBrowser.assert_called_once_with(f"http://192.168.1.1/{page}", new=0)
+    expected = (0, "System", "Mount", text) if success else (2, "System", "Mount", "Browser failed")
+    msg.emit.assert_called_once_with(*expected)
 
 
-def test_commandRaw_handles_successful_status(function):
+def test_openMountDocumentation_reportsUnknownProductWithoutBrowser(function):
     with (
-        mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
+        mock.patch.object(function.app.dReg.mount.instance.firmware, "product", "tester"),
+        mock.patch.object(webbrowser, "open") as openBrowser,
+        mock.patch.object(function, "msg") as msg,
     ):
-        mock_instance = mock.MagicMock()
-        mock_instance.communicateRaw.return_value = (False, True, "")
-        mock_connection.return_value = mock_instance
+        function.openMountDocumentation()
+    openBrowser.assert_not_called()
+    msg.emit.assert_called_once_with(2, "System", "Mount", "Browser failed")
+
+
+@pytest.mark.parametrize(
+    ("result", "status"),
+    [
+        ((True, True, "2.20#"), r"Command OK\nReceive OK, took \d+\.\d{3}s"),
+        ((True, False, "Timeout"), r"Command OK\nReceive Timeout, took \d+\.\d{3}s"),
+        ((False, False, "Socket error"), r"Receive Socket error, took \d+\.\d{3}s"),
+    ],
+)
+def test_commandRaw_showsStatusAndResponse(function, result, status):
+    function.ui.commandInput.setText(":GVN#")
+    function.ui.commandOutput.setPlainText("old output")
+    with mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as connection:
+        connection.return_value.communicateRaw.return_value = result
         function.commandRaw()
-
-        assert "Command OK" not in function.ui.commandStatus.toPlainText()
-
-
-def test_commandRaw_handles_successful_connection(function):
-    with (
-        mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
-    ):
-        mock_instance = mock.MagicMock()
-        mock_instance.communicateRaw.return_value = (True, True, "")
-        mock_connection.return_value = mock_instance
-        function.commandRaw()
+    connection.return_value.communicateRaw.assert_called_once_with(":GVN#")
+    assert re.fullmatch(status, function.ui.commandStatus.toPlainText())
+    assert function.ui.commandOutput.toPlainText() == f"{result[2]}\n"

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from mw4.gui.extWindows.keypadW import KeypadWindow
 from mw4.gui.utilities.qtMain import MWidget
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QApplication
 from unittest import mock
@@ -38,9 +39,14 @@ def test_init_connects_mountConnected_to_startKeypad(keypad_window):
 # Tests for initConfig method
 
 
-def test_initConfig_loads_window_config(keypad_window):
-    """Test initConfig loads WindowKeypad configuration."""
-    keypad_window.initConfig()
+def test_initConfig_appliesStoredPosition(keypad_window):
+    config = {"winPosX": 10, "winPosY": 20}
+    with (
+        mock.patch.dict(keypad_window.app.config, {"WindowKeypad": config}),
+        mock.patch.object(keypad_window, "setPositionWindow") as setPosition,
+    ):
+        keypad_window.initConfig()
+    setPosition.assert_called_once_with(config)
     # Should not raise any exceptions
 
 
@@ -84,99 +90,52 @@ def test_closeEvent_calls_cleanup_on_close(keypad_window):
 # Tests for keyPressEvent method
 
 
-def test_keyPressEvent_input_active_emits_key_pressed(keypad_window):
-    """Test keyPressEvent emits keyPressed when input is active."""
-
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 0
-
-        @staticmethod
-        def type():
-            return 6
-
-    keypad_window.inputActive = True
-    with mock.patch.object(MWidget, "keyPressEvent"):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore
-    # Verify no exceptions raised
-
-
-def test_keyPressEvent_inactive_emits_key_up_down(keypad_window):
-    """Test keyPressEvent emits keyUp and keyDown when input inactive."""
-
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 0
-
-        @staticmethod
-        def type():
-            return 6
-
-    keypad_window.inputActive = False
-    with mock.patch.object(MWidget, "keyPressEvent"):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore
-    # Verify no exceptions raised
-
-
-def test_keyPressEvent_escape_key_mapping(keypad_window):
-    """Test keyPressEvent maps Escape key to correct key code."""
-
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 16777216
-
-        @staticmethod
-        def type():
-            return 6
-
-    keypad_window.inputActive = False
+def test_keyPressEvent_sendsCharacterDuringInput(keypad_window):
+    event = mock.Mock(**{"key.return_value": ord("a"), "type.return_value": 6})
     with (
-        mock.patch.object(MWidget, "keyPressEvent"),
-        mock.patch.object(keypad_window.keypad, "send"),
+        mock.patch.object(keypad_window, "inputActive", True),
+        mock.patch.object(MWidget, "keyPressEvent") as parentEvent,
+        mock.patch.object(keypad_window.keypad, "send") as send,
     ):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore
+        keypad_window.keyPressEvent(event)
+    assert [call.args[0][:3] for call in send.call_args_list] == [[2, 6, 13], [2, 5, 13]]
+    parentEvent.assert_called_once_with(event)
     # Verify no exceptions raised
 
 
-def test_keyPressEvent_return_key_mapping(keypad_window):
-    """Test keyPressEvent maps Return key to correct key code."""
-
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 16777220
-
-        @staticmethod
-        def type():
-            return 6
-
-    keypad_window.inputActive = False
+@pytest.mark.parametrize(
+    ("key", "keyCode"),
+    [(Qt.Key.Key_0, 82), (Qt.Key.Key_Escape, 84), (Qt.Key.Key_Return, 106)],
+)
+def test_keyPressEvent_sendsKeyDownAndUpWithoutInput(keypad_window, key, keyCode):
+    event = mock.Mock(**{"key.return_value": key.value, "type.return_value": 6})
     with (
+        mock.patch.object(keypad_window, "inputActive", False),
         mock.patch.object(MWidget, "keyPressEvent"),
-        mock.patch.object(keypad_window.keypad, "send"),
+        mock.patch.object(keypad_window.keypad, "send") as send,
     ):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore
+        keypad_window.keyPressEvent(event)
+    assert [call.args[0][:3] for call in send.call_args_list] == [[2, 6, keyCode], [2, 5, keyCode]]
+    # Verify no exceptions raised
+
+    # Verify no exceptions raised
+
     # Verify no exceptions raised
 
 
-def test_keyPressEvent_shift_key_mapping(keypad_window):
-    """Test keyPressEvent maps Shift key to correct key code."""
-
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 16777249
-
-        @staticmethod
-        def type():
-            return 6
-
-    keypad_window.inputActive = False
-    with mock.patch.object(MWidget, "keyPressEvent"):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore
+@pytest.mark.parametrize(
+    ("key", "eventType"), [(Qt.Key.Key_Control, 6), (Qt.Key.Key_0, 7)], ids=["control", "release"]
+)
+def test_keyPressEvent_sendsNothingForOtherEvents(keypad_window, key, eventType):
+    event = mock.Mock(**{"key.return_value": key.value, "type.return_value": eventType})
+    with (
+        mock.patch.object(keypad_window, "inputActive", False),
+        mock.patch.object(MWidget, "keyPressEvent") as parentEvent,
+        mock.patch.object(keypad_window.keypad, "send") as send,
+    ):
+        keypad_window.keyPressEvent(event)
+    send.assert_not_called()
+    parentEvent.assert_called_once_with(event)
     # Verify no exceptions raised
 
 
@@ -209,9 +168,18 @@ def test_colorChange_clears_graphics(keypad_window):
 # Tests for setupButtons method
 
 
-def test_setupButtons_connects_button_signals(keypad_window):
-    """Test setupButtons connects all button signals."""
-    keypad_window.setupButtons()
+def test_setupButtons_connectsEveryButtonWithItsName(keypad_window):
+    with (
+        mock.patch.object(keypad_window, "buttonPressed") as pressed,
+        mock.patch.object(keypad_window, "buttonReleased") as released,
+    ):
+        keypad_window.setupButtons()
+        for button in keypad_window.buttons.values():
+            button.pressed.emit()
+            button.released.emit()
+    names = [mock.call(name) for name in keypad_window.buttons]
+    assert pressed.call_args_list == names
+    assert released.call_args_list == names
     # Verify buttons are properly connected (no exception means success)
 
 
@@ -267,29 +235,22 @@ def test_startKeypad_creates_worker(keypad_window):
 # Tests for buttonPressed method
 
 
-def test_buttonPressed_calls_button_signal(keypad_window):
-    """Test buttonPressed emits mousePressed signal."""
-    keypad_window.setupButtons()
-    with mock.patch.object(keypad_window.keypad, "send"):
-        keypad_window.buttonPressed("key_0")
-
-
-# Tests for buttonReleased method
-
-
-def test_buttonReleased_calls_button_signal(keypad_window):
-    """Test buttonReleased emits mouseReleased signal."""
-    keypad_window.setupButtons()
-    with mock.patch.object(keypad_window.keypad, "send"):
-        keypad_window.buttonReleased("key_0")
+@pytest.mark.parametrize(("method", "action"), [("buttonPressed", 6), ("buttonReleased", 5)])
+def test_buttonEvents_sendKeyCode(keypad_window, method, action):
+    with mock.patch.object(keypad_window.keypad, "send") as send:
+        getattr(keypad_window, method)("key_0")
+    send.assert_called_once()
+    assert send.call_args.args[0][:3] == [2, action, 82]
 
 
 # Tests for writeTextRow method
 
 
-def test_writeTextRow_invalid_row_below_zero(keypad_window):
-    """Test writeTextRow ignores invalid row below -1."""
-    keypad_window.writeTextRow(-1, "")
+@pytest.mark.parametrize("row", [-1, 5])
+def test_writeTextRow_ignoresInvalidRow(keypad_window, row):
+    before = [label.text() for label in keypad_window.rows]
+    keypad_window.writeTextRow(row, "invalid")
+    assert [label.text() for label in keypad_window.rows] == before
     # Should return early without writing
 
 
@@ -369,23 +330,10 @@ def test_drawGraphics_renders_graphics_to_pixmap(keypad_window):
 # Tests for buildGraphics method
 
 
-def test_buildGraphics_updates_graphics_buffer(keypad_window):
-    """Test buildGraphics updates graphics buffer with image data."""
-    arr = np.zeros([64, 128, 4], dtype=np.uint8)
-    keypad_window.buildGraphics(arr, 0, 0)
+def test_buildGraphics_writesChunkAtPosition(keypad_window):
+    keypad_window.clearGraphics()
+    expected = np.zeros([64, 128, 4], dtype=np.uint8)
+    expected[8:16, 24:36] = 255
+    keypad_window.buildGraphics(np.full([8, 12, 4], 255, dtype=np.uint8), 8, 24)
+    np.testing.assert_array_equal(keypad_window.graphics, expected)
     # Verify graphics buffer is updated
-
-
-def test_keyPressEvent_inactive_other_event_type(keypad_window):
-    class MockKeyEvent:
-        @staticmethod
-        def key():
-            return 0
-
-        @staticmethod
-        def type():
-            return 7
-
-    keypad_window.inputActive = False
-    with mock.patch.object(MWidget, "keyPressEvent"):
-        keypad_window.keyPressEvent(MockKeyEvent())  # type: ignore

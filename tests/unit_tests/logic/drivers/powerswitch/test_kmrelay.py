@@ -70,21 +70,20 @@ def test_runnerPulse_offSentAfterStop(kmRelay: KMRelay) -> None:
     assert getRelay.call_count == 2
 
 
-def test_debugOutputWithValidResult(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "OK"
-        status_code = 200
-        elapsed = "0.1s"
-        text = "test\r\nresponse"
-        url = "http://localhost/status.xml"
-
-    kmRelay.debugOutput(MockResult())
-    assert kmRelay.log is not None
+def test_debugOutput_logsResponseOnOneLine(kmRelay: KMRelay) -> None:
+    result = mock.Mock(
+        reason="OK", status_code=200, elapsed="0.1s", text="test\r\nresponse", url="http://host/x"
+    )
+    with mock.patch.object(kmRelay, "log") as log:
+        kmRelay.debugOutput(result)
+    assert log.debug.call_args.args[1:] == ("http://host/x", "OK", 200, "0.1s", "test, response")
 
 
-def test_debugOutputWithNone(kmRelay: KMRelay) -> None:
-    kmRelay.debugOutput(None)
-    assert kmRelay.status == [0] * 8
+def test_debugOutput_logsMissingResult(kmRelay: KMRelay) -> None:
+    with mock.patch.object(kmRelay, "log") as log:
+        kmRelay.debugOutput(None)
+    log.info.assert_called_once_with("No valid result")
+    log.debug.assert_not_called()
 
 
 def test_getRelayWithEmptyHostAddress(kmRelay: KMRelay) -> None:
@@ -168,40 +167,27 @@ def test_checkConnectedConnectedWithoutOK(kmRelay: KMRelay) -> None:
     assert kmRelay.deviceConnected is False
 
 
-def test_cyclePollingNotConnected(kmRelay: KMRelay) -> None:
+def test_cyclePolling_keepsStatusWithoutConnection(kmRelay: KMRelay) -> None:
+    kmRelay.status = [1] * 8
     with (
         mock.patch.object(kmRelay, "getRelay", return_value=None) as getRelay,
-        mock.patch.object(kmRelay, "checkConnected", return_value=False) as checkConnected,
+        mock.patch.object(kmRelay, "signals") as signals,
     ):
         kmRelay.cyclePolling()
-        getRelay.assert_called_once_with("/status.xml", debug=False)
-        checkConnected.assert_called_once_with(None)
+    getRelay.assert_called_once_with("/status.xml", debug=False)
+    assert kmRelay.status == [1] * 8
+    signals.statusReady.emit.assert_not_called()
 
 
-def test_cyclePollingConnected(kmRelay: KMRelay) -> None:
-    class MockResult:
-        text = "<relay0>0</relay0>\n<relay1>1</relay1>"
-        reason = "OK"
-
+def test_cyclePolling_storesRelayStatesAndSignals(kmRelay: KMRelay) -> None:
+    text = "<response>\n<relay1>0</relay1>\n<relay2>1</relay2>\n<relay8>1</relay8>\n</response>"
     with (
-        mock.patch.object(kmRelay, "getRelay", return_value=MockResult()),
-        mock.patch.object(kmRelay, "checkConnected", return_value=True),
+        mock.patch.object(kmRelay, "getRelay", return_value=mock.Mock(reason="OK", text=text)),
+        mock.patch.object(kmRelay, "signals") as signals,
     ):
         kmRelay.cyclePolling()
-
-
-def test_cyclePollingParseXml(kmRelay: KMRelay) -> None:
-    class MockResult:
-        text = "<response>\n<relay1>0</relay1>\n<relay2>1</relay2>\n</response>"
-        reason = "OK"
-
-    with (
-        mock.patch.object(kmRelay, "getRelay", return_value=MockResult()),
-        mock.patch.object(kmRelay, "checkConnected", return_value=True),
-    ):
-        kmRelay.cyclePolling()
-        assert kmRelay.status[0] == 0
-        assert kmRelay.status[1] == 1
+    assert kmRelay.status == [0, 1, 0, 0, 0, 0, 0, 1]
+    signals.statusReady.emit.assert_called_once_with()
 
 
 def test_statusAllZero(kmRelay: KMRelay) -> None:
@@ -350,72 +336,34 @@ def test_pulseWithGoodResponse(kmRelay: KMRelay) -> None:
         assert isinstance(kmRelay.workerPulse, Worker)
 
 
-def test_runnerPulseWithGoodResponse(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "OK"
-        status_code = 200
-
+def test_runnerPulse_switchesOnlyOwnRelayOnAndOff(kmRelay: KMRelay) -> None:
+    kmRelay.status = [1, 0, 0, 0, 0, 0, 0, 0]
     with (
-        mock.patch.object(kmRelay, "getRelay", return_value=MockResult()),
-        mock.patch.object(kmRelay.stopEvent, "wait"),
+        mock.patch.object(kmRelay, "getRelay", return_value=mock.Mock(reason="OK")) as getRelay,
+        mock.patch.object(kmRelay.stopEvent, "wait") as wait,
+        mock.patch.object(kmRelay, "log") as log,
     ):
         kmRelay.runnerPulse(3)
+    assert getRelay.call_args_list == [mock.call("/FFE009"), mock.call("/FFE001")]
+    wait.assert_called_once_with(kmRelay.PULSEWIDTH)
+    log.warning.assert_not_called()
 
 
-def test_runnerPulseWithValue1None(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "OK"
-        status_code = 200
-
+@pytest.mark.parametrize("failedCall", [0, 1])
+@pytest.mark.parametrize("failure", [None, mock.Mock(reason="Failed")])
+def test_runnerPulse_warnsAndStillSwitchesOff(
+    kmRelay: KMRelay, failedCall: int, failure: mock.Mock | None
+) -> None:
+    responses = [mock.Mock(reason="OK"), mock.Mock(reason="OK")]
+    responses[failedCall] = failure
     with (
-        mock.patch.object(kmRelay, "getRelay", side_effect=[None, MockResult()]),
+        mock.patch.object(kmRelay, "getRelay", side_effect=responses) as getRelay,
         mock.patch.object(kmRelay.stopEvent, "wait"),
+        mock.patch.object(kmRelay, "log") as log,
     ):
         kmRelay.runnerPulse(3)
-
-
-def test_runnerPulseWithValue2None(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "OK"
-        status_code = 200
-
-    with (
-        mock.patch.object(kmRelay, "getRelay", side_effect=[MockResult(), None]),
-        mock.patch.object(kmRelay.stopEvent, "wait"),
-    ):
-        kmRelay.runnerPulse(3)
-
-
-def test_runnerPulseWithValue1Bad(kmRelay: KMRelay) -> None:
-    class MockResultOK:
-        reason = "OK"
-        status_code = 200
-
-    class MockResultBad:
-        reason = "Failed"
-        status_code = 500
-
-    with (
-        mock.patch.object(kmRelay, "getRelay", side_effect=[MockResultBad(), MockResultOK()]),
-        mock.patch.object(kmRelay.stopEvent, "wait"),
-    ):
-        kmRelay.runnerPulse(3)
-
-
-def test_runnerPulseWithValue2Bad(kmRelay: KMRelay) -> None:
-    class MockResultOK:
-        reason = "OK"
-        status_code = 200
-
-    class MockResultBad:
-        reason = "Failed"
-        status_code = 500
-
-    with (
-        mock.patch.object(kmRelay, "getRelay", side_effect=[MockResultOK(), MockResultBad()]),
-        mock.patch.object(kmRelay.stopEvent, "wait"),
-    ):
-        kmRelay.runnerPulse(3)
+    assert getRelay.call_args_list == [mock.call("/FFE008"), mock.call("/FFE000")]
+    log.warning.assert_called_once_with("Relay:%s", 3)
 
 
 def test_switchWithNoneResponse(kmRelay: KMRelay) -> None:
@@ -441,27 +389,26 @@ def test_switchWithGoodResponse(kmRelay: KMRelay) -> None:
         assert kmRelay.switch(7)
 
 
-def test_setWithNoneResponse(kmRelay: KMRelay) -> None:
-    with mock.patch.object(kmRelay, "getRelay", return_value=None):
+@pytest.mark.parametrize("response", [None, mock.Mock(reason="Failed")])
+def test_set_warnsOnFailedResponse(kmRelay: KMRelay, response: mock.Mock | None) -> None:
+    with (
+        mock.patch.object(kmRelay, "getRelay", return_value=response),
+        mock.patch.object(kmRelay, "log") as log,
+    ):
         kmRelay.set(7, True)
+    log.warning.assert_called_once_with("Relay:%s", 7)
 
 
-def test_setWithBadResponse(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "Failed"
-        status_code = 500
-
-    with mock.patch.object(kmRelay, "getRelay", return_value=MockResult()):
-        kmRelay.set(7, True)
-
-
-def test_setWithGoodResponse(kmRelay: KMRelay) -> None:
-    class MockResult:
-        reason = "OK"
-        status_code = 200
-
-    with mock.patch.object(kmRelay, "getRelay", return_value=MockResult()):
-        kmRelay.set(7, False)
+@pytest.mark.parametrize(("value", "url"), [(True, "/FFE081"), (False, "/FFE001")])
+def test_set_sendsNewStateAndKeepsOtherRelays(kmRelay: KMRelay, value: bool, url: str) -> None:
+    kmRelay.status = [1, 0, 0, 0, 0, 0, 0, 0]
+    with (
+        mock.patch.object(kmRelay, "getRelay", return_value=mock.Mock(reason="OK")) as getRelay,
+        mock.patch.object(kmRelay, "log") as log,
+    ):
+        kmRelay.set(7, value)
+    getRelay.assert_called_once_with(url)
+    log.warning.assert_not_called()
 
 
 def test_initialization(kmRelay: KMRelay) -> None:

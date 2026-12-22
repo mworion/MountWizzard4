@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from skyfield.api import Angle
+from unittest import mock
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -36,61 +37,37 @@ def function(qapp):
     yield
 
 
-def test_changeStyleDynamic_adds_property_style():
-    changeStyleDynamic(QLineEdit(), "color", "red")
+def test_changeStyleDynamic_setsPropertyAndRepolishes():
+    widget = mock.Mock(**{"property.return_value": "blue"})
+    changeStyleDynamic(widget, "color", "red")
+    widget.setProperty.assert_called_once_with("color", "red")
+    widget.style.return_value.unpolish.assert_called_once_with(widget)
+    widget.style.return_value.polish.assert_called_once_with(widget)
 
 
-def test_changeStyleDynamic_updates_existing_property_style():
-    butt = QLineEdit()
-    changeStyleDynamic(butt, "color", "red")
-    changeStyleDynamic(butt, "color", "red")
+def test_changeStyleDynamic_skipsUnchangedValue():
+    widget = mock.Mock(**{"property.return_value": "red"})
+    changeStyleDynamic(widget, "color", "red")
+    widget.setProperty.assert_not_called()
+    widget.style.assert_not_called()
 
 
-def test_findIndexValue_empty_combobox():
+@pytest.mark.parametrize(
+    ("items", "relaxed", "index"),
+    [
+        ([], False, 0),
+        (["", "dome"], False, 0),
+        (["dome", "indi"], False, 1),
+        (["dome", "test", "indi - test"], False, 2),
+        (["dome", "my indi"], False, 0),
+        (["dome", "my indi"], True, 1),
+    ],
+    ids=["noItems", "notFound", "exact", "prefix", "innerTextStrict", "innerTextRelaxed"],
+)
+def test_findIndexValue_returnsMatchOrZero(items, relaxed, index):
     ui = QComboBox()
-    ui.addItem("")
-    val = findIndexValue(ui=ui, searchString="dome")
-    assert val == 0
-
-
-def test_findIndexValue_exact_match():
-    ui = QComboBox()
-    ui.addItem("dome")
-    ui.addItem("test")
-    val = findIndexValue(ui=ui, searchString="dome")
-    assert val == 0
-
-
-def test_findIndexValue_relative_match():
-    ui = QComboBox()
-    ui.addItem("dome")
-    ui.addItem("indi")
-    val = findIndexValue(ui=ui, searchString="indi")
-    assert val == 1
-
-
-def test_findIndexValue_indi_match():
-    ui = QComboBox()
-    ui.addItem("dome")
-    ui.addItem("test")
-    ui.addItem("indi - test")
-    val = findIndexValue(ui=ui, searchString="indi")
-    assert val == 2
-
-
-def test_findIndexValue_relaxed_match():
-    ui = QComboBox()
-    ui.addItem("dome")
-    ui.addItem("test")
-    ui.addItem("indi - test")
-    val = findIndexValue(ui=ui, searchString="indi", relaxed=True)
-    assert val == 2
-
-
-def test_findIndexValue_unknown_match():
-    ui = QComboBox()
-    val = findIndexValue(ui=ui, searchString="indi")
-    assert val == 0
+    ui.addItems(items)
+    assert findIndexValue(ui=ui, searchString="indi", relaxed=relaxed) == index
 
 
 def test_guiSetText_none_clears_text():
@@ -153,27 +130,26 @@ def test_guiSetText_false_switch_formats_text():
     assert pb.text() == "OFF"
 
 
-def test_clickable_installs_mouse_filter():
+@pytest.mark.parametrize(
+    ("pos", "clicks"),
+    [(QPoint(5, 5), 1), (QPoint(0, 0), 1), (QPoint(-50, -50), 0)],
+    ids=["inside", "corner", "outside"],
+)
+def test_clickable_emitsWidgetForReleaseInside(pos, clicks):
     widget = QLineEdit()
-    clickable(widget=widget)
+    received = []
+    clickable(widget=widget).connect(received.append)
+    QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=pos)
+    assert received == [widget] * clicks
 
 
-def test_clickable_registers_mouse_release():
+def test_clickable_ignoresOtherMouseEvents():
     widget = QLineEdit()
-    clickable(widget=widget)
-    QTest.mouseRelease(widget, Qt.MouseButton.LeftButton)
-
-
-def test_clickable_handles_mouse_release_at_origin():
-    widget = QLineEdit()
-    clickable(widget=widget)
-    QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=QPoint(0, 0))
-
-
-def test_clickable_handles_mouse_move():
-    widget = QLineEdit()
-    clickable(widget=widget)
-    QTest.mouseMove(widget, pos=QPoint(0, 0))
+    received = []
+    clickable(widget=widget).connect(received.append)
+    QTest.mousePress(widget, Qt.MouseButton.LeftButton)
+    QTest.mouseMove(widget, pos=QPoint(1, 1))
+    assert received == []
 
 
 def test_clickable_allows_multiple_filters():
@@ -186,20 +162,11 @@ def test_clickable_allows_multiple_filters():
     assert len(filters) == 2
 
 
-def test_clickable_ignores_release_outside_widget():
-    widget = QLineEdit()
-    clickable(widget=widget)
-    QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=QPoint(-50, -50))
-
-
-def test_img2pixmap_png_returns_pixmap(function):
-    img = img2pixmap(os.getcwd() + "/tests/testData/altitude.png")
-    assert isinstance(img, QPixmap)
-
-
-def test_img2pixmap_duplicate_png_returns_pixmap(function):
-    img = img2pixmap(os.getcwd() + "/tests/testData/altitude.png")
-    assert isinstance(img, QPixmap)
+def test_img2pixmap_keepsImageSize(function):
+    path = os.getcwd() + "/tests/testData/altitude.png"
+    pixmap = img2pixmap(path)
+    assert not pixmap.isNull()
+    assert pixmap.size() == QPixmap(path).size()
 
 
 def test_svg2pixmap(function):
@@ -212,17 +179,25 @@ def test_svg2icon_returns_icon(function):
     assert isinstance(val, QIcon)
 
 
-def test_getTabAndIndex(function):
-    widget = QTabWidget()
-    w = QWidget()
-    w.setObjectName("test")
-    widget.addTab(w, "test")
-    w = QWidget()
-    w.setObjectName("test1")
-    widget.addTab(w, "test1")
+def createTabs(*names: str) -> QTabWidget:
+    tab = QTabWidget()
+    for name in names:
+        page = QWidget()
+        page.setObjectName(name)
+        tab.addTab(page, name)
+    return tab
 
-    config = {"test": 1}
-    getTabAndIndex(widget, config, "test1")
+
+def tabOrder(tab: QTabWidget) -> list[str]:
+    return [tab.widget(index).objectName() for index in range(tab.count())]
+
+
+def test_getTabAndIndex_storesOrderAndCurrentTab(function):
+    tab = createTabs("first", "second")
+    tab.setCurrentIndex(1)
+    config = {"tabs": 1}
+    getTabAndIndex(tab, config, "tabs")
+    assert config == {"tabs": {"index": 1, "00": "first", "01": "second"}}
 
 
 def test_getTabIndex(function):
@@ -242,18 +217,20 @@ def test_getTabIndex_unknownName(function):
     assert getTabIndex(widget, "unknown") == -1
 
 
-def test_setTabAndIndex_integer_config_selects_tab(function):
-    widget = QTabWidget()
-    config = {"test": 0}
-    setTabAndIndex(widget, config, "test")
+def test_setTabAndIndex_ignoresInvalidConfig(function):
+    tab = createTabs("first", "second")
+    tab.setCurrentIndex(1)
+    setTabAndIndex(tab, {"tabs": 1}, "tabs")
+    assert tabOrder(tab) == ["first", "second"]
+    assert tab.currentIndex() == 0
 
 
-def test_setTabAndIndex_dictionary_config_selects_tab(function):
-    widget = QTabWidget()
-    widget.addTab(QWidget(), "test")
-    widget.addTab(QWidget(), "tes1")
-    config = {"test": {"00": "test", "01": None}}
-    setTabAndIndex(widget, config, "test")
+@pytest.mark.parametrize("last", ["first", None])
+def test_setTabAndIndex_restoresOrderAndCurrentTab(function, last):
+    tab = createTabs("first", "second")
+    setTabAndIndex(tab, {"tabs": {"00": "second", "01": last, "index": 1}}, "tabs")
+    assert tabOrder(tab) == ["second", "first"]
+    assert tab.currentIndex() == 1
 
 
 def test_positionCursorInTable_matches_table_text(function):
@@ -282,45 +259,10 @@ def test_positionCursorInTable_unknown_text_clears_cursor(function):
     assert widget.currentColumn() == -1
 
 
-def test_setPixmapAlpha_red_pixmap_preserves_size():
-    pixmap = QPixmap(100, 100)
-    pixmap.fill(QColor("red"))
-    result = setPixmapAlpha(pixmap, 0.5)
-    assert isinstance(result, QPixmap)
-    assert result.width() == 100
-    assert result.height() == 100
-
-
-def test_setPixmapAlpha_blue_pixmap_preserves_size():
+@pytest.mark.parametrize(("opacity", "alpha"), [(0.0, 0), (0.5, 128), (1.0, 255)])
+def test_setPixmapAlpha_appliesOpacityAndKeepsSize(opacity, alpha):
     pixmap = QPixmap(50, 75)
     pixmap.fill(QColor("blue"))
-    result = setPixmapAlpha(pixmap, 0.75)
-    assert isinstance(result, QPixmap)
-    assert result.width() == 50
-    assert result.height() == 75
-
-
-def test_setPixmapAlpha_zero_alpha_preserves_size():
-    pixmap = QPixmap(100, 100)
-    pixmap.fill(QColor("green"))
-    result = setPixmapAlpha(pixmap, 0.0)
-    assert isinstance(result, QPixmap)
-    assert result.width() == 100
-    assert result.height() == 100
-
-
-def test_setPixmapAlpha_full_alpha_preserves_size():
-    pixmap = QPixmap(100, 100)
-    pixmap.fill(QColor("yellow"))
-    result = setPixmapAlpha(pixmap, 1.0)
-    assert isinstance(result, QPixmap)
-    assert result.width() == 100
-    assert result.height() == 100
-
-
-def test_setPixmapAlpha_black_pixmap_preserves_size():
-    pixmap = QPixmap(200, 150)
-    pixmap.fill(QColor("black"))
-    result = setPixmapAlpha(pixmap, 0.5)
-    assert isinstance(result, QPixmap)
+    result = setPixmapAlpha(pixmap, opacity)
     assert result.size() == pixmap.size()
+    assert result.toImage().pixelColor(10, 10).alpha() == pytest.approx(alpha, abs=1)

@@ -3,10 +3,10 @@
 # Copyright (c) 2019-2026 mworion
 import pytest
 from mw4.base import packageConfig
-from mw4.gui.mainWindow.externalWindows import ExternalWindow, ExternalWindows
+from mw4.gui.mainWindow.externalWindows import ExternalWindows
 from mw4.gui.widgets.main_ui import Ui_MainWindow
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal
-from PySide6.QtWidgets import QPushButton, QWidget
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtWidgets import QWidget
 from unittest import mock
 
 
@@ -33,23 +33,23 @@ def resetState(function):
     yield
 
 
-def test_storeConfig_writes_extended_window_config(function):
-    class Test:
-        def storeConfig(self):
-            return
+def test_storeConfigExtendedWindows_storesOnlyOpenWindows(function):
+    window = mock.Mock()
+    function.uiWindows["showMessageW"].instance = window
+    with mock.patch.dict(function.app.config):
+        function.storeConfigExtendedWindows()
+        stored = {key: function.app.config[key] for key in function.uiWindows}
+    window.storeConfig.assert_called_once_with()
+    assert stored.pop("showMessageW") is True
+    assert not any(stored.values())
 
-    function.uiWindows["showMessageW"].instance = Test()
-    function.storeConfigExtendedWindows()
 
-
-def test_updateWindowsStats_with_no_instance(function):
-    function.uiWindows["showMessageW"].instance = None
+@pytest.mark.parametrize(("instance", "run"), [(None, "false"), (mock.Mock(), "true")])
+def test_updateWindowsStats_marksButtonOfOpenWindow(function, instance, run):
+    function.uiWindows["showMessageW"].instance = instance
     function.updateWindowsStats()
-
-
-def test_updateWindowsStats_with_instance(function):
-    function.uiWindows["showMessageW"].instance = 1
-    function.updateWindowsStats()
+    assert function.uiWindows["showMessageW"].button.property("run") == run
+    assert function.uiWindows["showImageW"].button.property("run") == "false"
 
 
 def test_deleteWindowResource_clears_matching_resource(function):
@@ -71,28 +71,19 @@ def test_deleteWindowResource_stale(function):
     assert function.uiWindows["showImageW"].token is token
 
 
-def test_buildWindow_creates_configured_window(function):
-    class Destroyed:
-        def connect(self, a):
-            return
-
-    class Test:
-        def __init__(self, app, title):
-            self.app = app
-            self.title = title
-
-        destroyed = Destroyed()
-
-        @staticmethod
-        def initConfig():
-            return
-
-        @staticmethod
-        def showWindow():
-            return
-
-    function.uiWindows["showSatelliteMapW"].windowClass = Test
+def test_buildWindow_createsAndShowsWindow(function, monkeypatch):
+    entry = function.uiWindows["showSatelliteMapW"]
+    windowClass = mock.Mock()
+    monkeypatch.setattr(entry, "windowClass", windowClass)
     function.buildWindow("showSatelliteMapW")
+    windowClass.assert_called_once_with(function.app, "SatelliteMapDialog")
+    window = windowClass.return_value
+    assert entry.instance is window
+    assert entry.token is not None
+    assert window.method_calls[-2:] == [mock.call.initConfig(), mock.call.showWindow()]
+    # the connected slot must release the window
+    window.destroyed.connect.call_args.args[0]()
+    assert entry.instance is None
 
 
 def test_replacementSurvivesDeferredDestruction(function, qapp, monkeypatch):
@@ -135,65 +126,30 @@ def test_toggleWindow_builds_missing_window(function):
     buildWindow.assert_called_once_with("showImageW")
 
 
-def test_toggleWindow_closes_existing_window(function):
-    class Test(QObject):
-        destroyed = Signal()
-
-        @staticmethod
-        def close():
-            return
-
-    function.uiWindows["showImageW"].instance = Test()
-    with mock.patch.object(function, "buildWindow"):
+def test_toggleWindow_closesOpenWindow(function):
+    window = mock.Mock()
+    function.uiWindows["showImageW"].instance = window
+    with mock.patch.object(function, "buildWindow") as buildWindow:
         function.toggleWindow("showImageW")
+    window.close.assert_called_once_with()
+    buildWindow.assert_not_called()
 
 
-def test_showExtendedWindows_builds_configured_window(function):
-    function.app.config = {}
-    test = function.uiWindows
-    function.uiWindows = {"showSimulatorW": True}
-    function.app.config["showMessageW"] = True
-    with mock.patch.object(function, "buildWindow"):
+def test_showExtendedWindows_buildsOnlyEnabledWindows(function, monkeypatch):
+    # showSimulatorW is missing in the configuration on purpose
+    monkeypatch.setattr(function.app, "config", {"showMessageW": True, "showImageW": False})
+    with mock.patch.object(function, "buildWindow") as buildWindow:
         function.showExtendedWindows()
-    function.uiWindows = test
+    buildWindow.assert_called_once_with("showMessageW")
 
 
-def test_showExtendedWindows_skips_disabled_window(function):
-    test = function.uiWindows
-    function.uiWindows = {"showMessageW": True}
-    function.app.config["showMessageW"] = False
-    with mock.patch.object(function, "buildWindow"):
-        function.showExtendedWindows()
-    function.uiWindows = test
-
-
-def test_showExtendedWindows_hides_disabled_window(function):
-    test = function.uiWindows
-    function.uiWindows = {"showMessageW": True}
-    function.app.config["showMessageW"] = True
-    with mock.patch.object(function, "buildWindow"):
-        function.showExtendedWindows()
-    function.app.config["showMessageW"] = False
-    function.uiWindows = test
-
-
-def test_closeExtendedWindows_closes_window_instance(function):
-    class Test:
-        @staticmethod
-        def close():
-            return
-
-    test = function.uiWindows
-    function.uiWindows = {"showMessageW": ExternalWindow(QPushButton(), "", Test, Test())}
+def test_closeExtendedWindows_closesEveryOpenWindow(function):
+    windows = [mock.Mock(), mock.Mock()]
+    function.uiWindows["showMessageW"].instance = windows[0]
+    function.uiWindows["showSettingW"].instance = windows[1]
     function.closeExtendedWindows()
-    function.uiWindows = test
-
-
-def test_closeExtendedWindows_keeps_class_without_instance(function):
-    test = function.uiWindows
-    function.uiWindows = {"showMessageW": ExternalWindow(QPushButton(), "", QWidget)}
-    function.closeExtendedWindows()
-    function.uiWindows = test
+    for window in windows:
+        window.close.assert_called_once_with()
 
 
 def test_createWindowTable(function):

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import pytest
+from mw4.base.operationStatus import OperationStatus
 from mw4.gui.mainWaddon.tabAnalysis import Analysis
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
@@ -21,90 +22,116 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(1000)
 
 
-def test_initConfig_initializes_empty_window_config(function):
-    function.app.config["WindowMain"] = {}
+CONFIG = {
+    "flexureAlt": 50,
+    "flexureAz": 120,
+    "flexureDuration": 90,
+    "flexureTime": 20,
+    "hysteresisMinAlt": 40,
+    "hysteresisRuns": 3,
+}
+
+
+def test_initConfig_usesDefaultsForMissingValues(function, monkeypatch):
+    monkeypatch.setitem(function.app.config, "WindowMain", {})
     function.initConfig()
-    assert "WindowMain" in function.app.config
+    assert function.ui.flexureAlt.value() == 45
+    assert function.ui.flexureAz.value() == 45
+    assert function.ui.flexureDuration.value() == 60
+    assert function.ui.flexureTime.value() == 30
+    assert function.ui.hysteresisMinAlt.value() == 45
+    assert function.ui.hysteresisRuns.value() == 1
 
 
-def test_storeConfig_stores_window_config(function):
+def test_storeConfig_returnsValuesLoadedByInitConfig(function, monkeypatch):
+    monkeypatch.setitem(function.app.config, "WindowMain", dict(CONFIG))
+    function.initConfig()
+    monkeypatch.setitem(function.app.config, "WindowMain", {})
     function.storeConfig()
-    assert "WindowMain" in function.app.config
+    assert function.app.config["WindowMain"] == CONFIG
 
 
-def test_setupIcons_updates_analysis_icons(function):
-    function.setupIcons()
-    assert function.ui is not None
+def test_setupIcons_setsIconOnEveryButton(function):
+    with mock.patch.object(function.mainW, "wIcon") as wIcon:
+        function.setupIcons()
+    assert wIcon.call_args_list == [
+        mock.call(function.ui.runFlexure, "start"),
+        mock.call(function.ui.runHysteresis, "start"),
+        mock.call(function.ui.cancelAnalysis, "cross-circle"),
+    ]
 
 
-def test_setAnalysisOperationMode_enables_default_mode(function):
-    function.setAnalysisOperationMode(0)
-    assert function.ui.runFlexure.isEnabled()
-    assert function.ui.runHysteresis.isEnabled()
-    assert function.ui.analysisGroup.isEnabled()
+@pytest.mark.parametrize(
+    ("status", "group", "flexure", "hysteresis", "cancel"),
+    [
+        (OperationStatus.IDLE, True, True, True, False),
+        (4, True, True, False, True),
+        (5, True, False, True, True),
+        (6, False, True, True, False),
+    ],
+    ids=["idle", "flexureRunning", "hysteresisRunning", "otherOperation"],
+)
+def test_setAnalysisOperationMode_enablesMatchingControls(
+    function, status, group, flexure, hysteresis, cancel
+):
+    function.setAnalysisOperationMode(OperationStatus.IDLE)
+    function.setAnalysisOperationMode(status)
+    ui = function.ui
+    assert ui.analysisGroup.isEnabledTo(ui.analysisGroup.parentWidget()) is group
+    assert ui.runFlexure.isEnabledTo(ui.analysisGroup) is flexure
+    assert ui.runHysteresis.isEnabledTo(ui.analysisGroup) is hysteresis
+    assert ui.cancelAnalysis.isEnabledTo(ui.cancelAnalysis.parentWidget()) is cancel
+
+
+def test_setupFlexurePoints_repeatsPositionForDuration(function, monkeypatch):
+    monkeypatch.setitem(function.app.config, "WindowMain", dict(CONFIG))
+    function.initConfig()
+    assert function.setupFlexurePoints() == ([(50, 120)] * 270, 20)
+
+
+def test_restoreAnalysisDefaultContextAndGuiStatus_resetsGuiAndSignalsIdle(function):
+    function.ui.runFlexure.setProperty("run", "true")
+    function.ui.runHysteresis.setProperty("run", "true")
+    function.ui.cancelAnalysis.setEnabled(True)
+    function.ui.analysisPoints.setText("2 / 3")
+    function.ui.analysisProgress.setValue(66)
+    with mock.patch.object(function.app.signals, "ui") as signals:
+        function.restoreAnalysisDefaultContextAndGuiStatus()
+    assert function.ui.runFlexure.property("run") == "false"
+    assert function.ui.runHysteresis.property("run") == "false"
     assert not function.ui.cancelAnalysis.isEnabled()
+    assert function.ui.analysisPoints.text() == "-"
+    assert function.ui.analysisProgress.value() == 0
+    signals.playSound.emit.assert_called_once_with("RunFinished")
+    signals.operationRunning.emit.assert_called_once_with(OperationStatus.IDLE)
 
 
-def test_setAnalysisOperationMode_handles_mode_variantD(function):
-    function.setAnalysisOperationMode(4)
-    assert function.ui.cancelAnalysis.isEnabled()
-    assert not function.ui.runHysteresis.isEnabled()
+@pytest.mark.parametrize("method", ["cancelAnalysis", "processAnalysisData"])
+def test_endOfAnalysis_restoresDefaults(function, method):
+    with mock.patch.object(function, "restoreAnalysisDefaultContextAndGuiStatus") as restore:
+        getattr(function, method)()
+    restore.assert_called_once_with()
 
 
-def test_setAnalysisOperationMode_handles_mode_variantE(function):
-    function.setAnalysisOperationMode(5)
-    assert not function.ui.runFlexure.isEnabled()
-    assert function.ui.cancelAnalysis.isEnabled()
+@pytest.mark.parametrize(
+    "mPoint",
+    [{}, {"lenSequence": 2, "countSequence": 3}, {"lenSequence": 0, "countSequence": -1}],
+    ids=["empty", "countAboveLength", "negativeCount"],
+)
+def test_updateAnalysisProgress_rejectsInvalidCount(function, mPoint):
+    function.ui.analysisPoints.setText("-")
+    assert not function.updateAnalysisProgress(mPoint)
+    assert function.ui.analysisPoints.text() == "-"
 
 
-def test_setAnalysisOperationMode_handles_mode_variantF(function):
-    function.setAnalysisOperationMode(6)
-    assert not function.ui.analysisGroup.isEnabled()
-    assert not function.ui.cancelAnalysis.isEnabled()
+def test_updateAnalysisProgress_showsCountAndPercent(function):
+    assert function.updateAnalysisProgress({"lenSequence": 3, "countSequence": 2})
+    assert function.ui.analysisPoints.text() == "2 / 3"
+    assert function.ui.analysisProgress.value() == 66
 
 
-def test_setupFlexurePoints(function):
-    v, t = function.setupFlexurePoints()
-    assert len(v) == 120
-    assert t == 30
-
-
-def test_restoreAnalysisDefaultContextAndGuiStatus(function):
-    function.restoreAnalysisDefaultContextAndGuiStatus()
-
-
-def test_cancelAnalysis(function):
-    function.cancelAnalysis()
-
-
-def test_processAnalysisData(function):
-    with mock.patch.object(function, "restoreAnalysisDefaultContextAndGuiStatus"):
-        function.processAnalysisData()
-
-
-def test_updateAnalysisProgress_without_model_point(function):
-    mPoint = {}
-    suc = function.updateAnalysisProgress(mPoint)
-    assert not suc
-
-
-def test_updateAnalysisProgress_with_completed_sequence(function):
-    mPoint = {"lenSequence": 3, "countSequence": 2}
-    suc = function.updateAnalysisProgress(mPoint)
-    assert suc
-
-
-def test_updateAnalysisProgress_with_incomplete_sequence(function):
-    mPoint = {"lenSequence": 2, "countSequence": 3}
-    suc = function.updateAnalysisProgress(mPoint)
-    assert not suc
-
-
-def test_updateAnalysisProgress_with_empty_sequence(function):
-    mPoint = {"lenSequence": 0, "countSequence": -1}
-    suc = function.updateAnalysisProgress(mPoint)
-    assert not suc
-
-
-def test_runFlexure_starts_flexure_analysis(function):
-    function.runFlexure()
+def test_runFlexure_isNotImplementedAndStartsNothing(function):
+    with mock.patch.object(function.app.signals, "ui") as signals:
+        function.runFlexure()
+    assert signals.mock_calls == []
+    assert not function.analysisRunning

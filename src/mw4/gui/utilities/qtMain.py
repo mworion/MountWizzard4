@@ -3,6 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 import datetime
 import logging
+import re
 from mw4.base import platformInfo
 from mw4.base.appProtocol import AppProtocol
 from mw4.gui.styles.styles import Styles
@@ -124,6 +125,7 @@ class MWidget(QMainWindow, Styles):
         self.setCursor(shape)
 
     def setWindowTitle(self, title: str) -> None:
+        super().setWindowTitle(title)
         self.titleBar.title.setText(title)
 
     @staticmethod
@@ -134,9 +136,10 @@ class MWidget(QMainWindow, Styles):
 
     @staticmethod
     def saveWindowAsPNG(window: "MWidget") -> None:
-        name = window.windowTitle().replace(" ", "_")
+        # titles contain file or satellite names with characters like ":" or "/"
+        name = re.sub(r"[^\w.+-]+", "_", window.windowTitle())
         timeTrigger = datetime.datetime.now(datetime.UTC)
-        timeTag = timeTrigger.strftime("%Y-%m-%d-%H-%M-%S")
+        timeTag = timeTrigger.strftime("%Y-%m-%d-%H-%M-%S-%f")
         path = window.app.mwGlob["logDir"]
         fullFileName = f"{path}/{timeTag}-{name}.png"
         window.log.info("Screenshot: [%s]", fullFileName)

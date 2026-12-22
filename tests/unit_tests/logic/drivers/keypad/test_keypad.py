@@ -1,6 +1,7 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
+import numpy as np
 import pytest
 from mw4.logic.drivers.keypad.keypad import KeyPad
 from PySide6.QtCore import QObject, Signal
@@ -71,113 +72,97 @@ def test_convertChar_mapped_character(keypad):
 # Tests for dispText method
 
 
-def test_dispText_processes_value(keypad):
-    """Test dispText correctly processes and emits text row."""
-    # dispText should execute without errors
-    keypad.dispText([1, 1, 1, 1, 88])
+def test_dispText_emitsRowAndPaddedText(keypad):
+    with mock.patch.object(keypad, "signals") as signals:
+        keypad.dispText([1, 3, 2, 2, 88, 223])
+    signals.textRow.emit.assert_called_once_with(1, "\0\0X\xb0" + "\0" * 12)
 
 
 # Tests for drawPixel method
 
 
-def test_drawPixel_processes_pixel_data(keypad):
-    """Test drawPixel correctly processes pixel data."""
-    # drawPixel should execute without errors
-    keypad.drawPixel([2, 1, 1, 40, 40, 40, 40, 40, 40, 40, 40])
+def test_drawPixel_emitsColumnBytesAsImage(keypad):
+    expected = np.zeros([8, 8, 4], dtype=np.uint8)
+    expected[2, 1] = 255
+    with mock.patch.object(keypad, "signals") as signals:
+        keypad.drawPixel([2, 3, 2, 0, 128 >> 2, 0, 0, 0, 0, 0, 0])
+    image, yPos, xPos = signals.imgChunk.emit.call_args.args
+    np.testing.assert_array_equal(image, expected)
+    assert (yPos, xPos) == (8, 16)
 
 
 # Tests for deletePixel method
 
 
-def test_deletePixel_processes_pixel_data(keypad):
-    """Test deletePixel correctly processes pixel deletion."""
-    # deletePixel should execute without errors
-    keypad.deletePixel([3, 1, 1, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40])
+def test_deletePixel_emitsColumnBytesAsImage(keypad):
+    expected = np.zeros([8, 12, 4], dtype=np.uint8)
+    expected[2, 5] = 255
+    with mock.patch.object(keypad, "signals") as signals:
+        keypad.deletePixel([3, 3, 2, 0, 0, 0, 0, 0, 1 << 2, 0, 0, 0, 0, 0, 0])
+    image, yPos, xPos = signals.imgChunk.emit.call_args.args
+    np.testing.assert_array_equal(image, expected)
+    assert (yPos, xPos) == (8, 24)
 
 
 # Tests for dispatch method
 
 
-def test_dispatch_empty_expanded_message(keypad):
-    """Test dispatch with empty message after expansion."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[]):
-        keypad.dispatch([])
-        # Should return early without calling any handlers
-
-
-def test_dispatch_type_variantA_text_row(keypad):
-    """Test dispatch with message type 1 (text display)."""
+@pytest.mark.parametrize("message", [[], [4, 1], [11, 1], [12, 1]])
+def test_dispatch_ignoresMessagesWithoutAction(keypad, message):
     with (
-        mock.patch.object(keypad, "expand7to8", return_value=[1, 1]),
-        mock.patch.object(keypad, "dispText") as mock_disp,
+        mock.patch.object(keypad, "expand7to8", return_value=message),
+        mock.patch.object(keypad, "signals") as signals,
     ):
-        keypad.dispatch([1, 1])
-        mock_disp.assert_called_once()
+        keypad.dispatch([0])
+    assert signals.mock_calls == []
+    # Should return early without calling any handlers
 
 
-def test_dispatch_type_variantB_draw_pixel(keypad):
-    """Test dispatch with message type 2 (draw pixel)."""
+@pytest.mark.parametrize(
+    ("messageType", "handler"), [(1, "dispText"), (2, "drawPixel"), (3, "deletePixel")]
+)
+def test_dispatch_passesExpandedMessageToHandler(keypad, messageType, handler):
     with (
-        mock.patch.object(keypad, "expand7to8", return_value=[2, 1]),
-        mock.patch.object(keypad, "drawPixel") as mock_draw,
+        mock.patch.object(keypad, "expand7to8", return_value=[messageType, 7]),
+        mock.patch.object(keypad, handler) as mockHandler,
     ):
-        keypad.dispatch([2, 1])
-        mock_draw.assert_called_once()
+        keypad.dispatch([0])
+    mockHandler.assert_called_once_with([messageType, 7])
+
+    # Type 4 is not handled, should pass silently
 
 
-def test_dispatch_type_variantC_delete_pixel(keypad):
-    """Test dispatch with message type 3 (delete pixel)."""
+def test_dispatch_emitsZeroBasedCursorRowAndColumn(keypad):
     with (
-        mock.patch.object(keypad, "expand7to8", return_value=[3, 1]),
-        mock.patch.object(keypad, "deletePixel") as mock_delete,
+        mock.patch.object(keypad, "expand7to8", return_value=[5, 3, 2]),
+        mock.patch.object(keypad, "signals") as signals,
     ):
-        keypad.dispatch([3, 1])
-        mock_delete.assert_called_once()
+        keypad.dispatch([0])
+    signals.cursorPos.emit.assert_called_once_with(1, 2)
+    # Verify no exception raised
 
 
-def test_dispatch_type_variantD_ignored(keypad):
-    """Test dispatch with message type 4 (ignored)."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[4, 1]):
-        keypad.dispatch([4, 1])
-        # Type 4 is not handled, should pass silently
+def test_dispatch_emitsClearCursor(keypad):
+    with (
+        mock.patch.object(keypad, "expand7to8", return_value=[6]),
+        mock.patch.object(keypad, "signals") as signals,
+    ):
+        keypad.dispatch([0])
+    signals.clearCursor.emit.assert_called_once_with()
+    # Verify no exception raised
 
+    # Type 11 is not handled, should pass silently
 
-def test_dispatch_type_variantE_cursor_position(keypad):
-    """Test dispatch with message type 5 (cursor position)."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[5, 1, 1]):
-        keypad.dispatch([5, 1, 1])
-        # Verify no exception raised
-
-
-def test_dispatch_type_variantF_clear_cursor(keypad):
-    """Test dispatch with message type 6 (clear cursor)."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[6]):
-        keypad.dispatch([6])
-        # Verify no exception raised
-
-
-def test_dispatch_type_variantK_no_operation(keypad):
-    """Test dispatch with message type 11 (no operation)."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[11, 1]):
-        keypad.dispatch([11, 1])
-        # Type 11 is not handled, should pass silently
-
-
-def test_dispatch_type_variantL_no_operation(keypad):
-    """Test dispatch with message type 12 (no operation)."""
-    with mock.patch.object(keypad, "expand7to8", return_value=[12, 1]):
-        keypad.dispatch([12, 1])
-        # Type 12 is not handled, should pass silently
+    # Type 12 is not handled, should pass silently
 
 
 # Tests for checkDispatch method
 
 
-def test_checkDispatch_with_valid_message_type_variantZ(keypad):
-    """Test checkDispatch with message type 0 calls dispatch."""
+def test_checkDispatch_passesMessageWithoutTypeByte(keypad):
     with mock.patch.object(keypad, "dispatch") as mock_disp:
         keypad.checkDispatch([0, 100, 110, 120])
-        mock_disp.assert_called_once()
+    mock_disp.assert_called_once_with([100, 110, 120])
 
 
 # Tests for calcChecksum method
@@ -225,10 +210,11 @@ def test_calcChecksum_simple_message(keypad):
 # Tests for send method
 
 
-def test_send_with_none_websocket(keypad):
-    """Test send when WebSocket is not initialized."""
+def test_sendAndClose_withoutWebsocketDoNotFail(keypad):
     keypad.ws = None
     keypad.send([1, 2, 3])
+    keypad.closeWebsocket()
+    assert keypad.ws is None
     # Should return early without sending
 
 
@@ -383,11 +369,11 @@ def test_keyUp_invalid_key_code(keypad):
 # Tests for keyPressed method
 
 
-def test_keyPressed_key_above_variantX_ignored(keypad):
-    """Test keyPressed ignores keys above 255."""
+@pytest.mark.parametrize("key", [256, 1000])
+def test_keyPressed_ignoresKeysOutsideByteRange(keypad, key):
     with mock.patch.object(keypad, "send") as mock_send:
-        keypad.keyPressed(1000)
-        mock_send.assert_not_called()
+        keypad.keyPressed(key)
+    mock_send.assert_not_called()
 
 
 def test_keyPressed_unmapped_character(keypad):
@@ -486,11 +472,6 @@ def test_closeWebsocket_with_active_connection(keypad):
         keypad.closeWebsocket()
         mock_close.assert_called_once()
 
-
-def test_closeWebsocket_with_no_connection(keypad):
-    """Test closeWebsocket does nothing when no connection."""
-    keypad.ws = None
-    keypad.closeWebsocket()
     # Should not raise exception
 
 

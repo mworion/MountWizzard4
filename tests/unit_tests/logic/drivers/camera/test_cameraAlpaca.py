@@ -10,29 +10,19 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        app = makeApp()
-        camera = Camera(app)
-        camera.exposureTime = 1
-        camera.binning = 1
-        camera.focalLength = 1
-        camera.posXASCOM = 0
-        camera.posYASCOM = 0
-        camera.widthASCOM = 100
-        camera.heightASCOM = 100
-        camera.fastReadout = False
-        camera.imagePath = "/tmp/test.fits"
-        func = CameraAlpaca(camera)
-        func.device = mock.MagicMock()
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    app = makeApp()
+    camera = Camera(app)
+    camera.exposureTime = 1
+    camera.binning = 1
+    camera.focalLength = 1
+    camera.posXASCOM = 0
+    camera.posYASCOM = 0
+    camera.widthASCOM = 100
+    camera.heightASCOM = 100
+    camera.fastReadout = False
+    camera.imagePath = "/tmp/test.fits"
+    func = CameraAlpaca(camera)
+    func.device = mock.MagicMock()
     yield func
 
 

@@ -18,17 +18,7 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = TelescopeIndi(parent=Parent(makeApp()))
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = TelescopeIndi(parent=Parent(makeApp()))
     yield func
 
 

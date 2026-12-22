@@ -10,17 +10,7 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = Cover(app=makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = Cover(app=makeApp())
     yield func
 
 

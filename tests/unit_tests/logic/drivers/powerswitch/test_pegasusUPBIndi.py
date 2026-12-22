@@ -12,19 +12,9 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        upb = PegasusUPB(makeApp())
-        func = PegasusUPBIndi(parent=upb)
-        func.config.deviceName = "test_upb"
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    upb = PegasusUPB(makeApp())
+    func = PegasusUPBIndi(parent=upb)
+    func.config.deviceName = "test_upb"
     yield func
     func.app.threadPool.waitForDone(5000)
 

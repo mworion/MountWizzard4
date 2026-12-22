@@ -8,17 +8,7 @@ from mw4.logic.drivers.environment.sensorWeather import SensorWeather
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = SensorWeather(app=makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = SensorWeather(app=makeApp())
     yield func
 
 

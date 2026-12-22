@@ -20,19 +20,9 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = LightPanelAlpaca(parent=Parent(makeApp()))
-        func.device = mock.MagicMock()
-        func.deviceName = "test_light"
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = LightPanelAlpaca(parent=Parent(makeApp()))
+    func.device = mock.MagicMock()
+    func.deviceName = "test_light"
     yield func
 
 

@@ -9,17 +9,7 @@ from mw4.logic.drivers.telescope.telescope import Telescope
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = Telescope(app=makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = Telescope(app=makeApp())
     yield func
 
 

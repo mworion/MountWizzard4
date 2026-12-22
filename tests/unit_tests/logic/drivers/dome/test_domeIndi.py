@@ -21,19 +21,9 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = DomeIndi(parent=Parent(makeApp()))
-        func.config.deviceName = "test_dome"
-        yield func
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"DomeIndi initialization failed: {e}")
+    func = DomeIndi(parent=Parent(makeApp()))
+    func.config.deviceName = "test_dome"
+    yield func
 
 
 # __init__

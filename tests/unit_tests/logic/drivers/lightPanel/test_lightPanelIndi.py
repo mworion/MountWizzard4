@@ -9,19 +9,9 @@ from queue import Queue
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        cover = LightPanel(makeApp())
-        func = LightPanelIndi(parent=cover)
-        func.config.deviceName = "test_cover"
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    cover = LightPanel(makeApp())
+    func = LightPanelIndi(parent=cover)
+    func.config.deviceName = "test_cover"
     yield func
     func.app.threadPool.waitForDone(5000)
 

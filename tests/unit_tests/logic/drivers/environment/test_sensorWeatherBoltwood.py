@@ -22,20 +22,10 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        shutil.copy("tests/testData/boltwood_test.txt", "tests/work/data/boltwood_test.txt")
+    shutil.copy("tests/testData/boltwood_test.txt", "tests/work/data/boltwood_test.txt")
 
-        func = SensorWeatherBoltwood(parent=Parent(makeApp()))
-        yield func
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"SensorWeatherBoltwood initialization failed: {e}")
+    func = SensorWeatherBoltwood(parent=Parent(makeApp()))
+    yield func
 
 
 def test_startCommunication_1(function):

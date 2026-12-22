@@ -834,8 +834,6 @@ dependencies = [
     { name = "scipy" },
     { name = "sgp4" },
     { name = "skyfield" },
-    { name = "types-python-dateutil" },
-    { name = "types-pyyaml" },
     { name = "wakeonlan" },
     { name = "websocket-client" },
     { name = "xisf" },
@@ -857,6 +855,8 @@ dev = [
     { name = "pytest-xvfb" },
     { name = "ruff" },
     { name = "scipy-stubs" },
+    { name = "types-python-dateutil" },
+    { name = "types-pyyaml" },
 ]
 
 [package.metadata]
@@ -886,8 +886,6 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.18.1,<2" },
     { name = "sgp4", specifier = ">=2.27,<3" },
     { name = "skyfield", specifier = ">=1.55,<2" },
-    { name = "types-python-dateutil", specifier = "==2.9.0.20261122" },
-    { name = "types-pyyaml", specifier = "==6.0.12.20261206" },
     { name = "wakeonlan", specifier = ">=4.0.0,<5" },
     { name = "websocket-client", specifier = ">=1.9.2,<2" },
     { name = "xisf", specifier = "==1.0.1" },
@@ -909,6 +907,8 @@ dev = [
     { name = "pytest-xvfb", specifier = "==3.1.1" },
     { name = "ruff", specifier = "==0.17.7" },
     { name = "scipy-stubs", specifier = "==1.18.1.1" },
+    { name = "types-python-dateutil", specifier = "==2.9.0.20261122" },
+    { name = "types-pyyaml", specifier = "==6.0.12.20261206" },
 ]
 
 [[package]]

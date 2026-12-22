@@ -20,18 +20,8 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = TelescopeAlpaca(parent=Parent(makeApp()))
-        func.device = mock.MagicMock()
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = TelescopeAlpaca(parent=Parent(makeApp()))
+    func.device = mock.MagicMock()
     yield func
 
 

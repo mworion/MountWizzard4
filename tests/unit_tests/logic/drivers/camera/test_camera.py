@@ -14,18 +14,8 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp) -> None:
-    try:
-        func = Camera(app=makeApp())
-        yield func
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Camera initialization failed: {e}")
+    func = Camera(app=makeApp())
+    yield func
 
 
 @pytest.fixture

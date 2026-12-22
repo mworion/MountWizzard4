@@ -15,20 +15,10 @@ from unittest.mock import MagicMock, patch
 @pytest.fixture()
 def registry(makeApp) -> DeviceRegistry:
     """Registry fixture with full app and devices populated."""
-    try:
-        app = makeApp()
-        dReg = DeviceRegistry(app, mount=app.mount)
-        dReg.addDevices()
-        return dReg
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Registry initialization failed: {e}")
+    app = makeApp()
+    dReg = DeviceRegistry(app, mount=app.mount)
+    dReg.addDevices()
+    return dReg
 
 
 def test_deviceEntrySignalsPropertyRaisesWhenInstanceNone() -> None:
@@ -196,44 +186,24 @@ def test_setStatNone(registry: DeviceRegistry) -> None:
 # DeviceRegistry — two-phase initialization pattern
 def test_initPhase1OnlyMountExists(makeApp) -> None:
     """After __init__, only mount device exists."""
-    try:
-        app = makeApp()
-        dReg = DeviceRegistry(app, mount=app.mount)
-        assert "mount" in dReg.d
-        assert "camera" not in dReg.d
-        assert "dome" not in dReg.d
-        assert len(dReg.d) == 1
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"App initialization failed: {e}")
+    app = makeApp()
+    dReg = DeviceRegistry(app, mount=app.mount)
+    assert "mount" in dReg.d
+    assert "camera" not in dReg.d
+    assert "dome" not in dReg.d
+    assert len(dReg.d) == 1
 
 
 def test_initPhase2AllDevicesExist(makeApp) -> None:
     """After addDevices(), all devices exist."""
-    try:
-        app = makeApp()
-        dReg = DeviceRegistry(app, mount=app.mount)
-        dReg.addDevices()
-        assert "mount" in dReg.d
-        assert "camera" in dReg.d
-        assert "dome" in dReg.d
-        assert "refraction" in dReg.d
-        assert len(dReg.d) > 1
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"App initialization failed: {e}")
+    app = makeApp()
+    dReg = DeviceRegistry(app, mount=app.mount)
+    dReg.addDevices()
+    assert "mount" in dReg.d
+    assert "camera" in dReg.d
+    assert "dome" in dReg.d
+    assert "refraction" in dReg.d
+    assert len(dReg.d) > 1
 
 
 def test_initPhase2MountAccessibleDuringAddDevices(makeApp) -> None:
@@ -281,20 +251,10 @@ def test_initIgnoresAppMountAttribute(makeApp) -> None:
 def test_initConnectsStopDevicesSignal(registry: DeviceRegistry, makeApp) -> None:
     """Test that stopDevices signal is connected during initialization."""
     # Create new app and registry to test connections
-    try:
-        app = makeApp()
-        dReg = DeviceRegistry(app, mount=app.mount)
-        # If no exception, signals are properly connected
-        assert dReg.app is app
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Signal connection test failed: {e}")
+    app = makeApp()
+    dReg = DeviceRegistry(app, mount=app.mount)
+    # If no exception, signals are properly connected
+    assert dReg.app is app
 
 
 def test_initConnectsStartStopDeviceSignals(registry: DeviceRegistry, makeApp) -> None:

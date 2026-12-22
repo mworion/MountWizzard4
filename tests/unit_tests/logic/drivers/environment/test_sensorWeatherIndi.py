@@ -19,11 +19,8 @@ class Parent:
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = SensorWeatherIndi(parent=Parent(makeApp()))
-        yield func
-    except (RuntimeError, ImportError, AttributeError, ConnectionError, OSError, ValueError) as e:
-        pytest.skip(f"SensorWeatherIndi initialization failed: {e}")
+    func = SensorWeatherIndi(parent=Parent(makeApp()))
+    yield func
 
 
 def test_init_1(function):

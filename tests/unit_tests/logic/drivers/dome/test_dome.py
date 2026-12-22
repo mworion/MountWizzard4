@@ -12,18 +12,8 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = Dome(app=makeApp())
-        yield func
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Dome initialization failed: {e}")
+    func = Dome(app=makeApp())
+    yield func
 
 
 def test_properties_1(function):

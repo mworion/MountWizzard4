@@ -16,29 +16,19 @@ from mw4.logic.drivers.frameworks.ascomClass import AscomClass
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        camera = Camera(makeApp())
-        camera.exposureTime = 1
-        camera.binning = 1
-        camera.focalLength = 1
-        camera.posXASCOM = 0
-        camera.posYASCOM = 0
-        camera.widthASCOM = 100
-        camera.heightASCOM = 100
-        camera.fastReadout = False
-        camera.imagePath = "/tmp/test.fits"
-        func = CameraAscom(camera)
-        func.device = mock.MagicMock()
-        yield func
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Camera/CameraAscom initialization failed: {e}")
+    camera = Camera(makeApp())
+    camera.exposureTime = 1
+    camera.binning = 1
+    camera.focalLength = 1
+    camera.posXASCOM = 0
+    camera.posYASCOM = 0
+    camera.widthASCOM = 100
+    camera.heightASCOM = 100
+    camera.fastReadout = False
+    camera.imagePath = "/tmp/test.fits"
+    func = CameraAscom(camera)
+    func.device = mock.MagicMock()
+    yield func
 
 
 def test_cameraAscom_inheritsFromBase(function):

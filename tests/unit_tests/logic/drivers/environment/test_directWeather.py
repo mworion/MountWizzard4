@@ -7,17 +7,7 @@ from mw4.logic.drivers.environment.directWeather import DirectWeather
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        func = DirectWeather(app=makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    func = DirectWeather(app=makeApp())
     yield func
 
 

@@ -15,17 +15,7 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(qapp, makeApp):
-    try:
-        function = ModelData(makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    function = ModelData(makeApp())
     yield function
 
 

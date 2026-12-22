@@ -12,23 +12,13 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        camera = Camera(makeApp())
-        camera.exposureTime = 1
-        camera.focalLength = 1
-        func = CameraIndi(parent=camera)
-        func.config.deviceName = "test_cam"
-        yield func
-        func.app.threadPool.waitForDone(5000)
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Camera/CameraIndi initialization failed: {e}")
+    camera = Camera(makeApp())
+    camera.exposureTime = 1
+    camera.focalLength = 1
+    func = CameraIndi(parent=camera)
+    func.config.deviceName = "test_cam"
+    yield func
+    func.app.threadPool.waitForDone(5000)
 
 
 # setUpdateConfig

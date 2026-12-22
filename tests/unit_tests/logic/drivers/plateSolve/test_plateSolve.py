@@ -16,22 +16,12 @@ from unittest import mock
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        files = glob.glob("tests/work/image/*.fit*")
-        for f in files:
-            os.remove(f)
-        shutil.copy("tests/testData/m51.fit", "tests/work/image/m51.fit")
-        shutil.copy("tests/testData/astrometry.cfg", "tests/work/temp/astrometry.cfg")
-        func = PlateSolve(app=makeApp())
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    files = glob.glob("tests/work/image/*.fit*")
+    for f in files:
+        os.remove(f)
+    shutil.copy("tests/testData/m51.fit", "tests/work/image/m51.fit")
+    shutil.copy("tests/testData/astrometry.cfg", "tests/work/temp/astrometry.cfg")
+    func = PlateSolve(app=makeApp())
     yield func
 
 

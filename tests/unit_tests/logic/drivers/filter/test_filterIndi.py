@@ -10,19 +10,9 @@ from queue import Queue
 
 @pytest.fixture(autouse=True, scope="module")
 def function(makeApp):
-    try:
-        filt = Filter(makeApp())
-        func = FilterIndi(parent=filt)
-        func.config.deviceName = "test_filter"
-    except (
-        RuntimeError,
-        ImportError,
-        AttributeError,
-        ConnectionError,
-        OSError,
-        ValueError,
-    ) as e:
-        pytest.skip(f"Fixture initialization failed: {e}")
+    filt = Filter(makeApp())
+    func = FilterIndi(parent=filt)
+    func.config.deviceName = "test_filter"
     yield func
     func.app.threadPool.waitForDone(5000)
 

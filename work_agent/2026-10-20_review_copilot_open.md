@@ -1,6 +1,6 @@
 # MountWizzard4 – Code Review, open items only (2026-10-20)
 
-Condensed from `2026-10-20_review_copilot.md` (second pass, revision `3ec18a381`, version
+Condensed from `archive/2026-10-20_review_copilot.md` (second pass, revision `3ec18a381`, version
 `4.0.0b36`). Only findings and roadmap items that are **not yet done** are listed.
 Done items (A1, A2, A4, A5, A6, P1, P2, P4, P5, R3, R4, R5, P8, M2, M3, M4, M5, M6, M8, Q1, T3, T6, T8, H2, H4, H5, roadmap 1–8
 and the first round of M1, T1) are omitted.
@@ -36,7 +36,7 @@ incremental cleanup.
 ### Pythonic style
 | # | Pri | Open point | Recommendation |
 |---|-----|-----------|----------------|
-| P3 | L | ◐ `run` typed (`FrameworkDriver` + per-family protocols); `ProfileConfig` alias for A3; camera `data` keys are constants (`base/cameraKeys.py`). `data` stays `dict[str, Any]` by design (dynamic keys). Open: key constants for other device families, record dicts (`SolveResult`, model points). | Optional, see `plan_P3_typed_carriers.md`. |
+| P3 | L | ◐ `run` typed (`FrameworkDriver` + per-family protocols); `ProfileConfig` alias for A3; camera `data` keys are constants (`base/cameraKeys.py`). `data` stays `dict[str, Any]` by design (dynamic keys). Open: key constants for other device families, record dicts (`SolveResult`, model points). | Optional, see `archive/plan_P3_typed_carriers.md`. |
 | P6 | L | Magic-value instance attributes, underscore attributes with property wrappers. | Small dataclasses (`SubFrame`, `Binning`). |
 | P7 | L | 3 × `type: ignore`, 54 pyrefly suppressions, 28 hidden warnings, `mountcontrol` relaxations. | Tighten per file over time. |
 

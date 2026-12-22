@@ -66,7 +66,7 @@ Missing firmware type ID alone is not a blocker to the equatorial reframe.
 - `errorRA_S` and `errorDEC_S` originate from coordinate differences in image
   processing. Do not assume they are already tangent-plane arcsecond residuals.
 - The referenced `m-2025-12-14-16-39-42-build.model` was not found in the
-  workspace. Existing fixtures are available under `../tests/testData`, but their
+  workspace. Existing fixtures are available under `../../tests/testData`, but their
   applicability to the stated acquisition conditions must be established.
 - Section 12 now supports isolated application helpers, not just feedback-source
   identification. It does not specify the complete runtime sign predicate,
@@ -306,8 +306,8 @@ without constructing a window.
 
 ## 6. Add tests and directly related documentation
 
-Extend numerical tests under `../tests/unit_tests/logic/controllers/analyse` and
-controller/rendering tests under `../tests/unit_tests/gui/extWindows/analyse`,
+Extend numerical tests under `../../tests/unit_tests/logic/controllers/analyse` and
+controller/rendering tests under `../../tests/unit_tests/gui/extWindows/analyse`,
 matching the implementation modules and using module-scoped fixtures.
 
 - Verify individual basis functions against independently calculated reference

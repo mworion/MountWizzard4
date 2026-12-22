@@ -13,7 +13,7 @@ and dotted INDI names would need the functional syntax for little gain. Key cons
 other device families (power, dome, light panel, weather, filter) were not done; add the same
 way if needed. Record `TypedDict`s (step 6) remain optional.
 
-Goal: P3 of `2026-10-20_review_copilot_open.md` ("`dict[str, Any]` carriers: `Camera.data`,
+Goal: P3 of `../2026-10-20_review_copilot_open.md` ("`dict[str, Any]` carriers: `Camera.data`,
 `run`, `config`"). 93 `dict[str, Any]` annotations in `src/mw4` (excl. `gui/widgets/`).
 Behaviour must not change. `config` is covered by A3 (typed configuration) and is only
 prepared here.

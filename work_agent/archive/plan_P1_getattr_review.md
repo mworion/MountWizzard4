@@ -2,7 +2,7 @@
 
 **Status: implemented 2026-10-23** (5265 passed, 100 % coverage, ruff/pyrefly/lint-imports clean). Deviations: `qtMain.titleBar` guard simply removed (always set in `__init__`); `clickFilters` list dropped (filters are children of the widget); `httpClient` unchanged.
 
-Goal: finish P1 of `2026-10-20_review_copilot_open.md`. `HasSignals`/`HasDriverConfig`
+Goal: finish P1 of `../2026-10-20_review_copilot_open.md`. `HasSignals`/`HasDriverConfig`
 already replaced the `hasattr` checks in `deviceRegistry`, `tabSettDevice`, `devicePopupW`.
 The remaining 65 calls (excluding `gui/widgets/`) are reviewed case by case below.
 Scope stays small: change only where a typed alternative is clearly better; document

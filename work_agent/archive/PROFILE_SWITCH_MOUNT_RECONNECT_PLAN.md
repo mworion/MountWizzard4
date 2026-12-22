@@ -70,17 +70,17 @@ normal mount startup path reconnect and reload information from that mount.
 
 ## Likely files
 
-- `../src/mw4/gui/mainWindow/mainWindow.py`
-- `../src/mw4/deviceRegistry.py`
-- `../src/mw4/mountcontrol/mount.py`
-- `../src/mw4/mountcontrol/mountLink.py`
-- `../src/mw4/mountcontrol/connection.py` (only if lifecycle access needs a
+- `../../src/mw4/gui/mainWindow/mainWindow.py`
+- `../../src/mw4/deviceRegistry.py`
+- `../../src/mw4/mountcontrol/mount.py`
+- `../../src/mw4/mountcontrol/mountLink.py`
+- `../../src/mw4/mountcontrol/connection.py` (only if lifecycle access needs a
   shared helper)
-- `../src/mw4/mountcontrol/mountTimeConn.py` (only if reconnect-state reset
+- `../../src/mw4/mountcontrol/mountTimeConn.py` (only if reconnect-state reset
   belongs with mount health checking)
-- `../tests/unit_tests/gui/mainWindow/test_mainWindow.py`
-- `../tests/unit_tests/test_deviceRegistry.py`
-- `../tests/unit_tests/mountcontrol/test_mountLink.py`
+- `../../tests/unit_tests/gui/mainWindow/test_mainWindow.py`
+- `../../tests/unit_tests/test_deviceRegistry.py`
+- `../../tests/unit_tests/mountcontrol/test_mountLink.py`
 - Relevant `mountTimeConn` and `mount` unit tests
 
 ## Validation

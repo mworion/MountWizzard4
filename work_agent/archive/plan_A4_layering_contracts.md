@@ -1,11 +1,11 @@
 # Plan A4 / roadmap 12 – layering contracts (import-linter) in CI
 
-Source: `2026-10-20_review_copilot_open.md`, finding A4; roadmap item 12.
+Source: `../2026-10-20_review_copilot_open.md`, finding A4; roadmap item 12.
 Status: **implemented 2026-10-22** (7 contracts, `deviceRegistry` moved, ruff TID251, docs; `test_deviceEntry.py` stays in `tests/unit_tests/base` because `base/deviceEntry.py` still exists).
 
 ## Findings (measured 2026-10-22 with probe configs, not committed)
 
-Today there is one contract in `../pyproject.toml`: *`base`, `logic`, `mountcontrol` do not import
+Today there is one contract in `../../pyproject.toml`: *`base`, `logic`, `mountcontrol` do not import
 `gui`*. It is run by the `lint` job of `.github/workflows/unit_ubuntu.yml` (`uv run
 lint-imports`). Everything else about the layering is unprotected.
 
@@ -64,15 +64,15 @@ gui  →  logic  →  mountcontrol  →  base          (top-level modules mainAp
    `TYPE_CHECKING`, `baseTestApp`, `test_measure`, `test_mainWindow`,
    `mock.patch("mw4.base.deviceRegistry.MeasureData", …)`).
 3. Mirror the tests: `tests/unit_tests/base/test_deviceRegistry.py` →
-   `../tests/unit_tests/test_deviceRegistry.py`; `test_deviceEntry.py` moves next to it
+   `../../tests/unit_tests/test_deviceRegistry.py`; `test_deviceEntry.py` moves next to it
    (it tests `DeviceEntry` from the same module).
-4. Check path-bound config for the old path: `../pyproject.toml` (coverage, pyrefly sub-configs,
+4. Check path-bound config for the old path: `../../pyproject.toml` (coverage, pyrefly sub-configs,
    ruff per-file-ignores) and `doc/`.
 5. Verify: `uv run pytest tests/unit_tests -n auto` (5226 passed, 100 %), `ruff`, `pyrefly`.
 
 ### 2. Replace the single contract by the full set
 
-`../pyproject.toml` (all of these passed in the probe except the layers/base contracts, which
+`../../pyproject.toml` (all of these passed in the probe except the layers/base contracts, which
 pass once step 1 is done):
 
 ```toml
@@ -162,9 +162,9 @@ narrow ignore only where unavoidable. Known gap: attribute access like
 
 - CI already runs `uv run lint-imports` in the ubuntu `lint` job; nothing to add there except
   keeping the job required for merges.
-- `../tasks.py`: make sure the local lint task runs `lint-imports` next to ruff/pyrefly.
+- `../../tasks.py`: make sure the local lint task runs `lint-imports` next to ruff/pyrefly.
 - Docs: add a short "Architecture rules" section (layer diagram above and the contract
-  list) to `../doc/architecture/index.rst`; mention the rules in
+  list) to `../../doc/architecture/index.rst`; mention the rules in
   `.github/copilot-instructions.md` ("logic never imports gui; controllers never import
   drivers").
 - Proof the gate works: on a scratch branch add `from mw4.gui.utilities.qtHelpers import
@@ -186,7 +186,7 @@ narrow ignore only where unavoidable. Known gap: attribute access like
   `uv run pyrefly check` → clean.
 - `uv run pytest tests/unit_tests -n auto` → 5226 passed, 100 % line and branch coverage;
   `test_testMapping.py` green after the test move.
-- Update `2026-10-20_review_copilot_open.md` (A4 done, roadmap items 3 and 12) and
+- Update `../2026-10-20_review_copilot_open.md` (A4 done, roadmap items 3 and 12) and
   `2026-10-20_review_copilot.md`; the "22 `logic` + 8 `mountcontrol` files import PySide6"
   note becomes "QtCore/QtNetwork/QtMultimedia only, enforced".
 

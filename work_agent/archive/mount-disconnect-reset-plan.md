@@ -35,7 +35,7 @@ identities unchanged; this is a presentation change, not a model reset.
 
 ## Verification
 
-- Add GUI module tests under `../tests/unit_tests/gui/mainWaddon` that populate
+- Add GUI module tests under `../../tests/unit_tests/gui/mainWaddon` that populate
   all affected widgets and styles, disconnect, and verify they are cleared
   while location and controls are unchanged.
 - Test repeated disconnected timer ticks and late updates, including a rapid

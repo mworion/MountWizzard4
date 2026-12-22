@@ -1,6 +1,6 @@
 # Plan A5 – move remaining logic out of the big main-window tabs
 
-Source: `2026-10-20_review_copilot_open.md`, finding A5 (first round already done:
+Source: `../2026-10-20_review_copilot_open.md`, finding A5 (first round already done:
 `formatSatPass`, `dataAgeColor`, `reduceTrajectory`, `pickListEntry`, `filterSlotRange`,
 `activeTrackingMode`).
 
@@ -42,7 +42,7 @@ Rule: a controller package exists only for a GUI area that has extracted logic.
    `tests/unit_tests/logic/...` (`base/test_<framework>.py` → `logic/drivers/frameworks/`).
 2. Rewrite all imports and dotted strings (`mock.patch("mw4.base.ascomClass...")`,
    `find_spec("mw4.logic.focuser...")`) with a scripted regex over `src` and `tests`.
-3. Update path-bound configuration: `../pyproject.toml` (coverage conditional paths, ruff
+3. Update path-bound configuration: `../../pyproject.toml` (coverage conditional paths, ruff
    per-file-ignores, pyrefly sub-configs, import-linter), the CI workflow test paths
    (`unit_*.yml`), and docs.
 4. Verify: `lint-imports`, `ruff`, `pyrefly`, `test_testMapping.py`, full unit test run with
@@ -52,7 +52,7 @@ Rule: a controller package exists only for a GUI area that has extracted logic.
 
 The three biggest tabs keep only Qt wiring (read widgets, show dialogs, set text, emit
 messages). Decisions, calculations and state transitions live in plain classes/functions in
-`../src/mw4/logic` that import no `gui` module and can be tested without Qt widgets.
+`../../src/mw4/logic` that import no `gui` module and can be tested without Qt widgets.
 
 | Tab | Lines now | Target |
 |-----|-----------|--------|
@@ -161,7 +161,7 @@ Steps:
 ## Phase 4 – consolidation
 
 1. Re-measure: `wc -l` of the three tabs, `ruff check` (PLR0915), `lint-imports`, `pyrefly`.
-2. Update `2026-10-20_review_copilot_open.md` (A5, roadmap) with the new numbers.
+2. Update `../2026-10-20_review_copilot_open.md` (A5, roadmap) with the new numbers.
 3. Optional follow-up (not part of A5): `tabModel_Manage.py` (404 L), `tabAlmanac.py`
    (391 L), `tabModel_BuildPoints.py` (372 L) with the same pattern.
 
@@ -177,6 +177,6 @@ Steps:
 
 ## Out of scope
 
-- Editing generated `../src/mw4/gui/widgets`.
+- Editing generated `../../src/mw4/gui/widgets`.
 - Changing widget names, signals or the tab lifecycle (`TabAddon`).
 - Typed configuration (A3) and global signal documentation (A6).

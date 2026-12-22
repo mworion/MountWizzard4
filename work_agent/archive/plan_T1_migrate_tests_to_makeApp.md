@@ -1,17 +1,17 @@
 # Plan T1 – migrate unit tests to `makeApp`
 
-Source: `2026-10-20_review_copilot_open.md`, item T1 (roadmap follow-up 3).
+Source: `../2026-10-20_review_copilot_open.md`, item T1 (roadmap follow-up 3).
 
 ## Goal
 
 Tests obtain their stub application through the `makeApp(**overrides)` factory
-(fixture in `../tests/conftest.py`, implementation in
+(fixture in `../../tests/conftest.py`, implementation in
 `tests/unit_tests/unitTestAddOns/baseTestApp.py`) instead of instantiating
 `App()` directly. Test behaviour and 100 % coverage stay unchanged.
 
 ## Current state (measured 2026-10-22)
 
-- 144 test modules under `../tests/unit_tests` call `App()` directly.
+- 144 test modules under `../../tests/unit_tests` call `App()` directly.
 - 4 modules use `makeApp` (incl. `test_makeApp.py`).
 - Hot spots:
   - `logic/drivers` 59 modules (`Camera(app=App())`, `Dome(app=App())`, ...)
@@ -41,7 +41,7 @@ Tests obtain their stub application through the `makeApp(**overrides)` factory
 
 1. **Baseline**: run full suite and coverage; record counts
    (5226 passed / 38 skipped, 100 %).
-2. **Prepare fixtures** (`../tests/conftest.py`):
+2. **Prepare fixtures** (`../../tests/conftest.py`):
    - verify `makeApp` fixture teardown calls `app.shutdown()` for every
      created app (timer + thread pool cleanup); add tracking list if missing.
    - add `mount` convenience fixture only if used in ≥ 3 modules.
@@ -57,10 +57,10 @@ Tests obtain their stub application through the `makeApp(**overrides)` factory
    6. `test_deviceRegistry.py`, `test_loader.py`.
 4. **Guard against regression**: add a ruff/grep check (e.g. a small test in
    `test_testMapping.py` or a CI step) failing when `App()` is called in
-   `../tests/unit_tests` outside `baseTestApp.py` and `test_makeApp.py`.
+   `../../tests/unit_tests` outside `baseTestApp.py` and `test_makeApp.py`.
 5. **Optional** (roadmap note): trim per-device facade tests that duplicate
    `test_deviceFacade.py`. Only after step 3 is complete.
-6. **Close out**: update `2026-10-20_review_copilot_open.md`
+6. **Close out**: update `../2026-10-20_review_copilot_open.md`
    (T1 done, remove roadmap item 3) and the changelog if required.
 
 ## Verification
@@ -69,7 +69,7 @@ Tests obtain their stub application through the `makeApp(**overrides)` factory
 - Final: `uv run ruff format && uv run ruff check`, `uv run lint-imports`,
   full `uv run pytest --cov` → 100 % line and branch coverage, same pass
   and skip counts as the baseline.
-- Check that stress tests / `../tests/work` are not further polluted.
+- Check that stress tests / `../../tests/work` are not further polluted.
 
 ## Risks
 
@@ -80,5 +80,5 @@ Tests obtain their stub application through the `makeApp(**overrides)` factory
 
 ## Out of scope
 
-- Narrow protocols (A1/A6), in-memory fakes (T4), changes to `../src/mw4`.
+- Narrow protocols (A1/A6), in-memory fakes (T4), changes to `../../src/mw4`.
 

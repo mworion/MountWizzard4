@@ -3,7 +3,7 @@
 Layering follow-up: calculations, types and datasets have moved to
 `src/mw4/logic/controllers/analyse`, including the `AnalyseController` worker adapter.
 Historical locations and class names below refer to the reviewed baseline.
-See `PLAN_analysis_layer_split.md` for current ownership.
+See `archive/PLAN_analysis_layer_split.md` for current ownership.
 
 Reviewed: 2026-11-03
 
@@ -231,7 +231,7 @@ increments and retain the queued-error protection described below.
 - `../tests/unit_tests/gui/extWindows/analyse/test_analyseModel.py` still contains
   `writeGui` and file-loading orchestration tests. Move those to
   `test_analyseW.py`; keep lifecycle and numerical tests with `analyseModel`.
-- `PLAN_analyse_composition.md` contains successive, contradictory historical
+- `archive/PLAN_analyse_composition.md` contains successive, contradictory historical
   ownership proposals. Retain the final ownership diagram and clearly label or
   remove superseded proposals.
 

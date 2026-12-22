@@ -139,7 +139,7 @@ Only if a 1.2 GB clone is still a problem after Step 5.
   coverage; `git count-objects -vH` and `du -sh tests/testData` before/after.
 - Step 5: `git clone --filter=blob:none --depth 1` time and size noted in the doc.
 - Update `2026-10-20_review_copilot_open.md` (H1: remove stale "149 files in `gists/`",
-  record the new sizes) and `2026-10-20_review_copilot.md`.
+  record the new sizes) and `archive/2026-10-20_review_copilot.md`.
 
 ## Expected result
 

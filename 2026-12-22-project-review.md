@@ -1,27 +1,26 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, `main` at commit `a00af0d5a` plus uncommitted changes for S-2
+- Updated: 2026-12-22, `main` at commit `9d58d9718`
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**18 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
+**19 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
 reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
-should. The layer rules hold without exceptions. The work up to `a00af0d5a` is merged to `main`, and
+should. The layer rules hold without exceptions. All work up to `9d58d9718` is on `main`, and
 `main` is green again.
 
-The open work is inside the application. The most important points are untyped data in the model run
-(S-3) and in the device registry (S-1).
+The open work is mainly the untyped data in the model run (S-3) and the quality of the tests (T-2).
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
-| Simplicity | Good | Good | Typing code of `DeviceRegistry` (S-1) |
+| Simplicity | Good | **Very good** | Text comparison in the model run (S-3) |
 | Readability | Good | Good | Untyped model run data (S-3) |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
-| Pythonic style | Good | Good | `Any` weakens the typed device access (S-1, P-5) |
+| Pythonic style | Good | Good | Suppressed type errors (P-5) |
 | Testability | Fair | Fair | About 27 % of the tests check nothing explicitly (T-2) |
 | CI | **Poor** | **Good** | First run of the new nightly job, duplicated widget list |
 
@@ -33,19 +32,22 @@ Local checks ran on macOS with Python 3.14.
 |---|---|---|
 | `ruff format --check src tests` | Pass | Pass |
 | `ruff check src tests` | 1 error | Pass |
-| `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 51 suppressed |
+| `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 60 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5353 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5325 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
 |---|---:|---:|
-| Functions | 2216 | 2232 |
+| Functions | 2216 | 2187 |
 | Functions with incomplete annotations | 29 | 28 |
 | Functions longer than 50 lines | 7 | 7 |
-| Lines using `Any` | 421 | 416 |
-| Lines using `dict[str, Any]` | 93 | 91 |
+| Lines using `Any` | 421 | 406 |
+| Lines using `dict[str, Any]` | 93 | 93 |
 | Lines using `self.app.` | 919 | 925 |
+
+The number of suppressed type errors is higher, because about 200 accesses to the mount are type checked
+since S-1. The nine new ones are caused by missing type information in skyfield.
 
 All 37 skipped tests have an explicit reason: Windows or Linux is needed, or (4 tests) the color
 handling in `setupColorData` has to be fixed first.
@@ -66,7 +68,8 @@ handling in `setupColorData` has to be fixed first.
 | S-4 | Nested dictionaries for windows, untyped addons | `ExternalWindow` and `dict[str, TabAddon]` | `face7af5c`, `b9491ed68` |
 | S-5 | Repeated configuration code in `tabModel_BuildPoints.py` | Two tables and `QSignalBlocker` | `face7af5c` |
 | S-6 | Three parallel command tables | One table with a `Reply` type | `4058b3815` |
-| S-2 | Three hand-written lists decided which polled mount values are kept | Frozen state objects, assigned in one step | uncommitted |
+| S-1 | 22 overloads, and shortcuts that returned `Any` for all mount values | Overloads and nine shortcuts removed, `dReg.mount.instance` is type checked | `9d58d9718` |
+| S-2 | Three hand-written lists decided which polled mount values are kept | Frozen state objects, assigned in one step | `bd79e206a` |
 | P-4 | Type stubs were installed for users | Moved to the `dev` group | `b9491ed68` |
 | T-1 | 48 blocks in 45 files turned broken fixtures into skipped tests | Removed, broken fixtures fail | `b9491ed68` |
 | E-1 | Sorting by dome azimuth blocked the GUI and changed the target values in MW4 | Runs in a worker on a copy of the mount state; `targetLock` protects slews | `a00af0d5a` |
@@ -83,10 +86,9 @@ now stay unsorted; before, they were all removed.
 
 ### CI status
 
-All unit test workflows passed on `main` for commit `a00af0d5a` on Ubuntu, Windows and macOS. The
-install, PyPI and documentation workflows passed for `ed38230fe`; the later commit did not trigger
-them. The changes for S-2 passed all local checks only. The number of tests is lower, because the
-conversions are now tested once in the state classes.
+All unit test workflows passed on `main` for commit `9d58d9718` on Ubuntu, Windows and macOS. The number
+of tests is lower than before, because conversions are tested once in the state classes and the tests
+of the removed shortcuts are gone.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -118,18 +120,6 @@ only 15 use a narrow protocol.
 refactoring is not worth the effort.
 
 ## 5. Simplicity and readability
-
-### S-1 `DeviceRegistry` has much typing code and little benefit (High)
-
-The class has 21 properties and 22 overloads. However, `DeviceEntry` returns `Any` for `signals`,
-`data`, `obsSite`, `setting`, `model` and others. An expression such as `dReg.mount.obsSite` is
-therefore not type checked at all.
-
-**Action:**
-
-1. Keep the properties and use `dReg.mount.instance.obsSite` where types matter.
-2. Remove the mount-specific shortcuts from `DeviceEntry`; they fail for every other device.
-3. Remove the overloads and keep `__getitem__(name: str)` for dynamic access only.
 
 ### S-3 Model run data is an untyped dictionary (High)
 
@@ -177,7 +167,7 @@ Possible improvements:
 - **P-2 (Low):** iterate over `.items()` or `.values()` instead of keys followed by lookups, for
   example in `buildProgModel` and `generateRunIterator` in `modelRun.py`.
 - **P-3 (Low):** `field(default=x)` in dataclasses can be written as `= x`.
-- **P-5 (Medium):** 49 of the inline suppressions are `missing-attribute`. Reduce them step by step,
+- **P-5 (Medium):** 50 of the inline suppressions are `missing-attribute`. Reduce them step by step,
   and review the disabled error kinds in `[tool.pyrefly]` per package.
 
 ## 8. Testability
@@ -223,7 +213,7 @@ The nightly job selects its test by file name and does not need them.
   1.2 GB. Smaller or generated FITS files would speed up every checkout.
 - `finals.data`, `finals2000A.all` and `watney-solve-config.yml` appear as untracked files below
   `tests/work`. Add them to `.gitignore` if they are generated.
-- Dependabot reports updates for `/doc` only (#427 is open). There is no configuration for the
+- Dependabot reports updates for `/doc` only (#427 is merged). There is no configuration for the
   application itself, although many dependencies are pinned exactly.
 
 ## 10. Roadmap
@@ -232,20 +222,26 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Commit S-2, check CI on all platforms | Small | The changes are tested on Windows and Ubuntu |
-| 2 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 3 | S-3 (`ModelPoint`, status enum), S-1 | Large | Typed core data |
-| 4 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
+| 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
+| 2 | S-3 (`ModelPoint`, status enum) | Medium | Typed core data, no text comparison |
+| 3 | T-6, P-3, widget list in `tasks.py`, `.gitignore` | Small | Less clutter |
+| 4 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
 | 5 | T-2, T-3, T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 6 | Smaller FITS test files, Dependabot for the application, decide on #427 | Optional | Faster checkout, visible updates |
+| 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
+| 7 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
-### Tests with a real mount (step 2)
+Steps 4 and 6 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
+the eight stress test files. The October review reported failures
+in the stress tests with `AttributeError`; the current state of the other seven files is not known.
+
+### Tests with a real mount (step 1)
 
 1. Sort by dome azimuth with many points: the window stays usable, the order is correct.
 2. Slew, park and sync an image while sorting is running: the mount moves to the right position.
 3. Lose the connection while sorting: the points stay in the list.
 4. Send the remote commands "boot mount" and "shutdown mount".
 5. Check that pointing and setting values update, also after a reconnect (S-2).
+6. Track a satellite and slew from the hemisphere window (S-1).
 
 ### Completed roadmap steps
 
@@ -253,13 +249,14 @@ Size describes the scope of the change, not a duration.
 - Retry logic (S-3, first part) and measurement mutex (E-3)
 - Sorting by dome azimuth in a worker (E-1)
 - State objects for polled mount values (S-2)
+- Typed device access without overloads (S-1)
 
 ## 11. Status of the review from 2026-12-01
 
 | Earlier finding | Status today |
 |---|---|
 | Composition root in `base` | Done, A-1 |
-| `DeviceRegistry` responsibilities | Open; reducing the typing code (S-1) is more useful than four classes |
+| `DeviceRegistry` responsibilities | Done with S-1; splitting it into four classes is not needed |
 | String-keyed dictionaries | Partly done with S-4; S-3 is open |
 | Broad `AppProtocol` | Partly done, see A-3 |
 | Declarative GUI registries | Done, S-4 and S-5 |

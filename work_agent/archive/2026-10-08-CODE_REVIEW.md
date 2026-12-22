@@ -50,7 +50,7 @@ limited to files created by each fixture.
 - `uv run ruff check src tests`: passed.
 - `uv run pytest tests/unit_tests`: **4,853 passed, 38 skipped**, 100% coverage.
 - `uv run pyrefly check`: initially reported **627 errors**; now **0 errors**
-  (see `archive/2026-10-09-plan-pyrefly.md`). The check is enabled in the lint
+  (see `2026-10-09-plan-pyrefly.md`). The check is enabled in the lint
   job of the Ubuntu CI workflow.
 - A default `uv run pytest` run showed failures in `../../tests/stress_tests` and was
   stopped before completion; those failures were not diagnosed.

@@ -11,6 +11,6 @@ Move `extWindows/analyseW.py` to the package `extWindows/analyse/`:
   into shared helpers (`drawRaRef`, `drawDecRef`, `linkViews`).
 
 Public method names stay unchanged. Tests move to
-`../tests/unit_tests/gui/extWindows/analyse` (one module per file), imports
+`../../tests/unit_tests/gui/extWindows/analyse` (one module per file), imports
 are updated in `externalWindows.py`. Finish with ruff, lint-imports and
 100 % coverage of the new package.

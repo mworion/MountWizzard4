@@ -888,7 +888,7 @@ requires-dist = [
     { name = "skyfield", specifier = ">=1.55,<2" },
     { name = "wakeonlan", specifier = ">=4.0.0,<5" },
     { name = "websocket-client", specifier = ">=1.9.2,<2" },
-    { name = "xisf", specifier = "==1.0.1" },
+    { name = "xisf", specifier = "==1.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -1916,14 +1916,14 @@ wheels = [
 
 [[package]]
 name = "xisf"
-version = "1.0.1"
+version = "1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lz4" },
     { name = "numpy" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a5/b1/477236304939ee3f1e0b0410e14a22cbccf42594c1a09ccde99ce94027fa/xisf-1.0.1.tar.gz", hash = "sha256:af9b8cfd285c5a8224cee54709ba8bfcc82bbf1de7c11ec6db05fda492400657", size = 93517, upload-time = "2026-11-05T22:00:52.018Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/4d/8ad80da90cc3739dd54b8f7cc711b18019f4dd4c8b81c6e739cc58651117/xisf-1.1.tar.gz", hash = "sha256:5010bb6c62cecb83458be54cd0aa944a8c5556777a68cfc8b7edb6dd17632470", size = 86262, upload-time = "2026-12-22T16:36:59.55Z" }
 
 [[package]]
 name = "zstandard"

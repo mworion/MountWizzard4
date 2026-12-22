@@ -99,6 +99,9 @@ def test_myFunction(app):
 - Source code is located in `src/mw4`.
 - Unit tests are located in `tests/unit_tests`.
 - scope of test should be module not function
+- Every test checks behavior: state, stored values, emitted signals or calls with their arguments.
+  Names say what is expected (`test_method_expectedBehavior`), no numbered names. Use `parametrize`
+  for cases with the same structure.
 - no "# pragma: no cover" comments should be used
 - windows related tests should be added, but only tracked for coverage when run on windos machine.  
 - All code must be covered by tests with a test coverage of 100%.

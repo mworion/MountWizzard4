@@ -486,16 +486,19 @@ def test_checkRaDecInputs_enablesSlewOnlyForValidTarget(function, setTargetRaDec
 
 
 @pytest.mark.parametrize(
-    "value, text, floatText",
+    "value, text, floatText, targetHours",
     [
-        ("", "00:00:00", "0.0000"),
-        ("12H", "12:00:00", "12.0000"),
-        ("05H 30 00", "05:30:00", "5.5000"),
-        ("90", "06:00:00", "6.0000"),
+        ("", "00:00:00", "0.0000", 0),
+        ("12H", "12:00:00", "12.0000", 12),
+        ("05H 30 00", "05:30:00", "5.5000", 5.5),
+        ("90", "06:00:00", "6.0000", 6),
     ],
 )
-def test_setRA_showsValueAndChecksTarget(function, setTargetRaDec, value, text, floatText):
+def test_setRA_showsValueAndChecksTarget(
+    function, setTargetRaDec, value, text, floatText, targetHours
+):
     function.ui.moveCoordinateRa.setText("01:00:00")
+    function.targetRa = Angle(hours=1)
     with mock.patch.object(MWInputDialog, "getText", return_value=(value, True)) as dialog:
         function.setRA()
     dialog.assert_called_once_with(
@@ -506,20 +509,24 @@ def test_setRA_showsValueAndChecksTarget(function, setTargetRaDec, value, text, 
     )
     assert function.ui.moveCoordinateRa.text() == text
     assert function.ui.moveCoordinateRaFloat.text() == floatText
+    assert function.targetRa.hours == pytest.approx(targetHours)
     assert function.ui.moveRaDecAbsolute.isEnabled()
+    setTargetRaDec.assert_called_once_with(function.targetRa, function.targetDec)
 
 
 @pytest.mark.parametrize(
-    "value, text, floatText",
+    "value, text, floatText, targetDegrees",
     [
-        ("", "+00:00:00", "0.0000"),
-        ("12", "+12:00:00", "12.0000"),
-        ("-12.5", "-12:30:00", "-12.5000"),
-        ("-00Deg 30 00", "-00:30:00", "-0.5000"),
-        ("95", "+00:00:00", "0.0000"),
+        ("", "+00:00:00", "0.0000", 0),
+        ("12", "+12:00:00", "12.0000", 12),
+        ("-12.5", "-12:30:00", "-12.5000", -12.5),
+        ("-00Deg 30 00", "-00:30:00", "-0.5000", -0.5),
+        ("95", "+00:00:00", "0.0000", 0),
     ],
 )
-def test_setDEC_showsValueAndChecksTarget(function, setTargetRaDec, value, text, floatText):
+def test_setDEC_showsValueAndChecksTarget(
+    function, setTargetRaDec, value, text, floatText, targetDegrees
+):
     function.ui.moveCoordinateDec.setText("+01:00:00")
     with mock.patch.object(MWInputDialog, "getText", return_value=(value, True)) as dialog:
         function.setDEC()
@@ -531,19 +538,24 @@ def test_setDEC_showsValueAndChecksTarget(function, setTargetRaDec, value, text,
     )
     assert function.ui.moveCoordinateDec.text() == text
     assert function.ui.moveCoordinateDecFloat.text() == floatText
+    assert function.targetDec.degrees == pytest.approx(targetDegrees)
     assert function.ui.moveRaDecAbsolute.isEnabled()
+    setTargetRaDec.assert_called_once_with(function.targetRa, function.targetDec)
 
 
 @pytest.mark.parametrize("method, axis", [("setRA", "Ra"), ("setDEC", "Dec")])
 def test_setRaDec_keepsValuesIfDialogIsCancelled(function, setTargetRaDec, method, axis):
     textField = getattr(function.ui, f"moveCoordinate{axis}")
     floatField = getattr(function.ui, f"moveCoordinate{axis}Float")
+    targetField = "targetRa" if axis == "Ra" else "targetDec"
+    oldTarget = getattr(function, targetField)
     textField.setText("old")
     floatField.setText("oldFloat")
     with mock.patch.object(MWInputDialog, "getText", return_value=("12", False)):
         getattr(function, method)()
     assert textField.text() == "old"
     assert floatField.text() == "oldFloat"
+    assert getattr(function, targetField) is oldTarget
     setTargetRaDec.assert_not_called()
     assert not function.ui.moveRaDecAbsolute.isEnabled()
 

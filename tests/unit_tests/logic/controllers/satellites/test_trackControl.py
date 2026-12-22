@@ -1,7 +1,6 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
-import pytest
 from mw4.logic.controllers.satellites.trackControl import SatelliteTrackController
 from types import SimpleNamespace
 from unittest import mock
@@ -46,18 +45,24 @@ def test_start_success():
     mount.instance.satellite.setTrackingOffsets.assert_called_once()
 
 
-@pytest.mark.parametrize(
-    "unpark, expected",
-    [
-        (True, (0, "TLE", "Command", "Mount unparked")),
-        (False, (2, "TLE", "Command error", "Cannot unpark mount")),
-    ],
-)
-def test_start_parked(unpark, expected):
-    controller, mount, _, notify = makeController(parked=True, unpark=unpark)
+def test_start_parkedAndUnparked():
+    controller, mount, dome, notify = makeController(parked=True, unpark=True)
     assert controller.start()
     mount.instance.obsSite.unpark.assert_called_once()
-    assert notify.call_args_list[0] == mock.call(*expected)
+    assert notify.call_args_list[0] == mock.call(0, "TLE", "Command", "Mount unparked")
+    dome.instance.avoidFirstOvershoot.assert_called_once()
+    mount.instance.satellite.slewTLE.assert_called_once()
+    mount.instance.satellite.setTrackingOffsets.assert_called_once()
+
+
+def test_start_unparkFailsStopsBeforeSlew():
+    controller, mount, dome, notify = makeController(parked=True, unpark=False)
+    assert not controller.start()
+    mount.instance.obsSite.unpark.assert_called_once()
+    dome.instance.avoidFirstOvershoot.assert_not_called()
+    mount.instance.satellite.slewTLE.assert_not_called()
+    mount.instance.satellite.setTrackingOffsets.assert_not_called()
+    notify.assert_called_once_with(2, "TLE", "Command error", "Cannot unpark mount")
 
 
 def test_stop_offline():

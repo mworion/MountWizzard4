@@ -32,6 +32,7 @@ class SatelliteTrackController:
                 self.notify(0, "TLE", "Command", "Mount unparked")
             else:
                 self.notify(2, "TLE", "Command error", "Cannot unpark mount")
+                return False
 
         self.dome.instance.avoidFirstOvershoot()
         suc, message = self.mount.instance.satellite.slewTLE()

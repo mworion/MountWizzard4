@@ -308,6 +308,7 @@ class MountMove(TabAddon):
         if not ok:
             return
         valueFormat = convertRaToAngle(value)
+        self.targetRa = valueFormat
         text = formatHstrToText(valueFormat)
         self.ui.moveCoordinateRa.setText(text)
         self.ui.moveCoordinateRaFloat.setText(f"{valueFormat.hours:2.4f}")
@@ -323,6 +324,7 @@ class MountMove(TabAddon):
         if not ok:
             return
         valueFormat = convertDecToAngle(value)
+        self.targetDec = valueFormat
         text = formatDstrToText(valueFormat)
         self.ui.moveCoordinateDec.setText(text)
         self.ui.moveCoordinateDecFloat.setText(f"{valueFormat.degrees:2.4f}")

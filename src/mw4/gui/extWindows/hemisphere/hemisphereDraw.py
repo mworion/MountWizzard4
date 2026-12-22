@@ -402,12 +402,9 @@ class HemisphereDraw(MWidget):
         buttons = ["Cancel", "Ortho Align", "Polar Align"]
         question = question + warning if isDAT else question
         reply = MWMessageDialog.question(self.parentWindow, "Slewing mount", question, buttons)
-        if reply == 0:
+        if reply not in (1, 2):
             return
-        elif reply == 1:
-            alignType = "ortho"
-        else:
-            alignType = "polar"
+        alignType = "ortho" if reply == 1 else "polar"
 
         t = f"Align [{alignType}] to [{name}]"
         self.msg.emit(1, "Hemisphere", "Align", t)

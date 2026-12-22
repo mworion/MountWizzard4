@@ -610,7 +610,9 @@ def test_slewStar_warnsOnlyIfDualAxisTrackingIsOn(function, slewStarMocks, isDua
     assert ("Dual Axis Tracking is actually enabled!" in text) == isDualAxisTracking
 
 
-def test_slewStar_doesNotSlewIfCancelled(function, slewStarMocks):
+@pytest.mark.parametrize("reply", [0, -1])
+def test_slewStar_doesNotSlewIfCancelled(function, slewStarMocks, reply):
+    slewStarMocks.question.return_value = reply
     function.slewStar(QPointF(1, 1))
     slewStarMocks.question.assert_called_once()
     slewStarMocks.msg.emit.assert_not_called()

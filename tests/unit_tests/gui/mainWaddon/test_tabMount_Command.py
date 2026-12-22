@@ -24,55 +24,61 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(1000)
 
 
-def test_openCommandProtocol_1(function):
-    with mock.patch.object(webbrowser, "open", return_value=True):
+def test_openCommandProtocol_opens_when_supported(function):
+    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
         function.openCommandProtocol()
+    openBrowser.assert_called_once()
 
 
-def test_openCommandProtocol_2(function):
-    with mock.patch.object(webbrowser, "open", return_value=False):
+def test_openCommandProtocol_handles_open_failure(function):
+    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
         function.openCommandProtocol()
+    openBrowser.assert_called_once()
 
 
-def test_openUpdateTimeDelta_1(function):
-    with mock.patch.object(webbrowser, "open", return_value=True):
+def test_openUpdateTimeDelta_opens_when_supported(function):
+    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
         function.openUpdateTimeDelta()
+    openBrowser.assert_called_once()
 
 
-def test_openUpdateTimeDelta_2(function):
-    with mock.patch.object(webbrowser, "open", return_value=False):
+def test_openUpdateTimeDelta_handles_open_failure(function):
+    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
         function.openUpdateTimeDelta()
+    openBrowser.assert_called_once()
 
 
-def test_openUpdateFirmware_1(function):
-    with mock.patch.object(webbrowser, "open", return_value=True):
+def test_openUpdateFirmware_opens_when_supported(function):
+    with mock.patch.object(webbrowser, "open", return_value=True) as openBrowser:
         function.openUpdateFirmware()
+    openBrowser.assert_called_once()
 
 
-def test_openUpdateFirmware_2(function):
-    with mock.patch.object(webbrowser, "open", return_value=False):
+def test_openUpdateFirmware_handles_open_failure(function):
+    with mock.patch.object(webbrowser, "open", return_value=False) as openBrowser:
         function.openUpdateFirmware()
+    openBrowser.assert_called_once()
 
 
-def test_openMountDocumentation_1(function):
+def test_openMountDocumentation_opens_product_page_for_unknown_product(function):
     function.app.mount.firmware.product = "tester"
     with mock.patch.object(webbrowser, "open", return_value=True):
         function.openMountDocumentation()
 
 
-def test_openMountDocumentation_2(function):
+def test_openMountDocumentation_opens_manual_for_10micron_product(function):
     function.app.mount.firmware.product = "10micron GM1000HPS"
     with mock.patch.object(webbrowser, "open", return_value=False):
         function.openMountDocumentation()
 
 
-def test_openMountDocumentation_3(function):
+def test_openMountDocumentation_handles_success_for_10micron_product(function):
     function.app.mount.firmware.product = "10micron GM1000HPS"
     with mock.patch.object(webbrowser, "open", return_value=True):
         function.openMountDocumentation()
 
 
-def test_commandRaw_1(function):
+def test_commandRaw_handles_failed_status(function):
     with (
         mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
     ):
@@ -82,7 +88,7 @@ def test_commandRaw_1(function):
         function.commandRaw()
 
 
-def test_commandRaw_3(function):
+def test_commandRaw_handles_successful_status(function):
     with (
         mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
     ):
@@ -94,7 +100,7 @@ def test_commandRaw_3(function):
         assert "Command OK" not in function.ui.commandStatus.toPlainText()
 
 
-def test_commandRaw_2(function):
+def test_commandRaw_handles_successful_connection(function):
     with (
         mock.patch("mw4.gui.mainWaddon.tabMount_Command.Connection") as mock_connection,
     ):

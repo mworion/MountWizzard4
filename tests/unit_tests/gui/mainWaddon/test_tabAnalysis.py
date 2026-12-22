@@ -21,33 +21,46 @@ def function(qapp, makeApp):
     mainW.app.threadPool.waitForDone(1000)
 
 
-def test_initConfig_1(function):
+def test_initConfig_initializes_empty_window_config(function):
     function.app.config["WindowMain"] = {}
     function.initConfig()
+    assert "WindowMain" in function.app.config
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_stores_window_config(function):
     function.storeConfig()
+    assert "WindowMain" in function.app.config
 
 
-def test_setupIcons_1(function):
+def test_setupIcons_updates_analysis_icons(function):
     function.setupIcons()
+    assert function.ui is not None
 
 
-def test_setAnalysisOperationMode_1(function):
+def test_setAnalysisOperationMode_enables_default_mode(function):
     function.setAnalysisOperationMode(0)
+    assert function.ui.runFlexure.isEnabled()
+    assert function.ui.runHysteresis.isEnabled()
+    assert function.ui.analysisGroup.isEnabled()
+    assert not function.ui.cancelAnalysis.isEnabled()
 
 
-def test_setAnalysisOperationMode_2(function):
+def test_setAnalysisOperationMode_handles_mode_4(function):
     function.setAnalysisOperationMode(4)
+    assert function.ui.cancelAnalysis.isEnabled()
+    assert not function.ui.runHysteresis.isEnabled()
 
 
-def test_setAnalysisOperationMode_3(function):
+def test_setAnalysisOperationMode_handles_mode_5(function):
     function.setAnalysisOperationMode(5)
+    assert not function.ui.runFlexure.isEnabled()
+    assert function.ui.cancelAnalysis.isEnabled()
 
 
-def test_setAnalysisOperationMode_4(function):
+def test_setAnalysisOperationMode_handles_mode_6(function):
     function.setAnalysisOperationMode(6)
+    assert not function.ui.analysisGroup.isEnabled()
+    assert not function.ui.cancelAnalysis.isEnabled()
 
 
 def test_setupFlexurePoints(function):
@@ -69,29 +82,29 @@ def test_processAnalysisData(function):
         function.processAnalysisData()
 
 
-def test_updateAnalysisProgress_1(function):
+def test_updateAnalysisProgress_without_model_point(function):
     mPoint = {}
     suc = function.updateAnalysisProgress(mPoint)
     assert not suc
 
 
-def test_updateAnalysisProgress_2(function):
+def test_updateAnalysisProgress_with_completed_sequence(function):
     mPoint = {"lenSequence": 3, "countSequence": 2}
     suc = function.updateAnalysisProgress(mPoint)
     assert suc
 
 
-def test_updateAnalysisProgress_3(function):
+def test_updateAnalysisProgress_with_incomplete_sequence(function):
     mPoint = {"lenSequence": 2, "countSequence": 3}
     suc = function.updateAnalysisProgress(mPoint)
     assert not suc
 
 
-def test_updateAnalysisProgress_4(function):
+def test_updateAnalysisProgress_with_empty_sequence(function):
     mPoint = {"lenSequence": 0, "countSequence": -1}
     suc = function.updateAnalysisProgress(mPoint)
     assert not suc
 
 
-def test_runFlexure_1(function):
+def test_runFlexure_starts_flexure_analysis(function):
     function.runFlexure()

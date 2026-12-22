@@ -33,7 +33,7 @@ def resetState(function):
     yield
 
 
-def test_storeConfig_1(function):
+def test_storeConfig_writes_extended_window_config(function):
     class Test:
         def storeConfig(self):
             return
@@ -42,17 +42,17 @@ def test_storeConfig_1(function):
     function.storeConfigExtendedWindows()
 
 
-def test_updateWindowsStats_1(function):
+def test_updateWindowsStats_with_no_instance(function):
     function.uiWindows["showMessageW"].instance = None
     function.updateWindowsStats()
 
 
-def test_updateWindowsStats_2(function):
+def test_updateWindowsStats_with_instance(function):
     function.uiWindows["showMessageW"].instance = 1
     function.updateWindowsStats()
 
 
-def test_deleteWindowResource_1(function):
+def test_deleteWindowResource_clears_matching_resource(function):
     token = object()
     function.uiWindows["showImageW"].instance = object()
     function.uiWindows["showImageW"].token = token
@@ -71,7 +71,7 @@ def test_deleteWindowResource_stale(function):
     assert function.uiWindows["showImageW"].token is token
 
 
-def test_buildWindow_1(function):
+def test_buildWindow_creates_configured_window(function):
     class Destroyed:
         def connect(self, a):
             return
@@ -127,14 +127,15 @@ def test_replacementSurvivesDeferredDestruction(function, qapp, monkeypatch):
     assert entry.token is None
 
 
-def test_toggleWindow_1(function):
+def test_toggleWindow_builds_missing_window(function):
     function.uiWindows["showImageW"].instance = None
 
-    with mock.patch.object(function, "buildWindow"):
+    with mock.patch.object(function, "buildWindow") as buildWindow:
         function.toggleWindow("showImageW")
+    buildWindow.assert_called_once_with("showImageW")
 
 
-def test_toggleWindow_2(function):
+def test_toggleWindow_closes_existing_window(function):
     class Test(QObject):
         destroyed = Signal()
 
@@ -147,7 +148,7 @@ def test_toggleWindow_2(function):
         function.toggleWindow("showImageW")
 
 
-def test_showExtendedWindows_1(function):
+def test_showExtendedWindows_builds_configured_window(function):
     function.app.config = {}
     test = function.uiWindows
     function.uiWindows = {"showSimulatorW": True}
@@ -157,7 +158,7 @@ def test_showExtendedWindows_1(function):
     function.uiWindows = test
 
 
-def test_showExtendedWindows_2(function):
+def test_showExtendedWindows_skips_disabled_window(function):
     test = function.uiWindows
     function.uiWindows = {"showMessageW": True}
     function.app.config["showMessageW"] = False
@@ -166,7 +167,7 @@ def test_showExtendedWindows_2(function):
     function.uiWindows = test
 
 
-def test_showExtendedWindows_3(function):
+def test_showExtendedWindows_hides_disabled_window(function):
     test = function.uiWindows
     function.uiWindows = {"showMessageW": True}
     function.app.config["showMessageW"] = True
@@ -176,7 +177,7 @@ def test_showExtendedWindows_3(function):
     function.uiWindows = test
 
 
-def test_closeExtendedWindows_1(function):
+def test_closeExtendedWindows_closes_window_instance(function):
     class Test:
         @staticmethod
         def close():
@@ -188,7 +189,7 @@ def test_closeExtendedWindows_1(function):
     function.uiWindows = test
 
 
-def test_closeExtendedWindows_2(function):
+def test_closeExtendedWindows_keeps_class_without_instance(function):
     test = function.uiWindows
     function.uiWindows = {"showMessageW": ExternalWindow(QPushButton(), "", QWidget)}
     function.closeExtendedWindows()

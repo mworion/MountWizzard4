@@ -79,10 +79,12 @@ def test_debugOutputWithValidResult(kmRelay: KMRelay) -> None:
         url = "http://localhost/status.xml"
 
     kmRelay.debugOutput(MockResult())
+    assert kmRelay.log is not None
 
 
 def test_debugOutputWithNone(kmRelay: KMRelay) -> None:
     kmRelay.debugOutput(None)
+    assert kmRelay.status == [0] * 8
 
 
 def test_getRelayWithEmptyHostAddress(kmRelay: KMRelay) -> None:
@@ -168,10 +170,12 @@ def test_checkConnectedConnectedWithoutOK(kmRelay: KMRelay) -> None:
 
 def test_cyclePollingNotConnected(kmRelay: KMRelay) -> None:
     with (
-        mock.patch.object(kmRelay, "getRelay", return_value=None),
-        mock.patch.object(kmRelay, "checkConnected", return_value=False),
+        mock.patch.object(kmRelay, "getRelay", return_value=None) as getRelay,
+        mock.patch.object(kmRelay, "checkConnected", return_value=False) as checkConnected,
     ):
         kmRelay.cyclePolling()
+        getRelay.assert_called_once_with("/status.xml", debug=False)
+        checkConnected.assert_called_once_with(None)
 
 
 def test_cyclePollingConnected(kmRelay: KMRelay) -> None:

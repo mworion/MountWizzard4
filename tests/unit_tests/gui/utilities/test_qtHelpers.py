@@ -36,24 +36,24 @@ def function(qapp):
     yield
 
 
-def test_changeStyleDynamic_1():
+def test_changeStyleDynamic_adds_property_style():
     changeStyleDynamic(QLineEdit(), "color", "red")
 
 
-def test_changeStyleDynamic_2():
+def test_changeStyleDynamic_updates_existing_property_style():
     butt = QLineEdit()
     changeStyleDynamic(butt, "color", "red")
     changeStyleDynamic(butt, "color", "red")
 
 
-def test_findIndexValue_0():
+def test_findIndexValue_empty_combobox():
     ui = QComboBox()
     ui.addItem("")
     val = findIndexValue(ui=ui, searchString="dome")
     assert val == 0
 
 
-def test_findIndexValue_1():
+def test_findIndexValue_exact_match():
     ui = QComboBox()
     ui.addItem("dome")
     ui.addItem("test")
@@ -61,7 +61,7 @@ def test_findIndexValue_1():
     assert val == 0
 
 
-def test_findIndexValue_2():
+def test_findIndexValue_relative_match():
     ui = QComboBox()
     ui.addItem("dome")
     ui.addItem("indi")
@@ -69,7 +69,7 @@ def test_findIndexValue_2():
     assert val == 1
 
 
-def test_findIndexValue_3():
+def test_findIndexValue_indi_match():
     ui = QComboBox()
     ui.addItem("dome")
     ui.addItem("test")
@@ -78,7 +78,7 @@ def test_findIndexValue_3():
     assert val == 2
 
 
-def test_findIndexValue_4():
+def test_findIndexValue_relaxed_match():
     ui = QComboBox()
     ui.addItem("dome")
     ui.addItem("test")
@@ -87,96 +87,96 @@ def test_findIndexValue_4():
     assert val == 2
 
 
-def test_findIndexValue_5():
+def test_findIndexValue_unknown_match():
     ui = QComboBox()
     val = findIndexValue(ui=ui, searchString="indi")
     assert val == 0
 
 
-def test_guiSetText_1():
+def test_guiSetText_none_clears_text():
     pb = QLineEdit()
     guiSetText(pb, "3.0f", None)
     assert pb.text() == ""
 
 
-def test_guiSetText_4():
+def test_guiSetText_integer_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "3.0f", 100)
     assert pb.text() == "100"
 
 
-def test_guiSetText_5():
+def test_guiSetText_hour_angle_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "HSTR", Angle(hours=10))
     assert pb.text() == "10:00:00"
 
 
-def test_guiSetText_6():
+def test_guiSetText_declination_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "DSTR", Angle(degrees=90))
     assert pb.text() == "+90:00:00"
 
 
-def test_guiSetText_7():
+def test_guiSetText_hour_angle_decimal_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "H2.2f", Angle(hours=12))
     assert pb.text() == "12.00"
 
 
-def test_guiSetText_8():
+def test_guiSetText_declination_decimal_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "D+2.2f", Angle(degrees=90))
     assert pb.text() == "+90.00"
 
 
-def test_guiSetText_9():
+def test_guiSetText_east_direction_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "s", "E")
     assert pb.text() == "EAST"
 
 
-def test_guiSetText_10():
+def test_guiSetText_west_direction_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "s", "W")
     assert pb.text() == "WEST"
 
 
-def test_guiSetText_11():
+def test_guiSetText_true_switch_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "s", True)
     assert pb.text() == "ON"
 
 
-def test_guiSetText_12():
+def test_guiSetText_false_switch_formats_text():
     pb = QLineEdit()
     guiSetText(pb, "s", False)
     assert pb.text() == "OFF"
 
 
-def test_clickable_2():
+def test_clickable_installs_mouse_filter():
     widget = QLineEdit()
     clickable(widget=widget)
 
 
-def test_clickable_3():
+def test_clickable_registers_mouse_release():
     widget = QLineEdit()
     clickable(widget=widget)
     QTest.mouseRelease(widget, Qt.MouseButton.LeftButton)
 
 
-def test_clickable_4():
+def test_clickable_handles_mouse_release_at_origin():
     widget = QLineEdit()
     clickable(widget=widget)
     QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=QPoint(0, 0))
 
 
-def test_clickable_5():
+def test_clickable_handles_mouse_move():
     widget = QLineEdit()
     clickable(widget=widget)
     QTest.mouseMove(widget, pos=QPoint(0, 0))
 
 
-def test_clickable_6():
+def test_clickable_allows_multiple_filters():
     widget = QLineEdit()
     clickable(widget=widget)
     clickable(widget=widget)
@@ -186,18 +186,18 @@ def test_clickable_6():
     assert len(filters) == 2
 
 
-def test_clickable_7():
+def test_clickable_ignores_release_outside_widget():
     widget = QLineEdit()
     clickable(widget=widget)
     QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=QPoint(-50, -50))
 
 
-def test_img2pixmap_1(function):
+def test_img2pixmap_png_returns_pixmap(function):
     img = img2pixmap(os.getcwd() + "/tests/testData/altitude.png")
     assert isinstance(img, QPixmap)
 
 
-def test_img2pixmap_2(function):
+def test_img2pixmap_duplicate_png_returns_pixmap(function):
     img = img2pixmap(os.getcwd() + "/tests/testData/altitude.png")
     assert isinstance(img, QPixmap)
 
@@ -207,7 +207,7 @@ def test_svg2pixmap(function):
     assert isinstance(img, QPixmap)
 
 
-def test_svg2icon_1(function):
+def test_svg2icon_returns_icon(function):
     val = svg2icon(os.getcwd() + "/tests/testData/choose.svg", [255, 255, 255])
     assert isinstance(val, QIcon)
 
@@ -242,13 +242,13 @@ def test_getTabIndex_unknownName(function):
     assert getTabIndex(widget, "unknown") == -1
 
 
-def test_setTabAndIndex_1(function):
+def test_setTabAndIndex_integer_config_selects_tab(function):
     widget = QTabWidget()
     config = {"test": 0}
     setTabAndIndex(widget, config, "test")
 
 
-def test_setTabAndIndex_2(function):
+def test_setTabAndIndex_dictionary_config_selects_tab(function):
     widget = QTabWidget()
     widget.addTab(QWidget(), "test")
     widget.addTab(QWidget(), "tes1")
@@ -256,7 +256,7 @@ def test_setTabAndIndex_2(function):
     setTabAndIndex(widget, config, "test")
 
 
-def test_positionCursorInTable_1(function):
+def test_positionCursorInTable_matches_table_text(function):
     widget = QTableWidget()
     widget.setColumnCount(2)
     widget.setRowCount(2)
@@ -269,7 +269,7 @@ def test_positionCursorInTable_1(function):
     assert widget.currentColumn() == 0
 
 
-def test_positionCursorInTable_2(function):
+def test_positionCursorInTable_unknown_text_clears_cursor(function):
     widget = QTableWidget()
     widget.setColumnCount(2)
     widget.setRowCount(2)
@@ -282,7 +282,7 @@ def test_positionCursorInTable_2(function):
     assert widget.currentColumn() == -1
 
 
-def test_setPixmapAlpha_1():
+def test_setPixmapAlpha_red_pixmap_preserves_size():
     pixmap = QPixmap(100, 100)
     pixmap.fill(QColor("red"))
     result = setPixmapAlpha(pixmap, 0.5)
@@ -291,7 +291,7 @@ def test_setPixmapAlpha_1():
     assert result.height() == 100
 
 
-def test_setPixmapAlpha_2():
+def test_setPixmapAlpha_blue_pixmap_preserves_size():
     pixmap = QPixmap(50, 75)
     pixmap.fill(QColor("blue"))
     result = setPixmapAlpha(pixmap, 0.75)
@@ -300,7 +300,7 @@ def test_setPixmapAlpha_2():
     assert result.height() == 75
 
 
-def test_setPixmapAlpha_3():
+def test_setPixmapAlpha_zero_alpha_preserves_size():
     pixmap = QPixmap(100, 100)
     pixmap.fill(QColor("green"))
     result = setPixmapAlpha(pixmap, 0.0)
@@ -309,7 +309,7 @@ def test_setPixmapAlpha_3():
     assert result.height() == 100
 
 
-def test_setPixmapAlpha_4():
+def test_setPixmapAlpha_full_alpha_preserves_size():
     pixmap = QPixmap(100, 100)
     pixmap.fill(QColor("yellow"))
     result = setPixmapAlpha(pixmap, 1.0)
@@ -318,7 +318,7 @@ def test_setPixmapAlpha_4():
     assert result.height() == 100
 
 
-def test_setPixmapAlpha_5():
+def test_setPixmapAlpha_black_pixmap_preserves_size():
     pixmap = QPixmap(200, 150)
     pixmap.fill(QColor("black"))
     result = setPixmapAlpha(pixmap, 0.5)

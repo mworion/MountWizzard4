@@ -27,7 +27,7 @@ def function(qapp, makeApp):
     QCoreApplication.processEvents()
 
 
-def test_saveWindowAsPNG(function, makeApp):
+def test_saveWindowAsPNG_captures_widget(function, makeApp):
     class Save:
         @staticmethod
         def save(a):
@@ -40,7 +40,7 @@ def test_saveWindowAsPNG(function, makeApp):
         function.saveWindowAsPNG(window)
 
 
-def test_saveAllWindowsAsPNG_1(function, makeApp):
+def test_saveAllWindowsAsPNG_captures_visible_windows(function, makeApp):
     class ExternalWindows:
         uiWindows: ClassVar = {
             "test1": SimpleNamespace(instance=None),
@@ -56,7 +56,7 @@ def test_saveAllWindowsAsPNG_1(function, makeApp):
     assert save.call_args_list == [mock.call(window), mock.call(function)]
 
 
-def test_keyPressEvent_1(function):
+def test_keyPressEvent_f10_saves_window(function):
     class Key:
         @staticmethod
         def key():
@@ -66,7 +66,7 @@ def test_keyPressEvent_1(function):
         function.keyPressEvent(Key())
 
 
-def test_keyPressEvent_2(function):
+def test_keyPressEvent_f11_saves_all_windows(function):
     class Key:
         @staticmethod
         def key():
@@ -76,7 +76,7 @@ def test_keyPressEvent_2(function):
         function.keyPressEvent(Key())
 
 
-def test_keyPressEvent_3(function):
+def test_keyPressEvent_other_key_passes_to_qt(function):
     class Key:
         @staticmethod
         def key():
@@ -86,7 +86,7 @@ def test_keyPressEvent_3(function):
         function.keyPressEvent(Key())
 
 
-def test_changeEvent_1(function):
+def test_changeEvent_window_state_change_updates_title(function):
     from PySide6.QtCore import QEvent
 
     class MockEvent:
@@ -106,7 +106,7 @@ def test_changeEvent_1(function):
         function.changeEvent(MockEvent())
 
 
-def test_getEdges_1(function):
+def test_getEdges_right_edge(function):
     """Test getEdges for right edge only."""
     from PySide6.QtCore import QPoint
 
@@ -115,7 +115,7 @@ def test_getEdges_1(function):
     assert edges & Qt.Edge.RightEdge
 
 
-def test_getEdges_2(function):
+def test_getEdges_bottom_edge(function):
     """Test getEdges for bottom edge only."""
     from PySide6.QtCore import QPoint
 
@@ -124,7 +124,7 @@ def test_getEdges_2(function):
     assert edges & Qt.Edge.BottomEdge
 
 
-def test_getEdges_3(function):
+def test_getEdges_bottom_right_corner(function):
     """Test getEdges for bottom-right corner."""
     from PySide6.QtCore import QPoint
 
@@ -133,7 +133,7 @@ def test_getEdges_3(function):
     assert edges == (Qt.Edge.BottomEdge | Qt.Edge.RightEdge)
 
 
-def test_getEdges_4(function):
+def test_getEdges_center(function):
     """Test getEdges for center (no edges)."""
     from PySide6.QtCore import QPoint
 
@@ -142,35 +142,35 @@ def test_getEdges_4(function):
     assert edges == Qt.Edge(0)
 
 
-def test_setResizeCursorShape_1(function):
+def test_setResizeCursorShape_without_edges_clears_shape(function):
     """Test setResizeCursorShape with no edges when no resize shape set."""
     function.cursorHasResizeShape = False
     function.setResizeCursorShape(Qt.Edge(0))
     assert function.cursorHasResizeShape is False
 
 
-def test_setResizeCursorShape_2(function):
+def test_setResizeCursorShape_zero_edges_clears_existing_shape(function):
     """Test setResizeCursorShape with no edges resets existing resize shape."""
     function.cursorHasResizeShape = True
     function.setResizeCursorShape(Qt.Edge(0))
     assert function.cursorHasResizeShape is False
 
 
-def test_setResizeCursorShape_3(function):
+def test_setResizeCursorShape_bottom_right_sets_diagonal_shape(function):
     """Test setResizeCursorShape with right and bottom edge."""
     function.setResizeCursorShape(Qt.Edge.BottomEdge | Qt.Edge.RightEdge)
     assert function.cursorHasResizeShape is True
     assert function.cursor().shape() == Qt.CursorShape.SizeFDiagCursor
 
 
-def test_setResizeCursorShape_4(function):
+def test_setResizeCursorShape_right_edge_sets_horizontal_shape(function):
     """Test setResizeCursorShape with right edge only."""
     function.setResizeCursorShape(Qt.Edge.RightEdge)
     assert function.cursorHasResizeShape is True
     assert function.cursor().shape() == Qt.CursorShape.SizeHorCursor
 
 
-def test_setResizeCursorShape_5(function):
+def test_setResizeCursorShape_bottom_edge_sets_vertical_shape(function):
     """Test setResizeCursorShape with bottom edge only."""
     function.setResizeCursorShape(Qt.Edge.BottomEdge)
     assert function.cursorHasResizeShape is True
@@ -291,17 +291,17 @@ def test_eventFilter_mouse_button_press_with_edges(function):
         assert result is True
 
 
-def test_wIcon_1(function):
+def test_wIcon_loads_named_icon(function):
     ui = QPushButton()
     function.wIcon(ui, "load")
 
 
-def test_setPositionWindow_1(function):
+def test_setPositionWindow_applies_saved_geometry(function):
     config = {"winPosX": 100, "winPosY": 100, "height": 400, "width": 600}
     function.setPositionWindow(config)
 
 
-def test_setPositionWindow_2(function):
+def test_setPositionWindow_applies_default_size(function):
     config = {"height": 300, "width": 500}
     function.setPositionWindow(config)
 
@@ -324,7 +324,7 @@ def test_positionWindow_macos_maximized(function):
         function.setPositionWindow(config)
 
 
-def test_getPositionWindow_1(function):
+def test_getPositionWindow_returns_visible_geometry(function):
     config = {}
     result = function.getPositionWindow(config)
     assert "winPosX" in result
@@ -337,12 +337,12 @@ def test_getPositionWindow_1(function):
     assert result["width"] > 0
 
 
-def test_setWindowTitle_1(function):
+def test_setWindowTitle_updates_title_bar(function):
     function.setWindowTitle("Test Window")
     assert function.titleBar.title.text() == "Test Window"
 
 
-def test_setNoFocus_1(function):
+def test_setNoFocus_disables_direct_children(function):
     """Test setNoFocus sets NoFocus policy on all children."""
     parent_widget = QWidget()
     child1 = QPushButton(parent_widget)
@@ -356,7 +356,7 @@ def test_setNoFocus_1(function):
     assert child2.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_setNoFocus_2(function):
+def test_setNoFocus_disables_nested_children(function):
     """Test setNoFocus with nested children."""
     parent_widget = QWidget()
     child1 = QWidget(parent_widget)
@@ -369,7 +369,7 @@ def test_setNoFocus_2(function):
     assert child1.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_closeEvent_1(function):
+def test_closeEvent_deletes_widget_and_accepts(function):
     """Test closeEvent calls deleteLater and accepts event."""
     from PySide6.QtGui import QCloseEvent
 

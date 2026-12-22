@@ -1,19 +1,19 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, through commit `894cda258` and local regression-test changes
+- Updated: 2026-12-22, through commit `4f1d3d4ba`
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
 **22 of 30 original findings are completed**, including all critical ones. CI runs the complete suite
-on three platforms and enforces coverage, but the latest Ubuntu test jobs are failing. The layer rules
-hold without exceptions.
+on three platforms and enforces coverage, but the latest Ubuntu Python 3.12 test job failed. The layer
+rules hold without exceptions.
 
 The first test-improvement batch uncovered additional defects, including three mount-safety issues.
 B-1 through B-18 were subsequently addressed; B-19 through B-21 are implemented and have focused
-regressions, but the B-19 test correction is not committed.
+regressions, with Ubuntu CI for the latest changes still pending.
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
@@ -23,7 +23,7 @@ regressions, but the B-19 test correction is not committed.
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
 | Testability | Fair | Fair | An approximate scan finds 481 test functions without explicit checks (T-2) |
-| CI | **Poor** | **Needs attention** | Latest Ubuntu 3.12 and 3.14 test jobs failed |
+| CI | **Poor** | **Needs attention** | Latest Ubuntu 3.12 test job failed |
 
 ## 2. Measured state
 
@@ -91,10 +91,11 @@ now stay unsorted; before, they were all removed.
 
 ### CI status
 
-The latest Ubuntu run for `894cda258` failed in both the Python 3.12 and 3.14 test jobs; lint passed.
+The Ubuntu run for `894cda258` failed in both the Python 3.12 and 3.14 test jobs; lint passed.
 The job logs were unavailable to this review. A supplied Ubuntu traceback shows a segmentation fault
 during Qt/pyqtgraph garbage collection, but does not establish its cause or identify the run.
-The local B-19 test correction and current working tree have not run in Ubuntu CI.
+The later run for `4f1d3d4ba`, which includes the B-19 test correction, passed lint and Python 3.14
+but failed Python 3.12. Its failure details were unavailable.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -230,9 +231,9 @@ verified against a real device.
 | B-16 | `imageW.py:243, 247, 290` | Invalid images, disabled options and SOLVE status | **Corrected 2026-12-22** |
 | B-17 | `tabImage_Manage.py:135, 283, 325` | List display, filter preselection and focuser targets | **Corrected 2026-12-22** |
 | B-18 | `mountSettings.py:100, 168` | Horizon limit and switch preselection use wrong values | **Corrected 2026-12-22** |
-| B-19 | `gPlotBase.py` | Constant ISO data divides by zero | Fixed in `894cda258`; test correction is local |
+| B-19 | `gPlotBase.py` | Constant ISO data divides by zero | Fixed in `894cda258`; test corrected in `e4cbdb994` |
 | B-20 | `messageW.py` | Message window ignores its supplied title | Fixed in `894cda258` |
-| B-21 | `videoBase.py` | Failed frame grabs leave video marked running | Fixed in `894cda258`; real-thread regression is local |
+| B-21 | `videoBase.py` | Failed frame grabs leave video marked running | Fixed in `894cda258`; real-thread regression in `4f1d3d4ba` |
 
 ## 10. Repository hygiene
 
@@ -247,7 +248,7 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Investigate Ubuntu CI failures and rerun after committing the local regressions | Small | Reliable cross-platform results |
+| 1 | Investigate the Ubuntu Python 3.12 failure | Small | Reliable cross-platform results |
 | 2 | Test with a real mount and dome, check the first nightly run | Small | See the checklist below |
 | 3 | T-2 and T-3, fifth batch | Large | Tests notice errors |
 | 4 | Check remaining stress tests before adding them to the nightly job | Medium | Window handling is tested every night |
@@ -271,6 +272,7 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 
 ### Completed roadmap steps
 
+- T-2 and T-3 fifth batch: KM relay, keypad, external-window, mount-command, analysis, and Qt utility test modules now have clearer behavior checks and names
 - T-2 and T-3 fourth batch: plot, seeing-weather, simulator, hemisphere, setting-device, image-stat, message and video test modules now have real checks and clear names
 - T-2 and T-3 third batch: satellite, astro, dome, weather, image and model test modules now have real checks and clear names
 - Dew point at 0% humidity is 0, without NumPy NaN warnings

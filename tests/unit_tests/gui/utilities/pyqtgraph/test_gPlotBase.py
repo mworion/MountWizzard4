@@ -140,7 +140,9 @@ def test_addIsoBasic_constantDataUsesFiniteColor(value):
     colorMap.mapToQColor.side_effect = lambda _: QColor("red")
     values = np.full((3, 3), value)
     with (
-        mock.patch.object(plot, "colorMapStyle", [colorMap]),
+        mock.patch.object(
+            PlotBase, "colorMapStyle", new_callable=mock.PropertyMock, return_value=[colorMap]
+        ),
         np.errstate(divide="raise", invalid="raise"),
     ):
         plot.addIsoBasic(plot.p[0], values, levels=3)

@@ -1,19 +1,19 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, including the third T-2/T-3 batch
+- Updated: 2026-12-22, through commit `894cda258` and local regression-test changes
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
 ## 1. Summary
 
-**22 of 30 findings are completed**, including all critical ones. CI was the weak point and is now
-reliable: it runs the complete suite on three platforms, enforces the coverage and fails when it
-should. The layer rules hold without exceptions. All work up to `9d58d9718` is on `main`, and
-`main` is green again.
+**22 of 30 original findings are completed**, including all critical ones. CI runs the complete suite
+on three platforms and enforces coverage, but the latest Ubuntu test jobs are failing. The layer rules
+hold without exceptions.
 
-The better tests of the first batch (T-2) uncovered about 30 suspected errors in the source, see section 9.
-Three of them can move the mount in an unexpected way. They come first in the roadmap.
+The first test-improvement batch uncovered additional defects, including three mount-safety issues.
+B-1 through B-18 were subsequently addressed; B-19 through B-21 are implemented and have focused
+regressions, but the B-19 test correction is not committed.
 
 | Area | Before | Now | Main open point |
 |---|---|---|---|
@@ -22,8 +22,8 @@ Three of them can move the mount in an unexpected way. They come first in the ro
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
-| Testability | Fair | Fair | About 20 % of the tests check nothing explicitly (T-2) |
-| CI | **Poor** | **Good** | First run of the new nightly job |
+| Testability | Fair | Fair | An approximate scan finds 481 test functions without explicit checks (T-2) |
+| CI | **Poor** | **Needs attention** | Latest Ubuntu 3.12 and 3.14 test jobs failed |
 
 ## 2. Measured state
 
@@ -35,7 +35,7 @@ Local checks ran on macOS with Python 3.14.
 | `ruff check src tests` | 1 error | Pass |
 | `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 60 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5578 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5587 passed, 37 skipped |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
@@ -91,9 +91,10 @@ now stay unsorted; before, they were all removed.
 
 ### CI status
 
-All unit test workflows passed on `main` for commit `9d58d9718` on Ubuntu, Windows and macOS. The number
-of tests is lower than before, because conversions are tested once in the state classes and the tests
-of the removed shortcuts are gone.
+The latest Ubuntu run for `894cda258` failed in both the Python 3.12 and 3.14 test jobs; lint passed.
+The job logs were unavailable to this review. A supplied Ubuntu traceback shows a segmentation fault
+during Qt/pyqtgraph garbage collection, but does not establish its cause or identify the run.
+The local B-19 test correction and current working tree have not run in Ubuntu CI.
 
 The commits `91f7f1fef`, `face7af5c` and `4058b3815` are red, because new files were missing in them.
 CI reported this correctly. These commits cannot be used for `git bisect`. A look at `git status`
@@ -172,23 +173,24 @@ Possible improvements:
 - Deprecation warnings from `mw4` are treated as errors.
 - Broken fixtures lead to errors.
 
-### T-2 Many tests have no explicit check (High, three batches done)
+### T-2 Many tests have no explicit check (High, four batches done)
 
 A test without a check produces coverage, but does not notice an error. At the start, 1395 of 5099 test
-functions (27 %) had no check. Three batches now cover 24 files.
+functions (27 %) had no check. Four batches cover 32 files.
 
-The first batch rewrote 431 unchecked tests in eight files. The second batch rewrote another 209,
-the third batch rewrote 154, and the fourth batch rewrote 124. A mutation sample in the first batch found that the old tests caught 1 of
-14 inserted source errors, while the new tests caught all 14.
+The first batch addressed an estimated 431 unchecked tests in eight files. The second addressed 209,
+the third 154, and the fourth 124. A mutation sample in the first batch found that the old tests caught
+1 of 14 inserted source errors, while the new tests caught all 14.
 
 The remaining files are remeasured before the next batch. No source file is changed merely to make a
 test pass.
-The current count is 481 tests without an explicit check and 1147 numbered names, across 141 files.
+The current approximate count is 481 tests without an explicit check and 1147 numbered names, across
+141 files. This syntax scan can miss checks in helpers or count smoke tests as unchecked.
 
-### T-3 Test names do not explain the case (Medium, three batches done)
+### T-3 Test names do not explain the case (Medium, four batches done)
 
 Handled together with T-2. Names follow `test_method_expectedBehavior`, cases with the same structure use
-`pytest.mark.parametrize`, and numbered names have been removed in all three completed batches.
+`pytest.mark.parametrize`, and numbered names have been removed in all four batches.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -198,8 +200,8 @@ scope for pure logic classes. This would need a change of the project rule.
 
 ## 9. Suspected errors found by the new tests
 
-"Checked" means confirmed by a second reading of the source. No error was reproduced with a real device,
-and none is corrected yet. The new tests do not fix the wrong behavior as correct.
+"Checked" means confirmed by a second reading of the source. Corrections are marked below; none has been
+verified against a real device.
 
 ### Can move the mount in an unexpected way
 
@@ -228,9 +230,9 @@ and none is corrected yet. The new tests do not fix the wrong behavior as correc
 | B-16 | `imageW.py:243, 247, 290` | Invalid images, disabled options and SOLVE status | **Corrected 2026-12-22** |
 | B-17 | `tabImage_Manage.py:135, 283, 325` | List display, filter preselection and focuser targets | **Corrected 2026-12-22** |
 | B-18 | `mountSettings.py:100, 168` | Horizon limit and switch preselection use wrong values | **Corrected 2026-12-22** |
-| B-19 | `gPlotBase.py:125` | `addIsoBasic` divides by `maxE - minE`; constant data raises NumPy warnings and can send invalid colors | Reported |
-| B-20 | `messageW.py` | `MessageWindow` ignores the supplied title and always uses “Message” | Reported |
-| B-21 | `videoBase.py` | Failed frame grabs exit `runnerVideo` without clearing `running` | Reported |
+| B-19 | `gPlotBase.py` | Constant ISO data divides by zero | Fixed in `894cda258`; test correction is local |
+| B-20 | `messageW.py` | Message window ignores its supplied title | Fixed in `894cda258` |
+| B-21 | `videoBase.py` | Failed frame grabs leave video marked running | Fixed in `894cda258`; real-thread regression is local |
 
 ## 10. Repository hygiene
 
@@ -245,19 +247,19 @@ Size describes the scope of the change, not a duration.
 
 | Step | Findings | Size | Result |
 |---|---|---|---|
-| 1 | Test with a real mount and dome, check the first nightly run | Small | See the list below |
-| 2 | B-19 and the fourth-batch source findings | Small | Constant ISO data is safe |
+| 1 | Investigate Ubuntu CI failures and rerun after committing the local regressions | Small | Reliable cross-platform results |
+| 2 | Test with a real mount and dome, check the first nightly run | Small | See the checklist below |
 | 3 | T-2 and T-3, fifth batch | Large | Tests notice errors |
-| 3 | Remaining stress tests: check them, then add them to the nightly job | Medium | Window handling is tested every night |
-| 4 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
-| 5 | Typed configuration with a schema version | Large | Defaults and migration in one place |
-| 6 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
+| 4 | Check remaining stress tests before adding them to the nightly job | Medium | Window handling is tested every night |
+| 5 | T-4, A-3, E-2, P-1, P-2, P-5 | Ongoing | Improve when touching a module |
+| 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
+| 7 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
-Steps 5 and 7 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
+Steps 4 and 6 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
 the eight stress test files. The October review reported failures
 in the stress tests with `AttributeError`; the current state of the other seven files is not known.
 
-### Tests with a real mount (step 1)
+### Tests with a real mount (step 2)
 
 1. Sort by dome azimuth with many points: the window stays usable, the order is correct.
 2. Slew, park and sync an image while sorting is running: the mount moves to the right position.

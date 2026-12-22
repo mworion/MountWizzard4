@@ -8,6 +8,7 @@ from mw4.gui.extWindows.video import videoBase
 from mw4.gui.extWindows.video.videoBase import VideoWindowBase
 from mw4.gui.utilities.nativeQt.qtInputDialog import MWInputDialog
 from mw4.gui.utilities.qtMain import MWidget
+from PySide6.QtCore import QThread
 from PySide6.QtGui import QCloseEvent, QImage
 from PySide6.QtWidgets import QApplication, QSizePolicy
 from unittest import mock
@@ -266,6 +267,34 @@ def test_handleVideoStopped_doesNotStopRestartedStream(function):
     with mock.patch.object(function, "stopVideo") as stopVideo:
         function.handleVideoStopped()
     stopVideo.assert_not_called()
+
+
+def test_runnerVideo_workerFailureStopsVideoOnGuiThread(function, qtbot):
+    capture = mock.Mock()
+    capture.isOpened.return_value = True
+    capture.grab.return_value = False
+    function.capture = capture
+    function.running = True
+    function.ui.videoStop.setProperty("run", "false")
+    stopThreads = []
+    stopVideo = function.stopVideo
+
+    def recordStop():
+        stopThreads.append(QThread.currentThread())
+        stopVideo()
+
+    with mock.patch.object(function, "stopVideo", side_effect=recordStop):
+        with qtbot.waitSignal(function.videoStopped, timeout=5000):
+            worker = videoBase.startWorker(
+                None, function.threadPool, function.runnerVideo, "camera", 2
+            )
+        qtbot.waitUntil(lambda: bool(stopThreads), timeout=5000)
+        assert function.threadPool.waitForDone(5000)
+    assert worker is not None
+    assert stopThreads == [QApplication.instance().thread()]
+    assert function.ui.videoStop.property("run") == "true"
+    assert not function.running
+    capture.release.assert_called_once_with()
 
 
 @pytest.mark.parametrize(

@@ -225,7 +225,7 @@ def test_send_with_active_websocket(keypad):
         def send(self, a, b):
             return
 
-    keypad.ws = MockWS()  # type: ignore
+    keypad.ws = MockWS()
     with mock.patch.object(keypad.ws, "send") as mock_send:
         keypad.send([1, 2, 3])
         mock_send.assert_called_once()
@@ -428,7 +428,7 @@ def test_on_data_with_valid_message_frame(keypad):
         3,
     ]
     with mock.patch.object(keypad, "checkDispatch") as mock_disp:
-        keypad.on_data(mock.Mock(), data, 0, False)  # type: ignore
+        keypad.on_data(mock.Mock(), data, 0, False)
         mock_disp.assert_called_once()
 
 
@@ -437,9 +437,9 @@ def test_on_data_with_valid_message_frame(keypad):
 
 def test_on_close_clears_websocket_and_logs(keypad):
     """Test on_close sets ws to None and logs the close message."""
-    keypad.ws = mock.Mock()  # type: ignore
+    keypad.ws = mock.Mock()
     with mock.patch.object(keypad.log, "debug") as mock_log:
-        keypad.on_close(mock.Mock(), 1000, "closed")  # type: ignore
+        keypad.on_close(mock.Mock(), 1000, "closed")
         mock_log.assert_called_once_with("Keypad websocket closed: %s", "closed")
     assert keypad.ws is None
 
@@ -467,7 +467,7 @@ def test_closeWebsocket_with_active_connection(keypad):
         def close(self):
             pass
 
-    keypad.ws = MockWS()  # type: ignore
+    keypad.ws = MockWS()
     with mock.patch.object(keypad.ws, "close") as mock_close:
         keypad.closeWebsocket()
         mock_close.assert_called_once()
@@ -493,5 +493,5 @@ def test_checkDispatch_with_other_message_type(keypad):
 def test_on_data_ignores_bytes_outside_frame_and_bad_checksum(keypad):
     data = [7, 2, 10, 20, 99, 3]
     with mock.patch.object(keypad, "checkDispatch") as mock_disp:
-        keypad.on_data(mock.Mock(), data, 0, False)  # type: ignore
+        keypad.on_data(mock.Mock(), data, 0, False)
         mock_disp.assert_not_called()

@@ -1469,7 +1469,7 @@ The keypad is a webbrowser showing the content from 10microns webservices direct
       <enum>QTabWidget::TabShape::Rounded</enum>
      </property>
      <property name="currentIndex">
-      <number>7</number>
+      <number>0</number>
      </property>
      <property name="elideMode">
       <enum>Qt::TextElideMode::ElideLeft</enum>
@@ -10146,7 +10146,7 @@ MW4 will show the actual day always in the middel of the chart.&lt;/p&gt;&lt;/bo
         </rect>
        </property>
        <property name="currentIndex">
-        <number>2</number>
+        <number>0</number>
        </property>
        <property name="elideMode">
         <enum>Qt::TextElideMode::ElideLeft</enum>
@@ -22037,7 +22037,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
         </rect>
        </property>
        <property name="currentIndex">
-        <number>1</number>
+        <number>0</number>
        </property>
        <widget class="QWidget" name="tab">
         <attribute name="title">
@@ -22049,7 +22049,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
            <x>580</x>
            <y>70</y>
            <width>191</width>
-           <height>221</height>
+           <height>331</height>
           </rect>
          </property>
          <property name="title">
@@ -22157,7 +22157,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
           <rect>
            <x>5</x>
            <y>350</y>
-           <width>761</width>
+           <width>571</width>
            <height>51</height>
           </rect>
          </property>
@@ -22330,7 +22330,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
           <rect>
            <x>5</x>
            <y>350</y>
-           <width>761</width>
+           <width>571</width>
            <height>51</height>
           </rect>
          </property>
@@ -22395,7 +22395,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
            <x>580</x>
            <y>70</y>
            <width>191</width>
-           <height>221</height>
+           <height>331</height>
           </rect>
          </property>
          <property name="title">
@@ -22619,7 +22619,7 @@ Next point in time when satellite settles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
         </rect>
        </property>
        <property name="currentIndex">
-        <number>2</number>
+        <number>0</number>
        </property>
        <property name="elideMode">
         <enum>Qt::TextElideMode::ElideLeft</enum>

@@ -81,7 +81,6 @@ class FileHandler:
     def checkValidImageFormat(self) -> bool:
         if self.image is None or self.image.size == 0:
             self.log.debug("No image data in FITS")
-            # pyrefly: ignore[attribute-assign-on-never]
             self.image = np.zeros((0, 0))
             self.header = fits.Header()
             return False

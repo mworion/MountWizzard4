@@ -133,11 +133,11 @@ class SimulatorWindow(MWidget):
         self, node: Qt3DCore.QNode, nodeType: type
     ) -> Qt3DRender.QFrameGraphNode | None:
         if isinstance(node, nodeType):
-            return node  # type: ignore[return-value]
+            return node
         for child in node.childNodes():
             result = self.findFrameGraphNode(
                 child,
-                nodeType,  # type: ignore[arg-type]
+                nodeType,
             )
             if result is not None:
                 return result

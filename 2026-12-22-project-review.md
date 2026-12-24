@@ -1,7 +1,7 @@
 # MountWizzard4 Project Review
 
 - First version: 2026-12-22, commit `04f52deec`
-- Updated: 2026-12-22, through commit `4f1d3d4ba`
+- Updated: 2026-12-24, through commit `02fca3b632`
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
 - Excluded: generated files in `src/mw4/gui/widgets`
 
@@ -17,11 +17,11 @@ B-1 through B-22 are corrected and covered by tests. Ubuntu CI for the latest ch
 | Area | Before | Now | Main open point |
 |---|---|---|---|
 | Simplicity | Good | **Very good** | - |
-| Readability | Good | **Very good** | 1049 test names without meaning (T-3) |
+| Readability | Good | **Very good** | 720 test names use generated variant names (T-3) |
 | Effective code | Good | **Very good** | Measurement data is copied on every sample (E-2) |
 | Architecture | Good | **Very good** | Broad `AppProtocol` (A-3) |
 | Pythonic style | Good | Good | Suppressed type errors (P-5) |
-| Testability | Fair | Fair | 397 test functions without explicit checks (T-2) |
+| Testability | Fair | Fair | 392 test functions without explicit checks (T-2) |
 | CI | **Poor** | **Needs attention** | Confirm the correction of the Ubuntu 3.12 crash |
 
 ## 2. Measured state
@@ -32,19 +32,19 @@ Local checks ran on macOS with Python 3.14.
 |---|---|---|
 | `ruff format --check src tests` | Pass | Pass |
 | `ruff check src tests` | 1 error | Pass |
-| `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 60 suppressed |
+| `pyrefly check` | 0 errors, 51 suppressed | 0 errors, 58 suppressed |
 | `lint-imports` | 7 kept, 19 ignored imports | 7 kept, **2** ignored imports |
-| Unit tests | 5425 passed, 37 skipped | 5587 passed, 37 skipped |
+| Unit tests | 5425 passed, 37 skipped | 5587 passed, 37 skipped (5614 collected) |
 | Coverage | 99.99 %, gate failed | **100 %**, gate passed |
 
 | Code metric (without generated widgets) | Before | Now |
 |---|---:|---:|
-| Functions | 2216 | 2187 |
-| Functions with incomplete annotations | 29 | 28 |
+| Functions | 2216 | 2193 |
+| Functions with incomplete annotations | 29 | 0 |
 | Functions longer than 50 lines | 7 | 7 |
-| Lines using `Any` | 421 | 406 |
-| Lines using `dict[str, Any]` | 93 | 93 |
-| Lines using `self.app.` | 919 | 925 |
+| Lines using `Any` | 421 | 412 |
+| Lines using `dict[str, Any]` | 93 | 97 |
+| Lines using `self.app.` | 919 | 922 |
 
 The number of suppressed type errors is higher, because about 200 accesses to the mount are type checked
 since S-1. The nine new ones are caused by missing type information in skyfield.
@@ -164,7 +164,7 @@ Possible improvements:
   does not detect the current form, and the text is built even when debug logging is off.
 - **P-2 (Low):** iterate over `.items()` or `.values()` instead of keys followed by lookups, for
   example in `buildProgModel` and `generateRunIterator` in `modelRun.py`.
-- **P-5 (Medium):** 50 of the inline suppressions are `missing-attribute`. Reduce them step by step,
+- **P-5 (Medium):** 47 of the inline suppressions are `missing-attribute`. Reduce them step by step,
   and review the disabled error kinds in `[tool.pyrefly]` per package.
 
 ## 8. Testability
@@ -187,15 +187,17 @@ external windows, mount command, analysis, `qtHelpers`, `qtMain`) were first rep
 71 of their tests still had no check. They are rewritten now: of 20 errors inserted into the source, the
 old tests caught 3 and the new tests all 20.
 
-Remaining: 397 tests without a check. The scan counts `assert`, `assert_*` calls and `pytest.raises`;
-it can miss checks in helpers. The earlier count of 487 came from a stricter scan and is not directly
-comparable. No source file is changed merely to make a test pass.
+Remaining: 392 tests without an explicit check in the AST scan. The scan counts `assert`,
+`assert_*` calls and `pytest.raises`; it can miss checks in helpers. The earlier counts came from
+stricter or less complete scans and are not directly comparable. No source file is changed merely
+to make a test pass.
 
 ### T-3 Test names do not explain the case (Medium, ongoing)
 
 Handled together with T-2. Names follow `test_method_expectedBehavior`, cases with the same structure use
-`pytest.mark.parametrize`. The numbers are gone everywhere, but in 1049 names only because a script
-wrote `variantA` instead of `1`. These names still do not explain the case and need a real name.
+`pytest.mark.parametrize`. The numbers are gone everywhere. A scan currently finds 720 names containing
+the generated labels `variantA` or `variantB`; these names still do not explain the case and need
+real case names.
 
 ### T-4 Shared state in module fixtures (Medium)
 
@@ -242,7 +244,7 @@ verified against a real device.
 
 ## 10. Repository hygiene
 
-- Test data takes about 91 MB, mostly four FITS files of 18 MB each. The local `.git` directory is
+- Test data takes about 89 MB, including three FITS files of 18 MB each. The local `.git` directory is
   1.2 GB. Smaller or generated FITS files would speed up every checkout.
 - Dependabot reports updates for `/doc` only (#427 is merged). There is no configuration for the
   application itself, although many dependencies are pinned exactly.

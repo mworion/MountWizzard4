@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'main.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.12.0
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -5571,7 +5571,7 @@ class Ui_MainWindow(object):
         self.tab.setObjectName(u"tab")
         self.satFilterGroup_2 = QGroupBox(self.tab)
         self.satFilterGroup_2.setObjectName(u"satFilterGroup_2")
-        self.satFilterGroup_2.setGeometry(QRect(580, 70, 191, 221))
+        self.satFilterGroup_2.setGeometry(QRect(580, 70, 191, 331))
         self.satFilterGroup_2.setProperty(u"large", True)
         self.label_303 = QLabel(self.satFilterGroup_2)
         self.label_303.setObjectName(u"label_303")
@@ -5596,7 +5596,7 @@ class Ui_MainWindow(object):
         self.cometSourceList.setMinimumSize(QSize(0, 25))
         self.cometProgDatabaseGroup = QGroupBox(self.tab)
         self.cometProgDatabaseGroup.setObjectName(u"cometProgDatabaseGroup")
-        self.cometProgDatabaseGroup.setGeometry(QRect(5, 350, 761, 51))
+        self.cometProgDatabaseGroup.setGeometry(QRect(5, 350, 571, 51))
         self.cometProgDatabaseGroup.setProperty(u"large", True)
         self.progCometFull = QPushButton(self.cometProgDatabaseGroup)
         self.progCometFull.setObjectName(u"progCometFull")
@@ -5644,7 +5644,7 @@ class Ui_MainWindow(object):
         self.tab_2.setObjectName(u"tab_2")
         self.asteroidProgDatabaseGroup = QGroupBox(self.tab_2)
         self.asteroidProgDatabaseGroup.setObjectName(u"asteroidProgDatabaseGroup")
-        self.asteroidProgDatabaseGroup.setGeometry(QRect(5, 350, 761, 51))
+        self.asteroidProgDatabaseGroup.setGeometry(QRect(5, 350, 571, 51))
         self.asteroidProgDatabaseGroup.setProperty(u"large", True)
         self.progAsteroidFull = QPushButton(self.asteroidProgDatabaseGroup)
         self.progAsteroidFull.setObjectName(u"progAsteroidFull")
@@ -5657,7 +5657,7 @@ class Ui_MainWindow(object):
         self.progAsteroidSelected.setGeometry(QRect(285, 20, 125, 26))
         self.asteroidFilterGroup = QGroupBox(self.tab_2)
         self.asteroidFilterGroup.setObjectName(u"asteroidFilterGroup")
-        self.asteroidFilterGroup.setGeometry(QRect(580, 70, 191, 221))
+        self.asteroidFilterGroup.setGeometry(QRect(580, 70, 191, 331))
         self.asteroidFilterGroup.setProperty(u"large", True)
         self.label_307 = QLabel(self.asteroidFilterGroup)
         self.label_307.setObjectName(u"label_307")
@@ -6819,14 +6819,14 @@ class Ui_MainWindow(object):
 
         self.retranslateUi(MainWindow)
 
-        self.mainTabWidget.setCurrentIndex(7)
+        self.mainTabWidget.setCurrentIndex(0)
         self.mountTabWidget.setCurrentIndex(0)
-        self.modelingTabWidget.setCurrentIndex(2)
+        self.modelingTabWidget.setCurrentIndex(0)
         self.manageTabWidget.setCurrentIndex(0)
         self.imagingTabWidget.setCurrentIndex(0)
         self.satTabWidget.setCurrentIndex(0)
-        self.mpcTabWidget.setCurrentIndex(1)
-        self.toolsTabWidget.setCurrentIndex(2)
+        self.mpcTabWidget.setCurrentIndex(0)
+        self.toolsTabWidget.setCurrentIndex(0)
 
 
         QMetaObject.connectSlotsByName(MainWindow)

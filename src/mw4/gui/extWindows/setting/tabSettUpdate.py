@@ -4,7 +4,7 @@
 import logging
 from astropy.utils import data, iers
 from mw4.base.loggerMW import setCustomLoggingLevel
-from PySide6.QtCore import QObject, Slot, QSignalBlocker
+from PySide6.QtCore import QObject, QSignalBlocker, Slot
 from typing import Any
 
 

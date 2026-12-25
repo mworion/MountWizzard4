@@ -4,7 +4,7 @@
 import logging
 from astropy.utils import data, iers
 from mw4.base.loggerMW import setCustomLoggingLevel
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Slot, QSignalBlocker
 from typing import Any
 
 
@@ -23,6 +23,7 @@ class SettUpdate(QObject):
         self.ui.isOnline.clicked.connect(self.setOnlineMode)
         self.ui.isOnline.clicked.connect(self.storeConfig)
         self.ui.ageDatabases.valueChanged.connect(self.storeConfig)
+        self.ui.ageDatabases.valueChanged.connect(self.sendSignalDatabaseAgeChanged)
         self.app.signals.system.onlineModeChanged.connect(self.setupIERS)
         self.ui.unitTimeUTC.clicked.connect(self.setTimeBaseUTC)
         self.ui.unitTimeLocal.clicked.connect(self.setTimeBaseLocal)
@@ -33,7 +34,8 @@ class SettUpdate(QObject):
         self.ui.loglevelDebug.setChecked(config.get("loglevelDebug", True))
         self.ui.loglevelTrace.setChecked(config.get("loglevelTrace", False))
         self.ui.isOnline.setChecked(config.get("isOnline", False))
-        self.ui.ageDatabases.setValue(config.get("ageDatabases", 1))
+        with QSignalBlocker(self.ui.ageDatabases):
+            self.ui.ageDatabases.setValue(config.get("ageDatabases", 1))
         self.ui.unitTimeUTC.setChecked(self.app.timeMgr.unitTimeUTC)
         self.ui.unitTimeLocal.setChecked(not self.app.timeMgr.unitTimeUTC)
         self.setLoggingLevel()
@@ -47,6 +49,10 @@ class SettUpdate(QObject):
         config["loglevelDebug"] = self.ui.loglevelDebug.isChecked()
         config["loglevelTrace"] = self.ui.loglevelTrace.isChecked()
         config["ageDatabases"] = self.ui.ageDatabases.value()
+
+    @Slot()
+    def sendSignalDatabaseAgeChanged(self) -> None:
+        self.app.signals.system.databaseAgeChanged.emit()
 
     @Slot()
     def setupIERS(self) -> None:

@@ -51,6 +51,7 @@ dependencies = [
     "astropy==8.0.3",
     "pyerfa>=2.0.1.5,<3",
     "astroquery==0.4.12",
+    "pyvo>=1.7,<2",
     "indipyclient==0.9.5",
     "photutils==3.2.0",
     "pyqtgraph>=0.14.0,<0.15",

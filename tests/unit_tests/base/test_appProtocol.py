@@ -107,7 +107,7 @@ def test_everySignalLivesInExactlyOneGroup(app):
     seen = []
     for group in groups:
         seen += sorted(groupSignals(group))
-    assert len(seen) == len(set(seen)) == 24
+    assert len(seen) == len(set(seen)) == 25
 
 
 def test_protocolListsNoFlatSignals(app):

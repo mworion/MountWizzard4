@@ -12,6 +12,7 @@ from mw4.gui.widgets.main_ui import Ui_MainWindow
 from mw4.logic.controllers.model.buildpointsSupport import MAX_ITERATIONS
 from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QSignalBlocker
+from pyvo.dal.exceptions import DALServiceError
 from skyfield.api import Angle
 from threading import Event, current_thread
 from types import SimpleNamespace
@@ -991,6 +992,28 @@ def test_querySimbad_showsErrorForUnknownObject(function, message, queryObject):
     assert message.call_args.args[3].endswith("response from SIMBAD for m31")
     assert function.ui.generateRa.text() == ""
     assert function.ui.generateDec.text() == ""
+
+
+def test_querySimbad_reportsServiceFailure(function, message, queryObject):
+    queryObject.side_effect = DALServiceError("Connection failed")
+
+    function.querySimbad()
+
+    queryObject.assert_called_once_with("m31")
+    message.assert_called_once_with(
+        2, "Model", "Buildpoints", "SIMBAD service unavailable: Connection failed"
+    )
+    assert function.simbadRa is None
+    assert function.simbadDec is None
+    assert function.ui.generateRa.text() == ""
+    assert function.ui.generateDec.text() == ""
+
+
+def test_querySimbad_propagatesUnexpectedErrors(function, queryObject):
+    queryObject.side_effect = ValueError("Invalid response")
+
+    with pytest.raises(ValueError, match="Invalid response"):
+        function.querySimbad()
 
 
 def test_querySimbad_storesAndShowsCoordinates(function, message, queryObject):

@@ -12,6 +12,7 @@ from mw4.logic.controllers.model.buildpointsSupport import (
     querySimbad,
 )
 from PySide6.QtCore import QSignalBlocker, Slot
+from pyvo.dal.exceptions import DALServiceError
 from skyfield.api import Angle
 from skyfield.timelib import Time
 from skyfield.toposlib import GeographicPosition
@@ -504,7 +505,11 @@ class BuildPoints(TabAddon):
             self.msg.emit(2, "Model", "Buildpoints", "No query data given")
             return
 
-        result = querySimbad(ident)
+        try:
+            result = querySimbad(ident)
+        except DALServiceError as error:
+            self.msg.emit(2, "Model", "Buildpoints", f"SIMBAD service unavailable: {error}")
+            return
         if result is None:
             self.msg.emit(2, "Model", "Buildpoints", f"Nox response from SIMBAD for {ident}")
             return

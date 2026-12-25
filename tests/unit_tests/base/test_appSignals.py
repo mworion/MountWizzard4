@@ -58,3 +58,11 @@ def test_systemSignals():
     system.parkChanged.connect(slot)
     system.parkChanged.emit()
     slot.assert_called_once_with()
+
+
+def test_databaseAgeChanged_emitsWithoutArguments():
+    system = AppSignals().system
+    slot = mock.Mock()
+    system.databaseAgeChanged.connect(slot)
+    system.databaseAgeChanged.emit()
+    slot.assert_called_once_with()

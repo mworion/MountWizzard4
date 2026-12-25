@@ -8,6 +8,8 @@ from astropy.utils import data, iers
 from mw4.gui.extWindows.setting.tabSettUpdate import SettUpdate
 from mw4.gui.utilities.qtMain import MWidget
 from mw4.gui.widgets.main_ui import Ui_MainWindow
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtWidgets import QDoubleSpinBox
 from unittest import mock
 
 
@@ -18,15 +20,6 @@ def createMockCheckbox(defaultValue: bool = False):
     m.isChecked = mock.MagicMock(side_effect=lambda: m._checked)
     m.setChecked = mock.MagicMock(side_effect=lambda v: setattr(m, "_checked", v))
     m.clicked = mock.MagicMock()
-    return m
-
-
-def createMockSpinBox(defaultValue: int = 1):
-    """Create a mock spinbox that stores and retrieves value."""
-    m = mock.MagicMock()
-    m._value = defaultValue
-    m.value = mock.MagicMock(side_effect=lambda: m._value)
-    m.setValue = mock.MagicMock(side_effect=lambda v: setattr(m, "_value", v))
     return m
 
 
@@ -43,7 +36,9 @@ def settUpdate(qapp, makeApp):
     parentW.ui.loglevelDebug = createMockCheckbox(defaultValue=True)
     parentW.ui.loglevelTrace = createMockCheckbox(defaultValue=False)
     parentW.ui.isOnline = createMockCheckbox(defaultValue=False)
-    parentW.ui.ageDatabases = createMockSpinBox(defaultValue=1)
+    parentW.ui.ageDatabases = QDoubleSpinBox(parentW)
+    parentW.ui.ageDatabases.setRange(1, 100)
+    parentW.ui.ageDatabases.setValue(1)
     parentW.ui.unitTimeUTC = createMockCheckbox(defaultValue=True)
     parentW.ui.unitTimeLocal = createMockCheckbox(defaultValue=False)
 
@@ -79,6 +74,46 @@ def test_initConfig_with_custom_values(settUpdate):
     assert settUpdate.ui.loglevelDebug.isChecked() is False
     assert settUpdate.ui.isOnline.isChecked() is True
     assert settUpdate.ui.ageDatabases.value() == 7
+
+
+def test_databaseAge_initializationDoesNotEmitChange(settUpdate):
+    with QSignalBlocker(settUpdate.ui.ageDatabases):
+        settUpdate.ui.ageDatabases.setValue(1)
+    settUpdate.app.config["SettingUpdate"] = {"ageDatabases": 7}
+    signal = settUpdate.app.signals.system.databaseAgeChanged
+    observer = mock.Mock()
+    signal.connect(observer)
+    try:
+        settUpdate.initConfig()
+        assert settUpdate.ui.ageDatabases.value() == 7
+        assert settUpdate.app.config["SettingUpdate"]["ageDatabases"] == 7
+        observer.assert_not_called()
+    finally:
+        signal.disconnect(observer)
+
+
+def test_databaseAge_manualChangeStoresValueBeforeEmitting(settUpdate, qtbot):
+    with QSignalBlocker(settUpdate.ui.ageDatabases):
+        settUpdate.ui.ageDatabases.setValue(7)
+    settUpdate.app.config["SettingUpdate"] = {"ageDatabases": 7}
+    signal = settUpdate.app.signals.system.databaseAgeChanged
+    observedAges = []
+    observer = mock.Mock(
+        side_effect=lambda: observedAges.append(
+            settUpdate.app.config["SettingUpdate"]["ageDatabases"]
+        )
+    )
+    signal.connect(observer)
+    try:
+        qtbot.keyClick(settUpdate.ui.ageDatabases, Qt.Key.Key_Up)
+        assert settUpdate.ui.ageDatabases.value() == 8
+        assert settUpdate.app.config["SettingUpdate"]["ageDatabases"] == 8
+        assert observedAges == [8]
+        observer.assert_called_once_with()
+        settUpdate.ui.ageDatabases.setValue(8)
+        observer.assert_called_once_with()
+    finally:
+        signal.disconnect(observer)
 
 
 def test_storeConfig_saves_all_values(settUpdate):

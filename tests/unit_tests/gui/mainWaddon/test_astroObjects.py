@@ -143,9 +143,16 @@ def test_setupSourceUpdateLoadsAndConnectsDropdown(function):
     function.uiSourceList = mockList
     try:
         with mock.patch.object(function, "loadSourceUrl") as mockLoad:
+            function.app.signals.system.databaseAgeChanged.emit()
+            mockLoad.assert_not_called()
             function.setupSourceUpdate()
             mockLoad.assert_called_once()
             mockList.activated.connect.assert_called_once_with(mockLoad)
+            try:
+                function.app.signals.system.databaseAgeChanged.emit()
+                assert mockLoad.call_count == 2
+            finally:
+                function.app.signals.system.databaseAgeChanged.disconnect(mockLoad)
     finally:
         function.uiSourceList = originalList
 

@@ -58,6 +58,7 @@ class AstroObjects:
     def setupSourceUpdate(self) -> None:
         self.loadSourceUrl()
         self.uiSourceList.activated.connect(self.loadSourceUrl)
+        self.app.signals.system.databaseAgeChanged.connect(self.loadSourceUrl)
 
     def buildSourceListDropdown(self) -> None:
         self.uiSourceList.clear()

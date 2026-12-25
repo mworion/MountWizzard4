@@ -99,6 +99,7 @@ class SystemSignals(QObject):
 
     timebaseChanged = Signal()
     onlineModeChanged = Signal()
+    databaseAgeChanged = Signal()
     hidModeChanged = Signal()
     relayChanged = Signal()
     parkChanged = Signal()

@@ -1,6 +1,6 @@
 Themes selection
 ================
-MountWizzard4 supports 3 different color sets. These could be selected in
+MountWizzard4 supports 5 different color sets. These could be selected in
 settings:
 
 .. image:: image/theme_selector_1.png
@@ -32,6 +32,23 @@ For those ones who sit more inside and like lighter themes as well, but need not
 to take care about brighter coloring.
 
 .. image:: image/light_day.png
+    :align: center
+    :scale: 71%
+
+Slate theme
+-----------
+A dark theme with higher contrast. Headings, values and disabled elements have
+separate colors, panels and input fields are filled.
+
+.. image:: image/slate.png
+    :align: center
+    :scale: 71%
+
+Dusk theme
+----------
+The same layout as the slate theme in amber and deep orange.
+
+.. image:: image/dusk.png
     :align: center
     :scale: 71%
 

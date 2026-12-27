@@ -20,6 +20,9 @@ def loadTemplate(name: str) -> str:
 class Styles:
     COLOR_MAPS_STRINGS: ClassVar = ["CET-L2", "plasma", "cividis", "magma", "CET-D1A"]
 
+    # color sets drawn with filled panels, buttons and input fields
+    PANEL_COLOR_SETS: ClassVar = [3, 4]
+
     colorSet: int = 0
     cachedColorSet: int = 0
     transparency: float = 1.0
@@ -49,10 +52,12 @@ class Styles:
             self.cachedTransparency = self.transparency
         return self.cachedStyle
 
-    @staticmethod
-    def styleTemplate() -> str:
+    def styleTemplate(self) -> str:
         platformStyle = "mac" if platformInfo.IS_MAC else "nonMac"
-        return loadTemplate(platformStyle) + loadTemplate("basic")
+        template = loadTemplate(platformStyle) + loadTemplate("basic")
+        if self.colorSet in self.PANEL_COLOR_SETS:
+            template += loadTemplate("panel")
+        return template
 
     @property
     def colorMapStyle(self) -> list[Any]:

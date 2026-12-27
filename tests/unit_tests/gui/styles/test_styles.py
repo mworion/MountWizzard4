@@ -206,7 +206,7 @@ def test_mw4Style_cache_invalidation(function):
     assert style0_first != style1
 
 
-@pytest.mark.parametrize("name", ["mac", "nonMac", "basic"])
+@pytest.mark.parametrize("name", ["mac", "nonMac", "basic", "panel"])
 def test_loadTemplate(name):
     template = loadTemplate(name)
     assert isinstance(template, str)
@@ -225,7 +225,7 @@ def test_styleTemplate_pickedPerPlatform(function):
     assert windows == nonMac
 
 
-@pytest.mark.parametrize("name", ["mac", "nonMac", "basic"])
+@pytest.mark.parametrize("name", ["mac", "nonMac", "basic", "panel"])
 def test_templateKeysAreKnown(name):
     for key in re.findall(r"\$([\w-]+)\$", loadTemplate(name)):
         assert key in colors or key in images, key
@@ -245,3 +245,13 @@ def test_renderedStyleMatchesGolden(function):
         assert hashlib.sha256(rendered.encode()).hexdigest() == digest, key
     function.colorSet = 0
     function.transparency = 1.0
+
+
+@pytest.mark.parametrize(
+    "colorSet, isPanel", [(0, False), (1, False), (2, False), (3, True), (4, True)]
+)
+def test_styleTemplate_addsPanelStyle(function, colorSet, isPanel):
+    function.colorSet = colorSet
+    assert function.styleTemplate().endswith(loadTemplate("panel")) is isPanel
+    assert "$" not in function.renderStyle(function.styleTemplate())
+    function.colorSet = 0

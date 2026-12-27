@@ -97,7 +97,7 @@ class EnvironSeeing(TabAddon):
         elif j == 1:
             t = self.app.timeMgr.convertTime(data[field][i], "%H:00")
         elif j in [2, 3, 4]:
-            color = self.calcColor(self.mainW.M_PRIM, data[field][i] / 100)
+            color = self.calcColor(self.mainW.M_CELL, data[field][i] / 100)
             item.setBackground(QColor(*color))
             item.setForeground(QColor(*self.mainW.M_TER))
         elif j in [6]:

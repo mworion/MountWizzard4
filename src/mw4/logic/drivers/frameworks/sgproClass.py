@@ -9,7 +9,7 @@ from mw4.base.httpClient import safeRequest
 from mw4.base.tpool import Worker, startWorker
 from mw4.logic.drivers.frameworks.driverDataClass import DriverData
 from PySide6.QtCore import QThreadPool
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass
@@ -30,6 +30,16 @@ class DeviceConfigSGPro:
 class SGProClass(DriverData):
     PROTOCOL_NAME: str = "SGPro"
     SGPRO_TIMEOUT: int = 3
+    # listing or connecting cameras in N.I.N.A. takes seconds
+    SLOW_TIMEOUT: int = 20
+    NINA_CONTROLLED: str = "N.I.N.A. controlled"
+    # N.I.N.A. sends numeric states and no message texts
+    NINA_STATES: ClassVar[dict[int, tuple[str, str]]] = {
+        0: ("IDLE", "idle, image is ready"),
+        1: ("CAPTURING", "integrating"),
+        3: ("BUSY", "integrating"),
+        5: ("DISCONNECTED", "disconnected"),
+    }
     UPDATE_RATE: float = 0.25
 
     def __init__(self, parent: Any) -> None:
@@ -47,19 +57,24 @@ class SGProClass(DriverData):
         self.config = DeviceConfigSGPro()
         self.workerCommunicationLoop: Worker | None = None
 
+    @staticmethod
+    def apiType(deviceType: str) -> str:
+        # the API device types are case sensitive ("Camera")
+        return deviceType[:1].upper() + deviceType[1:]
+
     def requestProperty(self, valueProp: str, params: dict | None = None) -> dict:
         url = f"http://{self.config.hostAddress}:{self.config.port}"
+        isSlow = valueProp.startswith(("enumdevices", "connectdevice"))
+        timeout = self.SLOW_TIMEOUT if isSlow else self.SGPRO_TIMEOUT
         if params:
             response = safeRequest(
                 "post",
                 f"{url}/{valueProp}?format=json",
                 json=params,
-                timeout=self.SGPRO_TIMEOUT,
+                timeout=timeout,
             )
         else:
-            response = safeRequest(
-                "get", f"{url}/{valueProp}?format=json", timeout=self.SGPRO_TIMEOUT
-            )
+            response = safeRequest("get", f"{url}/{valueProp}?format=json", timeout=timeout)
         if response is None:
             return {}
 
@@ -71,16 +86,32 @@ class SGProClass(DriverData):
             self.log.debug("[Trace] Response: [%s]", response.json())
         return response.json()
 
+    def getDeviceStatus(self) -> tuple[str, str | None, bool]:
+        # translate N.I.N.A. numbers to SGPro state and message
+        prop = f"devicestatus/{self.apiType(self.parent.DEVICE_TYPE)}"
+        response = self.requestProperty(prop) or {}
+        state = response.get("State", "")
+        if isinstance(state, int):
+            name, message = self.NINA_STATES.get(state, (f"STATE{state}", "busy"))
+            return name, message, True
+        return state, response.get("Message"), False
+
     def createDevice(self) -> bool:
+        if self.config.deviceName == self.NINA_CONTROLLED:
+            # use the camera N.I.N.A. has connected, never connect one itself
+            return self.getDeviceStatus()[0] not in ("", "DISCONNECTED")
         devName = self.config.deviceName.replace(" ", "%20")
-        prop = f"connectdevice/{self.parent.DEVICE_TYPE}/{devName}"
+        prop = f"connectdevice/{self.apiType(self.parent.DEVICE_TYPE)}/{devName}"
         response = self.requestProperty(prop)
         return response.get("Success", False)
 
     def enumerateDevices(self, deviceType: str) -> list:
-        prop = f"enumdevices/{deviceType}"
+        prop = f"enumdevices/{self.apiType(deviceType)}"
         response = self.requestProperty(prop)
-        return response.get("Devices", [])
+        devices = response.get("Devices") or []
+        if devices and self.getDeviceStatus()[2]:
+            devices = [self.NINA_CONTROLLED, *devices]
+        return devices
 
     def discoverDevices(self, deviceType: str) -> list:
         discoverList = self.enumerateDevices(deviceType)
@@ -88,15 +119,12 @@ class SGProClass(DriverData):
         return discoverList
 
     def pollDeviceStatus(self) -> None:
-        prop = f"devicestatus/{self.parent.DEVICE_TYPE}"
-        response = self.requestProperty(prop)
-
-        if not response:
+        state, message, _ = self.getDeviceStatus()
+        if not state:
             return
 
-        state = response.get("State", "")
         self.storePropertyToData(state, "Device.Status")
-        self.storePropertyToData(response.get("Message"), "Device.Message")
+        self.storePropertyToData(message or "", "Device.Message")
 
         if state == "DISCONNECTED" and self.deviceConnected:
             self.deviceConnected = False
@@ -118,6 +146,9 @@ class SGProClass(DriverData):
         self.commandQueue.put(CommandItem(cmdType="call", valueProp=valueProp, kwargs=kwargs))
 
     def connectDevice(self) -> bool:
+        if self.config.deviceName == self.NINA_CONTROLLED:
+            # wait quietly until N.I.N.A. has its camera connected
+            return self.createDevice()
         for retry in range(5):
             suc = self.createDevice()
             if suc:

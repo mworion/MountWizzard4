@@ -2,8 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
 import time
+from astropy.io import fits
 from collections.abc import Callable
-from mw4.base.cameraKeys import CCD_BINNING_HOR_BIN
+from mw4.base.cameraKeys import (
+    CCD_BINNING_HOR_BIN,
+    CCD_INFO_CCD_PIXEL_SIZE_X,
+    CCD_INFO_CCD_PIXEL_SIZE_Y,
+)
 from mw4.base.tpool import Worker, startWorker
 from mw4.logic.drivers.frameworks.sgproClass import SGProClass
 from pathlib import Path
@@ -109,15 +114,47 @@ class CameraSGPro(SGProClass):
         self.signals.downloaded.emit(self.parent.imagePath)
         return True
 
+    def waitForImagePath(self, receipt: str) -> tuple[bool, str]:
+        # N.I.N.A. is idle before the file is written, the path
+        # request only succeeds once the image is saved
+        deadline = time.monotonic() + self.SAVE_TIMEOUT
+        while True:
+            suc, imagePath = self.getImagePath(receipt)
+            if suc or not self.parent.exposing or time.monotonic() > deadline:
+                break
+            if self.stopEvent.wait(self.POLL_INTERVAL):
+                break
+        if not suc:
+            self.log.warning("Image not saved: [%s]", imagePath)
+        return suc and bool(imagePath), imagePath
+
+    def readPixelSize(self) -> None:
+        # the API has no pixel size, take it from the image. without
+        # it MW4 writes a wrong SCALE, which is a hint for plate solving
+        try:
+            header = fits.getheader(self.parent.imagePath)
+        except OSError as e:
+            self.log.warning("No pixel size, header not readable: [%s]", e)
+            return
+        for size, binning, key in (
+            ("XPIXSZ", "XBINNING", CCD_INFO_CCD_PIXEL_SIZE_X),
+            ("YPIXSZ", "YBINNING", CCD_INFO_CCD_PIXEL_SIZE_Y),
+        ):
+            if header.get(size):
+                pixelSize = float(header[size]) / float(header.get(binning) or 1)
+                self.storePropertyToData(pixelSize, key)
+
     def runSave(self, receipt: str) -> bool:
         self.signals.message.emit("save")
         if not self.waitForMessage("idle", True, self.SAVE_TIMEOUT):
             return False
 
-        suc, imagePath = self.getImagePath(receipt)
+        suc, imagePath = self.waitForImagePath(receipt)
         if suc:
             imagePath = Path(imagePath)
-            imagePath.rename(self.parent.imagePath)
+            if imagePath != Path(self.parent.imagePath):
+                imagePath.replace(self.parent.imagePath)
+            self.readPixelSize()
         return suc
 
     def runnerExpose(self) -> None:

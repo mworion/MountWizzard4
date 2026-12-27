@@ -1,7 +1,10 @@
 # MountWizzard4 - Python-based tool for interacting with 10micron mounts
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2019-2026 mworion
+import numpy as np
 import pytest
+from astropy.io import fits
+from mw4.base.cameraKeys import CCD_INFO_CCD_PIXEL_SIZE_X, CCD_INFO_CCD_PIXEL_SIZE_Y
 from mw4.logic.drivers.camera.camera import Camera
 from mw4.logic.drivers.camera.cameraSGPro import CameraSGPro
 from mw4.logic.drivers.frameworks.sgproClass import SGProClass
@@ -209,13 +212,13 @@ def test_runSave_success(function) -> None:
     with (
         mock.patch.object(function, "getImagePath", return_value=(True, "/tmp/new.fits")),
         mock.patch.object(function.signals, "message") as mock_message,
-        mock.patch("pathlib.Path.rename") as mock_rename,
+        mock.patch("pathlib.Path.replace") as mock_replace,
         mock.patch.object(function.stopEvent, "wait", side_effect=sleepSideEffect),
     ):
         suc = function.runSave(receipt="1234")
     assert suc is True
     mock_message.emit.assert_called_once_with("save")
-    mock_rename.assert_called_once()
+    mock_replace.assert_called_once()
 
 
 def test_runSave_fails(function) -> None:
@@ -231,7 +234,7 @@ def test_runSave_fails(function) -> None:
             function.data["Device.Message"] = "idle"
 
     with (
-        mock.patch.object(function, "getImagePath", return_value=(False, "")),
+        mock.patch.object(function, "waitForImagePath", return_value=(False, "")),
         mock.patch.object(function.signals, "message") as mock_message,
         mock.patch.object(function.stopEvent, "wait", side_effect=sleepSideEffect),
     ):
@@ -260,12 +263,12 @@ def test_runnerExpose_aborted_before_integrating(function) -> None:
         mock.patch.object(function, "captureImage", return_value=(True, {"Receipt": "1234"})),
         mock.patch.object(function, "getImagePath", return_value=(True, "/tmp/new.fits")),
         mock.patch.object(function.parent, "writeImageFitsHeader") as mock_write,
-        mock.patch("pathlib.Path.rename") as mock_rename,
+        mock.patch("pathlib.Path.replace") as mock_replace,
         mock.patch.object(function.stopEvent, "wait", return_value=False),
     ):
         function.runnerExpose()
     mock_write.assert_called_once()
-    mock_rename.assert_called_once()
+    mock_replace.assert_called_once()
 
 
 def _cycleMessage(function) -> None:
@@ -299,14 +302,14 @@ def test_runnerExpose_success(function) -> None:
         mock.patch.object(function.signals, "exposed") as mock_exposed,
         mock.patch.object(function.signals, "downloaded") as mock_downloaded,
         mock.patch.object(function.parent, "writeImageFitsHeader") as mock_write,
-        mock.patch("pathlib.Path.rename") as mock_rename,
+        mock.patch("pathlib.Path.replace") as mock_replace,
         mock.patch.object(function.stopEvent, "wait", side_effect=sleepSideEffect),
     ):
         function.runnerExpose()
     mock_exposed.emit.assert_called_once_with(function.parent.imagePath)
     mock_downloaded.emit.assert_called_once_with(function.parent.imagePath)
     mock_write.assert_called_once()
-    mock_rename.assert_called_once()
+    mock_replace.assert_called_once()
 
 
 def test_runnerExpose_runSave_fails(function) -> None:
@@ -315,14 +318,14 @@ def test_runnerExpose_runSave_fails(function) -> None:
     sleepSideEffect = _cycleMessage(function)
     with (
         mock.patch.object(function, "captureImage", return_value=(True, {"Receipt": "1234"})),
-        mock.patch.object(function, "getImagePath", return_value=(False, "")),
+        mock.patch.object(function, "waitForImagePath", return_value=(False, "")),
         mock.patch.object(function.parent, "writeImageFitsHeader") as mock_write,
-        mock.patch("pathlib.Path.rename") as mock_rename,
+        mock.patch("pathlib.Path.replace") as mock_replace,
         mock.patch.object(function.stopEvent, "wait", side_effect=sleepSideEffect),
     ):
         function.runnerExpose()
     mock_write.assert_not_called()
-    mock_rename.assert_not_called()
+    mock_replace.assert_not_called()
 
 
 def test_runnerExpose_aborted_during_integration(function) -> None:
@@ -336,7 +339,7 @@ def test_runnerExpose_aborted_during_integration(function) -> None:
         mock.patch.object(function, "captureImage", return_value=(True, {"Receipt": "1234"})),
         mock.patch.object(function, "getImagePath", return_value=(True, "/tmp/new.fits")),
         mock.patch.object(function.parent, "writeImageFitsHeader") as mock_write,
-        mock.patch("pathlib.Path.rename"),
+        mock.patch("pathlib.Path.replace"),
         mock.patch.object(function.stopEvent, "wait", side_effect=abortOnFirstSleep),
     ):
         function.runnerExpose()
@@ -424,3 +427,82 @@ def test_runnerExpose_timeoutStopsChain(function) -> None:
         function.runnerExpose()
     mock_download.assert_not_called()
     mock_finished.assert_called_once_with()
+
+
+def test_waitForImagePath_retriesUntilImageIsSaved(function) -> None:
+    function.parent.exposing = True
+    answers = [(False, "not saved"), (True, "/tmp/new.fits")]
+    with (
+        mock.patch.object(function, "getImagePath", side_effect=answers) as mock_path,
+        mock.patch.object(function.stopEvent, "wait", return_value=False),
+    ):
+        assert function.waitForImagePath("1234") == (True, "/tmp/new.fits")
+    assert mock_path.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "exposing, timeout, stopped",
+    [(False, 60, False), (True, -1, False), (True, 60, True)],
+    ids=["aborted", "timeout", "communicationStopped"],
+)
+def test_waitForImagePath_givesUp(function, exposing, timeout, stopped) -> None:
+    function.parent.exposing = exposing
+    with (
+        mock.patch.object(function, "SAVE_TIMEOUT", timeout),
+        mock.patch.object(function, "getImagePath", return_value=(False, "no")) as mock_path,
+        mock.patch.object(function.stopEvent, "wait", return_value=stopped),
+    ):
+        assert function.waitForImagePath("1234") == (False, "no")
+    mock_path.assert_called_once_with("1234")
+
+
+def test_waitForImagePath_rejectsEmptyPath(function) -> None:
+    with mock.patch.object(function, "getImagePath", return_value=(True, "")):
+        assert function.waitForImagePath("1234") == (False, "")
+
+
+@pytest.mark.parametrize("binning, expected", [(2, 3.76), (None, 7.52)])
+def test_readPixelSize_storesUnbinnedSize(function, tmp_path, binning, expected) -> None:
+    hdu = fits.PrimaryHDU(np.zeros((4, 4), dtype=np.uint16))
+    hdu.header["XPIXSZ"] = 7.52
+    hdu.header["YPIXSZ"] = 7.52
+    if binning:
+        hdu.header["XBINNING"] = binning
+        hdu.header["YBINNING"] = binning
+    function.parent.imagePath = tmp_path / "test.fits"
+    hdu.writeto(function.parent.imagePath)
+    function.readPixelSize()
+    assert function.data[CCD_INFO_CCD_PIXEL_SIZE_X] == pytest.approx(expected)
+    assert function.data[CCD_INFO_CCD_PIXEL_SIZE_Y] == pytest.approx(expected)
+
+
+def test_readPixelSize_withoutKeywordsStoresNothing(function, tmp_path) -> None:
+    function.data.clear()
+    function.parent.imagePath = tmp_path / "test.fits"
+    fits.PrimaryHDU(np.zeros((4, 4), dtype=np.uint16)).writeto(function.parent.imagePath)
+    function.readPixelSize()
+    assert CCD_INFO_CCD_PIXEL_SIZE_X not in function.data
+
+
+def test_readPixelSize_withUnreadableFileStoresNothing(function, tmp_path) -> None:
+    function.data.clear()
+    function.parent.imagePath = tmp_path / "test.fits"
+    function.parent.imagePath.write_bytes(b"no fits file")
+    function.readPixelSize()
+    assert CCD_INFO_CCD_PIXEL_SIZE_X not in function.data
+
+
+@pytest.mark.parametrize("sameFile", [True, False])
+def test_runSave_movesImageOnlyIfNeeded(function, tmp_path, sameFile) -> None:
+    function.parent.imagePath = tmp_path / "target.fits"
+    saved = function.parent.imagePath if sameFile else tmp_path / "saved.fits"
+    saved.write_bytes(b"image")
+    with (
+        mock.patch.object(function, "waitForMessage", return_value=True),
+        mock.patch.object(function, "getImagePath", return_value=(True, str(saved))),
+        mock.patch.object(function, "readPixelSize") as mock_size,
+    ):
+        assert function.runSave("1234")
+    assert function.parent.imagePath.read_bytes() == b"image"
+    assert saved.exists() is sameFile
+    mock_size.assert_called_once_with()

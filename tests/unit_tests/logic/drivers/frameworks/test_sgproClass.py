@@ -245,7 +245,7 @@ def test_enumerateDevices_success(function):
         mock_request.return_value = {"Devices": devices}
         result = function.enumerateDevices("Camera")
         assert result == devices
-        mock_request.assert_called_once_with("enumdevices/Camera")
+        mock_request.assert_any_call("enumdevices/Camera")
 
 
 def test_enumerateDevices_no_devices(function):
@@ -751,3 +751,84 @@ def test_runnerCommunicationLoop_connected_state_lost_on_poll(function):
             function.runnerCommunicationLoop()
         mock_poll_data.assert_not_called()
         mock_process.assert_not_called()
+
+
+# ─── N.I.N.A. ───────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def nina():
+    func = SGProClass(parent=Parent())
+    func.config.deviceName = SGProClass.NINA_CONTROLLED
+    return func
+
+
+@pytest.mark.parametrize("deviceType", ["camera", "Camera"])
+def test_apiType_isCapitalized(deviceType):
+    assert SGProClass.apiType(deviceType) == "Camera"
+
+
+@pytest.mark.parametrize(
+    "valueProp, timeout",
+    [
+        ("enumdevices/Camera", SGProClass.SLOW_TIMEOUT),
+        ("connectdevice/Camera/test", SGProClass.SLOW_TIMEOUT),
+        ("devicestatus/Camera", SGProClass.SGPRO_TIMEOUT),
+    ],
+)
+@pytest.mark.parametrize("params", [None, {"key": 1}])
+def test_requestProperty_waitsLongerForSlowCalls(nina, valueProp, timeout, params):
+    with mock.patch(
+        "mw4.logic.drivers.frameworks.sgproClass.safeRequest", return_value=None
+    ) as mock_request:
+        assert nina.requestProperty(valueProp, params) == {}
+    assert mock_request.call_args.kwargs["timeout"] == timeout
+
+
+@pytest.mark.parametrize(
+    "response, expected",
+    [
+        ({"State": 0}, ("IDLE", "idle, image is ready", True)),
+        ({"State": 1}, ("CAPTURING", "integrating", True)),
+        ({"State": 5}, ("DISCONNECTED", "disconnected", True)),
+        ({"State": 9}, ("STATE9", "busy", True)),
+        ({"State": "IDLE", "Message": "ready"}, ("IDLE", "ready", False)),
+        ({}, ("", None, False)),
+    ],
+)
+def test_getDeviceStatus_translatesNumericStates(nina, response, expected):
+    with mock.patch.object(nina, "requestProperty", return_value=response):
+        assert nina.getDeviceStatus() == expected
+
+
+@pytest.mark.parametrize("state, connected", [(0, True), (5, False)])
+def test_connectDevice_usesCameraConnectedInNina(nina, state, connected):
+    with mock.patch.object(nina, "requestProperty", return_value={"State": state}) as mock_request:
+        assert nina.connectDevice() is connected
+    mock_request.assert_called_once_with("devicestatus/Camera")
+    nina.msg.emit.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "state, devices, expected",
+    [
+        (5, ["ASI"], [SGProClass.NINA_CONTROLLED, "ASI"]),
+        ("IDLE", ["ASI"], ["ASI"]),
+        (5, None, []),
+    ],
+    ids=["nina", "sgpro", "noDevices"],
+)
+def test_enumerateDevices_offersNinaCamera(nina, state, devices, expected):
+    def answer(prop):
+        return {"State": state} if prop.startswith("devicestatus") else {"Devices": devices}
+
+    with mock.patch.object(nina, "requestProperty", side_effect=answer):
+        assert nina.enumerateDevices("camera") == expected
+
+
+def test_pollDeviceStatus_storesNinaState(nina):
+    nina.deviceConnected = True
+    with mock.patch.object(nina, "requestProperty", return_value={"State": 1}):
+        nina.pollDeviceStatus()
+    assert nina.data["Device.Status"] == "CAPTURING"
+    assert nina.data["Device.Message"] == "integrating"

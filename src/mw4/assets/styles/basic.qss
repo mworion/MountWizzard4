@@ -11,7 +11,7 @@
     }
     QWidget #ContainerCentral {
         border-radius: 3px;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_PRIM$;
         border-width: 2px;
     }
@@ -49,7 +49,7 @@
         background-color: transparent;
     }
     QLabel:disabled {
-        color: $M_SEC$;
+        color: $M_OFF2$;
     }
     QLabel[iconpicture='true'] {
         border-style: none;
@@ -72,32 +72,37 @@
     }
     /* QLine Edit*/
     QLineEdit {
-        color: $M_PRIM$;
+        color: $M_VALUE$;
         background-color: transparent;
         text-align: right;
     }
     QLineEdit[readOnly='false'] {
         border-width: 1px;
-        border-style: outset;
-        border-color: $M_PRIM2$;
+        border-style: $border$;
+        border-color: $M_EDGE$;
+        background-color: $M_FIELD$;
+    }
+    QLineEdit:focus {
+        border-color: $M_FOCUS$;
     }
     QLineEdit:disabled {
-        color: $M_PRIM2$;
-         border-color: $M_SEC$;
+        color: $M_OFF$;
+        border-color: $M_SEC$;
+        background-color: transparent;
     }
     QLineEdit[color='green'] {
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_GREEN$;
     }
     QLineEdit[color='yellow'] {
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_YELLOW$;
     }
     QLineEdit[color='red'] {
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_RED$;
     }
     #cursor {
@@ -107,17 +112,19 @@
     /* Group Box */
     QGroupBox {
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
-        border-color: $M_PRIM2$;
+        border-color: $M_EDGE$;
         margin-top: 6px;
-        background-color: transparent;
+    }
+    QGroupBox {
+        background-color: $M_CARD$;
     }
     QGroupBox::title {
         subcontrol-origin: margin;
         subcontrol-position: top left;
         left: 5px;
-        color: $M_PRIM$;
+        color: $M_HEAD$;
     }
     QGroupBox[refraction='true'] {
         border-color: $M_PRIM$;
@@ -126,10 +133,11 @@
         color: $M_TER$;
     }
     QGroupBox::title:disabled{
-        color: $M_PRIM1$;
+        color: $M_OFF1$;
     }
     QGroupBox[frameless='true'] {
         border-width: 0px;
+        background-color: transparent;
     }
     QGroupBox[frameless='true']:disabled {
         border-color: $M_RED$;
@@ -137,7 +145,7 @@
     QGroupBox::indicator {
         border-color: $M_SEC$;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         width: 13px;
         height: 13px;
@@ -156,12 +164,13 @@
     QCheckBox {
         color: $M_TER$;
         spacing: 5px;
+        background-color: $M_PLAIN$;
     }
     QCheckBox::indicator {
         border-width: 1px;
-        border-color: $M_SEC$;
+        border-color: $M_BOX$;
         background-color: $M_BACK$;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         width: 13px;
         height: 13px;
@@ -172,7 +181,7 @@
         image: url($checkmark$);
     }
     QCheckBox:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
     }
     QCheckBox::indicator:checked:disabled {
         background-color: $M_BACK$;
@@ -181,15 +190,16 @@
     QRadioButton {
         color: $M_TER$;
         spacing: 5px;
+        background-color: $M_PLAIN$;
     }
     QRadioButton:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
     }
     QRadioButton::indicator {
         border-width: 1px;
-        border-color: $M_SEC$;
+        border-color: $M_BOX$;
         background-color: $M_BACK$;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         width: 13px;
         height: 13px;
@@ -206,15 +216,18 @@
     }
     /* Spin Boxes */
     QDoubleSpinBox {
-        color: $M_PRIM$;
+        color: $M_VALUE$;
         border-color: $M_SEC$;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         padding-left: 2px;
     }
+    QDoubleSpinBox {
+        background-color: $M_FIELD1$;
+    }
     QDoubleSpinBox:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
     }
     QDoubleSpinBox::up-button {
         subcontrol-origin: border;
@@ -223,7 +236,7 @@
         border-radius: 2px;
         border-width: 1px;
         border-color: $M_SEC$;
-        border-style: outset;
+        border-style: $border$;
     }
     QDoubleSpinBox::up-arrow {
         image: url($arrow-up$);
@@ -234,7 +247,7 @@
         subcontrol-origin: border;
         subcontrol-position: bottom right;
         width: 12px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         border-width: 1px;
         border-color: $M_SEC$;
@@ -245,17 +258,20 @@
         height: 10px;
     }
     QSpinBox {
-        color: $M_PRIM$;
+        color: $M_VALUE$;
         border-color: $M_SEC$;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         padding-left: 2px;
         selection-background-color: $M_BACK$;
         selection-color: $M_PRIM$;
     }
+    QSpinBox {
+        background-color: $M_FIELD1$;
+    }
     QSpinBox:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
     }
     QSpinBox::up-button {
         subcontrol-origin: border;
@@ -264,7 +280,7 @@
         border-radius: 2px;
         border-width: 1px;
         border-color: $M_SEC$;
-        border-style: outset;
+        border-style: $border$;
     }
     QSpinBox::up-arrow {
         image: url($arrow-up$);
@@ -275,7 +291,7 @@
         subcontrol-origin: border;
         subcontrol-position: bottom right;
         width: 12px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         border-width: 1px;
         border-color: $M_SEC$;
@@ -290,15 +306,23 @@
         color: $M_TER$;
         border-color: $M_SEC$;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
+    }
+    QPushButton {
+        background-color: $M_BUTTON$;
+    }
+    QPushButton:hover {
+        border-color: $M_HOVER$;
+    }
+    QPushButton:disabled {
         background-color: transparent;
     }
     QPushButton[keypad] {
         border-color: $M_PRIM$;
         border-radius: 8px;
         border-width: 2px;
-        border-style: outset;
+        border-style: $border$;
         font-weight: bold;
         font-size: 12px;
     }
@@ -343,8 +367,13 @@
         color: $M_TER$;
     }
     QPushButton:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
         border-color: $M_SEC1$;
+    }
+    QPushButton[color='green']:disabled, QPushButton[color='yellow']:disabled,
+    QPushButton[color='red']:disabled, QPushButton[run='true']:disabled,
+    QPushButton[stop='true']:disabled, QPushButton[pause='true']:disabled {
+        color: $M_OFF4$;
     }
     QPushButton:pressed {
         background-color: $M_PRIM$;
@@ -432,7 +461,7 @@
         color: $M_TER$;
         border-color: $M_SEC$;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
         padding-left: 5px;
     }
@@ -440,8 +469,11 @@
         border-bottom-left-radius: 1px;
         border-bottom-right-radius: 1px;
     }
+    QComboBox {
+        background-color: $M_BUTTON1$;
+    }
     QComboBox:disabled {
-        color: $M_PRIM2$;
+        color: $M_OFF$;
     }
     QComboBox[active='true'] {
         border-color: $M_GREEN$;
@@ -452,7 +484,7 @@
         subcontrol-position: right;
         width: 24px;
         border-color: $M_SEC$;
-        border-style: outset;
+        border-style: $border$;
         border-width: 1px;
         border-radius: 2px;
         color: $M_GREEN$;
@@ -464,7 +496,7 @@
     }
     QComboBox QAbstractItemView {
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_SEC$;
         border-radius: 2px;
         color: $M_TER$;
@@ -489,6 +521,15 @@
     QTabWidget QWidget {
         background-color: transparent;
     }
+    QTabWidget QGroupBox {
+        background-color: $M_CARD$;
+    }
+    QTabWidget QPushButton, QTabWidget QComboBox {
+        background-color: $M_BUTTON$;
+    }
+    QTabWidget QSpinBox, QTabWidget QDoubleSpinBox {
+        background-color: $M_FIELD$;
+    }
     QTabWidget:pane {
         top: -6px;
         padding-top: 6px;
@@ -501,9 +542,10 @@
     QTabBar::tab {
         border-radius: 2px;
         border-width: 1px;
-        border-style: outset;
+        border-style: $border$;
         color: $M_TER1$;
-        border-color: $M_PRIM2$;
+        border-color: $M_EDGE$;
+        background-color: $M_CARD$;
         padding-top: 6px;
         padding-bottom: 4px;
         padding-left: 4px;
@@ -518,7 +560,7 @@
         margin: 1;
     }
     QTabBar::tab:disabled {
-        color: $M_SEC1$;
+        color: $M_OFF3$;
         border-color: $M_SEC1$;
     }
     /* slider */
@@ -541,7 +583,7 @@
     QScrollBar {
         border-width: 1px;
         border-color: $M_SEC$;
-        border-style: outset;
+        border-style: $border$;
         border-radius: 2px;
     }
     QScrollBar:vertical {
@@ -592,7 +634,7 @@
     QProgressBar {
         color: white;
         text-align: center;
-        border-style: outset;
+        border-style: $border$;
         border-color: $M_PRIM2$;
         border-width: 1px;
         border-radius: 2px;

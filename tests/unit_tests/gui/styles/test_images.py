@@ -3,6 +3,7 @@
 # Copyright (c) 2019-2026 mworion
 
 import pytest
+from importlib.resources import files
 from mw4.gui.styles.images import images
 
 
@@ -13,3 +14,10 @@ def module(qapp):
 
 def test_forms_variantA():
     assert len(images) == 4
+
+
+@pytest.mark.parametrize("name", images)
+def test_images_existForAllColorSets(name):
+    assert len(images[name]) == 5
+    for image in images[name]:
+        assert files("mw4").joinpath(f"assets/icon/{image}.svg").is_file()

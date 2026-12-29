@@ -1511,6 +1511,8 @@ class Ui_SettingDialog(object):
         self.colorSet.addItem("")
         self.colorSet.addItem("")
         self.colorSet.addItem("")
+        self.colorSet.addItem("")
+        self.colorSet.addItem("")
         self.colorSet.setObjectName(u"colorSet")
         self.colorSet.setGeometry(QRect(190, 25, 166, 21))
         self.label_86 = QLabel(self.GroupGuiAddOns)
@@ -2412,6 +2414,8 @@ class Ui_SettingDialog(object):
         self.colorSet.setItemText(0, QCoreApplication.translate("SettingDialog", u"Main Theme", None))
         self.colorSet.setItemText(1, QCoreApplication.translate("SettingDialog", u"Red Night Theme", None))
         self.colorSet.setItemText(2, QCoreApplication.translate("SettingDialog", u"Light Day Theme", None))
+        self.colorSet.setItemText(3, QCoreApplication.translate("SettingDialog", u"Slate Theme", None))
+        self.colorSet.setItemText(4, QCoreApplication.translate("SettingDialog", u"Dusk Theme", None))
 
 #if QT_CONFIG(tooltip)
         self.colorSet.setToolTip(QCoreApplication.translate("SettingDialog", u"<html><head/><body><p>Selects the color theme to be used in all windows.</p></body></html>", None))

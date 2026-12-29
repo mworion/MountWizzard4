@@ -6283,6 +6283,16 @@
           <string>Light Day Theme</string>
          </property>
         </item>
+        <item>
+         <property name="text">
+          <string>Slate Theme</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Dusk Theme</string>
+         </property>
+        </item>
        </widget>
        <widget class="QLabel" name="label_86">
         <property name="geometry">

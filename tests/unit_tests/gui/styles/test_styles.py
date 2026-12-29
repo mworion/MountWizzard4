@@ -10,6 +10,7 @@ import re
 from importlib.resources import files
 from mw4.gui.styles.colors import colors
 from mw4.gui.styles.images import images
+from mw4.gui.styles.shapes import shapes
 from mw4.gui.styles.styles import Styles, loadTemplate
 from pathlib import Path
 from tests.unit_tests.unitTestAddOns.platformStub import patchPlatform
@@ -228,7 +229,7 @@ def test_styleTemplate_pickedPerPlatform(function):
 @pytest.mark.parametrize("name", ["mac", "nonMac", "basic"])
 def test_templateKeysAreKnown(name):
     for key in re.findall(r"\$([\w-]+)\$", loadTemplate(name)):
-        assert key in colors or key in images, key
+        assert key in colors or key in images or key in shapes, key
 
 
 def test_renderedStyleMatchesGolden(function):
@@ -245,3 +246,23 @@ def test_renderedStyleMatchesGolden(function):
         assert hashlib.sha256(rendered.encode()).hexdigest() == digest, key
     function.colorSet = 0
     function.transparency = 1.0
+
+
+@pytest.mark.parametrize("colorSet", range(5))
+def test_renderStyle_resolvesAllKeys(function, colorSet):
+    function.colorSet = colorSet
+    assert "$" not in function.renderStyle(function.styleTemplate())
+    function.colorSet = 0
+
+
+def test_shapes_definedForAllColorSets():
+    assert all(len(shapes[name]) == 5 for name in shapes)
+
+
+def test_replaceShape(function):
+    function.colorSet = 0
+    assert function.replaceShape("border-style: $border$;") == "border-style: outset;"
+    function.colorSet = 3
+    assert function.replaceShape("border-style: $border$;") == "border-style: solid;"
+    assert function.replaceShape("color: $M_PRIM$;") == "color: $M_PRIM$;"
+    function.colorSet = 0

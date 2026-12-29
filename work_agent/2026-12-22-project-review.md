@@ -3,7 +3,7 @@
 - First version: 2026-12-22, commit `04f52deec`
 - Updated: 2026-12-24, through commit `02fca3b632`
 - Scope: simplicity, readability, effective code, architecture, Pythonic style, testability, CI
-- Excluded: generated files in `src/mw4/gui/widgets`
+- Excluded: generated files in `../src/mw4/gui/widgets`
 
 ## 1. Summary
 
@@ -96,7 +96,7 @@ destroyed them while Qt was constructing another item. This gave a segmentation 
 has no attribute 'addActions'` in `4f1d3d4ba` probably has the same cause. The crash was reproduced on macOS with
 Python 3.12.
 
-`tests/unit_tests/conftest.py` now collects garbage only between the test modules. With Python 3.12, a group of
+`../tests/unit_tests/conftest.py` now collects garbage only between the test modules. With Python 3.12, a group of
 four test directories crashed in 9 of 12 runs before and in 0 of 15 runs after the change; the complete suite
 passed 8 of 8 runs. The confirmation by Ubuntu CI is still pending.
 
@@ -263,7 +263,7 @@ Size describes the scope of the change, not a duration.
 | 6 | Typed configuration with a schema version | Large | Defaults and migration in one place |
 | 7 | Smaller FITS test files, Dependabot for the application | Optional | Faster checkout, visible updates |
 
-Steps 4 and 6 come from `work_agent/2026-10-20_review_copilot_open.md`. The nightly job runs only one of
+Steps 4 and 6 come from `2026-10-20_review_copilot_open.md`. The nightly job runs only one of
 the eight stress test files. The October review reported failures
 in the stress tests with `AttributeError`; the current state of the other seven files is not known.
 
@@ -293,7 +293,7 @@ in the stress tests with `AttributeError`; the current state of the other seven 
 - State objects for polled mount values (S-2)
 - Typed device access without overloads (S-1)
 - Simple dataclass defaults (P-3) and unused test markers (T-6)
-- Widget list in `tasks.py` replaced by a search for `.ui` files, generated test files ignored by git
+- Widget list in `../tasks.py` replaced by a search for `.ui` files, generated test files ignored by git
 
 ## 12. Status of the review from 2026-12-01
 

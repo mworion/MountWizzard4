@@ -1,6 +1,6 @@
 # Plan: finalize T-2 and T-3
 
-Source: the remaining approximate findings in `../../2026-12-22-project-review.md`.
+Source: the remaining approximate findings in `../2026-12-22-project-review.md`.
 
 Scope:
 

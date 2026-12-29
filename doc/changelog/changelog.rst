@@ -31,11 +31,13 @@ Version 4.x
 - add: new way of defining build point along celestial paths
 - add: all settings are now available in separate windows -> easier to find and better overview
 - add: GUI settings support transparency of windows if needed in all color modes
+- add: 2 more theme modes provided from Raddock
 - add: new transparent mode for windows -> alpha value could be set 0..1
 - add: volume setting for sound effects in settings, enable / disable sound effects in settings
 - add: support for new 2024 HW - disabling WOL if not supported
 - add: support for new 2024 HW - enabling auto power on setting if supported
 - add: support for status of GPS module with PPS capability (no PPS functionality)
+- add: support for importing older config files by Rüdiger
 - improve: faster calculation of satellite track using internal calculations
 - improve: faster handling of satellite sorting and filtering
 - improve: reworked filter set with clear behavior auf selections

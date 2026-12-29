@@ -8,6 +8,7 @@ from importlib.resources import as_file, files
 from mw4.base import platformInfo
 from mw4.gui.styles.colors import colors
 from mw4.gui.styles.images import images
+from mw4.gui.styles.shapes import shapes
 from PySide6.QtGui import QIcon
 from typing import Any, ClassVar
 
@@ -19,9 +20,17 @@ def loadTemplate(name: str) -> str:
 
 class Styles:
     COLOR_MAPS_STRINGS: ClassVar = ["CET-L2", "plasma", "cividis", "magma", "CET-D1A"]
-
-    # color sets drawn with filled panels, buttons and input fields
-    PANEL_COLOR_SETS: ClassVar = [3, 4]
+    # follow the transparency setting
+    BACKGROUND_KEYS: ClassVar = [
+        "M_BACK",
+        "M_BACK1",
+        "M_CARD",
+        "M_BUTTON",
+        "M_BUTTON1",
+        "M_FIELD",
+        "M_FIELD1",
+        "M_PLAIN",
+    ]
 
     colorSet: int = 0
     cachedColorSet: int = 0
@@ -52,12 +61,10 @@ class Styles:
             self.cachedTransparency = self.transparency
         return self.cachedStyle
 
-    def styleTemplate(self) -> str:
+    @staticmethod
+    def styleTemplate() -> str:
         platformStyle = "mac" if platformInfo.IS_MAC else "nonMac"
-        template = loadTemplate(platformStyle) + loadTemplate("basic")
-        if self.colorSet in self.PANEL_COLOR_SETS:
-            template += loadTemplate("panel")
-        return template
+        return loadTemplate(platformStyle) + loadTemplate("basic")
 
     @property
     def colorMapStyle(self) -> list[Any]:
@@ -115,10 +122,16 @@ class Styles:
             if key not in colors:
                 continue
             rgba = colors[key][self.colorSet].copy()
-            if key in ["M_BACK", "M_BACK1"]:
-                rgba[3] = int(self.transparency * 255)
+            if key in self.BACKGROUND_KEYS:
+                rgba[3] = int(self.transparency * rgba[3])
             color = f"rgba{tuple(rgba)}"
             line = line.replace(f"${key}$", color)
+        return line
+
+    def replaceShape(self, line: str) -> str:
+        for key in self.findKeysInLine(line, "$"):
+            if key in shapes:
+                line = line.replace(f"${key}$", shapes[key][self.colorSet])
         return line
 
     def renderStyle(self, styleRaw: str) -> str:
@@ -126,6 +139,7 @@ class Styles:
         for lineItem in styleRaw.split("\n"):
             line = self.replaceImage(lineItem)
             line = self.replaceColor(line)
+            line = self.replaceShape(line)
             lines.append(line)
         return "\n".join(lines) + "\n"
 

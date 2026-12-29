@@ -15,7 +15,7 @@ NUMBER_COLOR_SETS = 5
 
 
 def test_colors_variantA():
-    assert len(colors) == 33
+    assert len(colors) == 44
 
 
 @pytest.mark.parametrize("name", colors)
@@ -47,7 +47,7 @@ def luminance(color):
         ("M_YELLOW1", "M_BACK"),
     ],
 )
-def test_colors_panelThemesAreReadable(colorSet, text, back):
+def test_colors_newThemesAreReadable(colorSet, text, back):
     light = luminance(colors[text][colorSet])
     dark = luminance(colors[back][colorSet])
     assert (light + 0.05) / (dark + 0.05) >= 4.5

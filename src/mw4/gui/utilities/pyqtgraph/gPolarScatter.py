@@ -16,14 +16,14 @@ class PolarScatter(NormalScatter):
         self.addBarItem()
 
     def plot(self, x: ArrayLike, y: ArrayLike, **kwargs: Any) -> bool | None:
-        x = np.radians(90 - np.asarray(x))
+        xRad = np.radians(90 - np.asarray(x))
         y = np.asarray(y)
         if kwargs.get("reverse", False):
-            posX = (90 - y) * np.cos(x)
-            posY = (90 - y) * np.sin(x)
+            posX = (90 - y) * np.cos(xRad)
+            posY = (90 - y) * np.sin(xRad)
         else:
-            posX = y * np.cos(x)
-            posY = y * np.sin(x)
+            posX = y * np.cos(xRad)
+            posY = y * np.sin(xRad)
         super().plot(posX, posY, limits=False, **kwargs)
         self.p[0].showAxes(False, showValues=False)
         self.setGrid(y, **kwargs)
@@ -33,7 +33,7 @@ class PolarScatter(NormalScatter):
             return False
         ang = np.degrees(ang)
 
-        for i in range(len(x)):
+        for i in range(len(xRad)):
             arrow = pg.ArrowItem()
             if "z" in kwargs:
                 colorVal = self.colorMapStyle[0].mapToQColor(self.colorInx[i])

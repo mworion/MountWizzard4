@@ -136,7 +136,7 @@ class Almanac(TabAddon):
 
         plotItem.clear()
         for i in range(len(t) - 1):
-            x = xD[i]
+            x = float(xD[i])
             if x != xD[i + 1]:
                 continue
             ti = yH[i] - 12 if yH[i] > 12 else yH[i] + 12

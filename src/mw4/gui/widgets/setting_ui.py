@@ -651,6 +651,7 @@ class Ui_SettingDialog(object):
         self.label_135.setFont(font1)
         self.domeRadius = QDoubleSpinBox(self.GroupDomeGeometry)
         self.domeRadius.setObjectName(u"domeRadius")
+        self.domeRadius.setEnabled(True)
         self.domeRadius.setGeometry(QRect(280, 25, 56, 22))
         self.domeRadius.setMaximumSize(QSize(56, 16777215))
         self.domeRadius.setMinimum(0.800000000000000)
